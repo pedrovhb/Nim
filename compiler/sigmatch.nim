@@ -1052,15 +1052,15 @@ proc inferStaticParam*(c: var TCandidate, lhs: PNode, rhs: BiggestInt): bool =
 
     of mMulI, mMulU:
       if lhs[1].kind == nkIntLit:
-        if rhs mod lhs[1].intVal == 0:
+        if lhs[1].intVal != 0 and rhs mod lhs[1].intVal == 0:
           return inferStaticParam(c, lhs[2], rhs div lhs[1].intVal)
       elif lhs[2].kind == nkIntLit:
-        if rhs mod lhs[2].intVal == 0:
+        if lhs[2].intVal != 0 and rhs mod lhs[2].intVal == 0:
           return inferStaticParam(c, lhs[1], rhs div lhs[2].intVal)
 
     of mDivI, mDivU:
       if lhs[1].kind == nkIntLit:
-        if lhs[1].intVal mod rhs == 0:
+        if rhs != 0 and lhs[1].intVal mod rhs == 0:
           return inferStaticParam(c, lhs[2], lhs[1].intVal div rhs)
       elif lhs[2].kind == nkIntLit:
         return inferStaticParam(c, lhs[1], lhs[2].intVal * rhs)
