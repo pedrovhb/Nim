@@ -480,11 +480,19 @@ proc open*[TMsg](c: var Channel[TMsg], maxItems: int = 0) =
   ## For unbounded queue set `maxItems` to 0.
   initRawChannel(c, maxItems)
 
-proc close*[TMsg](c: var Channel[TMsg]) =
+proc close*[TMsg](c: var Channel[TMsg]) {.nodestroy.} =
   ## Closes a channel `c` and frees its associated resources.
   ##
   ## The caller must ensure that there are no threads accessing or waiting on
   ## the channel before closing it.
+  when defined(gcDestructors):
+    while c.count > 0:
+      # rawRecv initializes the whole temporary without evaluating field defaults.
+      {.push warning[UnsafeDefault]: off.}
+      var msg = zeroDefault(TMsg)
+      {.pop.}
+      rawRecv(c, addr msg, typeInfo(msg))
+      `=destroy`(msg)
   deinitRawChannel(c)
 
 proc ready*[TMsg](c: var Channel[TMsg]): bool =

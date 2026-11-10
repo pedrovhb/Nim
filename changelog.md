@@ -3,6 +3,11 @@
 
 ## Changes affecting backward compatibility
 
+- Under ARC and ORC, closing a built-in `Channel[T]` now destroys its pending
+  messages on the closing thread before freeing the buffer, fixing leaked
+  message resources. Message types whose destructor is inferred as GC-unsafe
+  can no longer be used with `close`, which retains its `gcsafe` contract.
+
 - Solaris and illumos are now separate targets (`--os:solaris` and
   `--os:illumos`). Both define `sunos`, `posix`, and `unix`; illumos no longer
   defines `solaris`. Use `defined(sunos)` for code shared by both systems.
