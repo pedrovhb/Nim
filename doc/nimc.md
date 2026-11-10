@@ -246,14 +246,14 @@ Search path handling
 --------------------
 
 Nim has the concept of a global search path (PATH) that is queried to
-determine where to find imported modules or include files. If multiple files are
-found an ambiguity error is produced.
+determine where to find imported modules or include files. The first matching
+file is used.
 
 `nim dump`:cmd: shows the contents of the PATH.
 
-However before the PATH is used the current directory is checked for the
-file's existence. So if PATH contains ``$lib`` and ``$lib/bar`` and the
-directory structure looks like this:
+For a module name such as `x`, the directory containing the importing or
+including source file is checked before the PATH. So if PATH contains ``$lib``
+and ``$lib/bar`` and the directory structure looks like this:
 
     $lib/x.nim
     $lib/bar/x.nim
