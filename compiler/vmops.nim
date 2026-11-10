@@ -354,7 +354,8 @@ proc registerAdditionalOps*(c: PCtx) =
       setResult(a, getCurrentDir())
     registerCallback c, "stdlib.osproc.execCmdEx", proc (a: VmArgs) {.nimcall.} =
       let options = getNode(a, 1).fromLit(set[osproc.ProcessOption])
-      a.setResult osproc.execCmdEx(getString(a, 0), options).toLit
+      a.setResult osproc.execCmdEx(getString(a, 0), options,
+        workingDir = getString(a, 3), input = getString(a, 4)).toLit
     registerCallback c, "stdlib.times.getTimeImpl", proc (a: VmArgs) =
       let obj = a.getNode(0).typ.n
       setResult(a, times.getTime().toTimeLit(c, obj, a.currentLineInfo))
