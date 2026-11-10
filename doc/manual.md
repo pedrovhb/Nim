@@ -8298,8 +8298,10 @@ size information and can guarantee the Nim definition matches the C layout:
       # All fields must match the C struct exactly
   ```
 
-If the Nim fields don't match the C struct, a static assertion will fail
-during C code generation.
+With `-d:checkAbi`:option:, the compiler emits a C/C++ static assertion comparing
+the type's size with Nim's computed size, provided Nim knows the size and the
+object has no flexible `UncheckedArray` field. This check does not verify field
+offsets or alignment. The Nim declaration must still match the C layout.
 
 Without `completeStruct`, attempting to use `sizeof` on an `importc` type
 at compile-time will error with "'sizeof' requires '.importc' types to be
