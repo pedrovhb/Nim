@@ -3205,8 +3205,8 @@ Concept subset matching
 -------------------------
 
 This type of matching is simple. When comparing concepts `C1` and `C2`, if all valid implementations of `C1`
-are also valid implementations of `C2` but not vice versa then `C1` is a subset of `C2`. This means that
-`C1` will match to `C2` and therefore the disambiguation process will prefer `C2` as it is more specific.
+are also valid implementations of `C2` but not vice versa then `C1` is a subset of `C2`.
+The disambiguation process will prefer `C1`, as it is more specific.
 If neither of them are subsets of one another, then the disambiguation proceeds to complexity analysis
 and the concept with the most definitions wins, if any. No definite winner is an ambiguity error at
 compile time.
