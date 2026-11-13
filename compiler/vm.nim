@@ -168,8 +168,10 @@ proc nodeToReg(c: PCtx; n: PNode; t: PType; dest: Address) =
   if isBig(c.layouts, c.config, t):
     # the register holds the address of the value; the frame owns the block:
     let box = allocBox(c.mem, vmSizeOf(c.layouts, c.config, t))
-    storeValue(vc, box, n, t, inConst = false)
+    # Publish the zeroed box before conversion can allocate payloads or raise.
+    # The entry's cleanup can then release any partially initialized value.
     st[Address](dest, box)
+    storeValue(vc, box, n, t, inConst = false)
     return
   let k = memKind(c.config, t)
   if k != mkBlock:
@@ -2314,12 +2316,12 @@ proc execute(c: PCtx, start: int; resultType: PType; info: TLineInfo): PNode =
   ## runs top level code; returns the result as an AST if `resultType` is
   ## not nil.
   let tos = newFrame(c, nil, max(c.prc.regInfo.len, 1), 0, nil)
+  defer: c.mem.popFrames(tos.mark)
   let a = rawExecute(c, start, tos)
   if resultType != nil and a != 0 and not isEmptyType(resultType):
     result = regToNode(c, a, resultType, info)
   else:
     result = newNodeI(nkEmpty, info)
-  c.mem.popFrames(tos.mark)
 
 proc execProc*(c: PCtx; sym: PSym; args: openArray[PNode]): PNode =
   c.loopIterations = c.config.maxLoopIterationsVM
@@ -2334,22 +2336,25 @@ proc execProc*(c: PCtx; sym: PSym; args: openArray[PNode]): PNode =
       let start = genProc(c, sym)
       let shape = callShapeOf(c, sym)
       let tos = newFrame(c, sym, start.frameSlots, 0, nil)
+      # Frame memory is zero-initialized, so the caller-owned slots can also
+      # be released after a partially completed argument conversion.
+      defer: c.mem.popFrames(tos.mark)
+      let firstParam = tos.fp +! max(start.resultSlots, 1) * SlotSize
+      let ret = sym.typ.returnType
+      defer:
+        destroyReg(c, tos.fp, ret)
+        for i in 0..<sym.typ.paramsLen:
+          destroyReg(c, firstParam +! shape.paramOffsets[i], shape.paramTypes[i])
       if start.bigResult:
         st[Address](tos.fp, allocBox(c.mem, vmSizeOf(c.layouts, c.config, sym.typ.returnType)))
-      let firstParam = tos.fp +! max(start.resultSlots, 1) * SlotSize
       # XXX We could perform some type checking here.
       for i in 0..<sym.typ.paramsLen:
         nodeToReg(c, args[i], shape.paramTypes[i], firstParam +! shape.paramOffsets[i])
       let a = rawExecute(c, start.pc, tos)
-      let ret = sym.typ.returnType
       if ret != nil and not isEmptyType(ret) and a != 0:
         result = regToNode(c, a, ret, sym.info)
-        destroyReg(c, a, ret)
       else:
         result = newNodeI(nkEmpty, sym.info)
-      for i in 0..<sym.typ.paramsLen:
-        destroyReg(c, firstParam +! shape.paramOffsets[i], shape.paramTypes[i])
-      c.mem.popFrames(tos.mark)
   else:
     result = nil
     localError(c.config, sym.info,
@@ -2418,13 +2423,15 @@ proc setupEvalGen*(graph: ModuleGraph; module: PSym; idgen: IdGenerator): PPassC
 
 proc interpreterCode*(c: PPassContext, n: PNode): PNode =
   let c = PCtx(c)
+  # Remember diagnostics even when evaluation raises; otherwise the next
+  # valid interactive chunk is skipped as though it caused the earlier error.
+  defer: c.oldErrorCount = c.config.errorCounter
   # don't eval errornous code:
   if c.oldErrorCount == c.config.errorCounter:
     evalStmt(c, n)
     result = newNodeI(nkEmpty, n.info)
   else:
     result = n
-  c.oldErrorCount = c.config.errorCounter
 
 proc evalConstExprAux(module: PSym; idgen: IdGenerator;
                       g: ModuleGraph; prc: PSym, n: PNode,
@@ -2439,6 +2446,10 @@ proc evalConstExprAux(module: PSym; idgen: IdGenerator;
   let oldMode = c.mode
   let oldLocals = c.locals
   let oldSemCtx = c.semCtx
+  defer:
+    c.mode = oldMode
+    c.locals = oldLocals
+    c.semCtx = oldSemCtx
   if semCtx != nil: c.semCtx = semCtx
   c.mode = mode
   c.locals = initIntSet()
@@ -2451,16 +2462,16 @@ proc evalConstExprAux(module: PSym; idgen: IdGenerator;
   assert c.code[start].opcode != opcEof
   when debugEchoCode or defined(nimVmListing): c.echoCode start
   let tos = newFrame(c, prc, max(c.prc.regInfo.len, 1), 0, nil)
+  defer: c.mem.popFrames(tos.mark)
   let a = rawExecute(c, start, tos)
   if mode == emStaticStmt or n.typ == nil or isEmptyType(n.typ) or a == 0:
     result = newNodeI(nkEmpty, n.info)
   else:
+    defer:
+      if n.typ.kind != tyTypeDesc and not defined(nimVmNoInject):
+        destroyReg(c, a, n.typ)
     result = regToNode(c, a, n.typ, n.info)
-    if n.typ.kind != tyTypeDesc and not defined(nimVmNoInject): destroyReg(c, a, n.typ)
-  c.mem.popFrames(tos.mark)
   if result.info.col < 0: result.info = n.info
-  c.mode = oldMode
-  c.semCtx = oldSemCtx
 
 proc evalConstExpr*(module: PSym; idgen: IdGenerator; g: ModuleGraph; e: PNode;
                     semCtx: PPassContext = nil): PNode =
@@ -2526,6 +2537,7 @@ proc evalMacroCall*(module: PSym; idgen: IdGenerator; g: ModuleGraph; templInstC
 
   # XXX globalError() is ugly here, but I don't know a better solution for now
   inc(g.config.evalMacroCounter)
+  defer: dec(g.config.evalMacroCounter)
   if g.config.evalMacroCounter > evalMacroLimit:
     globalError(g.config, n.info, "macro instantiation too nested")
 
@@ -2540,6 +2552,15 @@ proc evalMacroCall*(module: PSym; idgen: IdGenerator; g: ModuleGraph; templInstC
   var c = PCtx g.vm
   let oldMode = c.mode
   let oldSemCtx = c.semCtx
+  let oldCallsite = c.callsite
+  let oldTemplInstCounter = c.templInstCounter
+  let oldComesFrom = c.comesFromHeuristic
+  defer:
+    c.mode = oldMode
+    c.semCtx = oldSemCtx
+    c.callsite = oldCallsite
+    c.templInstCounter = oldTemplInstCounter
+    c.comesFromHeuristic = oldComesFrom
   if semCtx != nil: c.semCtx = semCtx
   c.mode = emStaticStmt
   c.comesFromHeuristic.line = 0'u16
@@ -2551,8 +2572,20 @@ proc evalMacroCall*(module: PSym; idgen: IdGenerator; g: ModuleGraph; templInstC
     return errorNode(idgen, module, n)
 
   let tos = newFrame(c, sym, start.frameSlots, 0, nil)
+  defer: c.mem.popFrames(tos.mark)
   let shape = callShapeOf(c, sym)
   let firstParam = tos.fp +! max(start.resultSlots, 1) * SlotSize
+  let gp = sym.ast[genericParamsPos]
+  defer:
+    decNodeRef(c.mem, ld[int64](tos.fp))
+    for i, param in paramTypes(sym.typ):
+      let idx = i-FirstParamAt
+      releaseMacroParam(c, param, firstParam +! shape.paramOffsets[idx])
+    for i in 0..<gp.len:
+      let idx = sym.typ.signatureLen + i
+      if idx < n.len and i < start.genericParamSlots.len:
+        releaseMacroParam(c, gp[i].sym.typ,
+                          tos.fp +! int(start.genericParamSlots[i]) * SlotSize)
   # like the old VM: the result of a macro starts as an empty node
   st[int64](tos.fp, int64(nodeHandle(c.mem, newNodeI(nkEmpty, n.info))))
 
@@ -2564,29 +2597,16 @@ proc evalMacroCall*(module: PSym; idgen: IdGenerator; g: ModuleGraph; templInstC
       echo "PARAM ", idx, " off ", shape.paramOffsets[idx], " value ", ld[int64](firstParam +! shape.paramOffsets[idx]),
         " frame ", start.frameSlots, " resultSlots ", start.resultSlots
 
-  let gp = sym.ast[genericParamsPos]
   for i in 0..<gp.len:
     let idx = sym.typ.signatureLen + i
     if idx < n.len and i < start.genericParamSlots.len:
       setupMacroParam(c, n[idx], gp[i].sym.typ,
                       tos.fp +! int(start.genericParamSlots[i]) * SlotSize)
     else:
-      dec(g.config.evalMacroCounter)
-      c.callsite = nil
       localError(c.config, n.info, "expected " & $gp.len &
                  " generic parameter(s)")
   let a = rawExecute(c, start.pc, tos)
   result = if a != 0: getNode(c.mem, ld[int64](a)) else: nil
-  if a != 0: decNodeRef(c.mem, ld[int64](a))
-  for i, param in paramTypes(sym.typ):
-    let idx = i-FirstParamAt
-    releaseMacroParam(c, param, firstParam +! shape.paramOffsets[idx])
-  for i in 0..<gp.len:
-    let idx = sym.typ.signatureLen + i
-    if idx < n.len and i < start.genericParamSlots.len:
-      releaseMacroParam(c, gp[i].sym.typ,
-                        tos.fp +! int(start.genericParamSlots[i]) * SlotSize)
-  c.mem.popFrames(tos.mark)
   if result == nil:
     if a != 0:
       # like the old VM: a `nil` NimNode is a `nil` literal of type NimNode
@@ -2597,7 +2617,3 @@ proc evalMacroCall*(module: PSym; idgen: IdGenerator; g: ModuleGraph; templInstC
   if cyclicTree(result): globalError(c.config, n.info, "macro produced a cyclic tree")
   var seen = initIntSet()
   result = unshareTree(result, seen)
-  dec(g.config.evalMacroCounter)
-  c.callsite = nil
-  c.mode = oldMode
-  c.semCtx = oldSemCtx

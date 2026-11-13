@@ -1,0 +1,362 @@
+{
+  "date": "2026-11-13",
+  "upstream": "b27dcb4f70883978e984e427cc24b64eeb7c875f",
+  "compiler": "Nim 2.4.2 upstream bootstrap bin/nim-upstream",
+  "host_flags": [
+    "--mm:orc",
+    "-d:release",
+    "-d:nimcore"
+  ],
+  "payload_characters": 65536,
+  "rounds": 2,
+  "probe": "/bprojs/nim_vm_lab/.build/unwind-review/probe.nim",
+  "script": "/bprojs/nim_vm_lab/.build/unwind-review/script.nim",
+  "notes": [
+    "Baseline has upstream vm.nim before the unwind patch; unrelated concurrently integrated fork modules may be present.",
+    "Candidate includes the separately fixed large-block capacity counter; baseline reports requested allocation bytes and aligned deallocation bytes.",
+    "heap is bytesInUse, not RSS or native occupied memory. stack is used bytes in the current stack segment.",
+    "The self-contained regression additionally checks genuinely boxed partial arguments/results and interpreterCode diagnostic recovery."
+  ],
+  "before": {
+    "first_round": [
+      {
+        "case": "scriptFailure",
+        "delta": {
+          "stack": 64,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 65657,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": true
+      },
+      {
+        "case": "boundsFailure",
+        "delta": {
+          "stack": 80,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 65545,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": true
+      },
+      {
+        "case": "callbackFailure",
+        "delta": {
+          "stack": 64,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 65545,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": true
+      },
+      {
+        "case": "callbackLocalFailure",
+        "delta": {
+          "stack": 64,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 65545,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": true
+      },
+      {
+        "case": "outer",
+        "delta": {
+          "stack": 0,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 65650,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": false
+      },
+      {
+        "case": "cyclic",
+        "delta": {
+          "stack": 16,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 16,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": true
+      },
+      {
+        "case": "invalidSecond",
+        "delta": {
+          "stack": 48,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 65545,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": true
+      },
+      {
+        "case": "staticFailure",
+        "delta": {
+          "stack": 80,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 112,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emStaticExpr",
+        "failure": true
+      },
+      {
+        "case": "brokenMacro",
+        "delta": {
+          "stack": 56,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 112,
+          "nodes": 2,
+          "macroCounter": 1
+        },
+        "mode_before": "emStaticExpr",
+        "mode_after": "emStaticStmt",
+        "failure": true
+      },
+      {
+        "case": "good",
+        "delta": {
+          "stack": 0,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 0,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emStaticStmt",
+        "mode_after": "emStaticStmt",
+        "failure": false
+      }
+    ],
+    "nested_stack_marks": [
+      [
+        352,
+        416
+      ],
+      [
+        824,
+        888
+      ]
+    ],
+    "final": {
+      "stack": 944,
+      "segment": 0,
+      "boxes": 0,
+      "heap": 787966,
+      "nodes": 4,
+      "exceptionA": true,
+      "mode": "emStaticStmt",
+      "macroCounter": 2,
+      "oldErrors": 0,
+      "errors": 0
+    },
+    "native_effects": 4
+  },
+  "after": {
+    "first_round": [
+      {
+        "case": "scriptFailure",
+        "delta": {
+          "stack": 0,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 112,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": true
+      },
+      {
+        "case": "boundsFailure",
+        "delta": {
+          "stack": 0,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 0,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": true
+      },
+      {
+        "case": "callbackFailure",
+        "delta": {
+          "stack": 0,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 0,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": true
+      },
+      {
+        "case": "callbackLocalFailure",
+        "delta": {
+          "stack": 0,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 65552,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": true
+      },
+      {
+        "case": "outer",
+        "delta": {
+          "stack": 0,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 112,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": false
+      },
+      {
+        "case": "cyclic",
+        "delta": {
+          "stack": 0,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 16,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": true
+      },
+      {
+        "case": "invalidSecond",
+        "delta": {
+          "stack": 0,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 0,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": true
+      },
+      {
+        "case": "staticFailure",
+        "delta": {
+          "stack": 0,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 112,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": true
+      },
+      {
+        "case": "brokenMacro",
+        "delta": {
+          "stack": 0,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 112,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": true
+      },
+      {
+        "case": "good",
+        "delta": {
+          "stack": 0,
+          "segment": 0,
+          "boxes": 0,
+          "heap": 0,
+          "nodes": 0,
+          "macroCounter": 0
+        },
+        "mode_before": "emRepl",
+        "mode_after": "emRepl",
+        "failure": false
+      }
+    ],
+    "nested_stack_marks": [
+      [
+        80,
+        80
+      ],
+      [
+        80,
+        80
+      ]
+    ],
+    "final": {
+      "stack": 0,
+      "segment": 0,
+      "boxes": 0,
+      "heap": 132544,
+      "nodes": 0,
+      "exceptionA": true,
+      "mode": "emRepl",
+      "macroCounter": 0,
+      "oldErrors": 0,
+      "errors": 0
+    },
+    "native_effects": 4
+  },
+  "candidate_source_sha256": {
+    "vm.nim": "e616b54ab9e26f5cb8cf4ac37c6d34476f8cec898f98cd634da6baec1c9aa335",
+    "vmmem.nim": "d787ee6ead2cd1611ad36a262997a01677a7e3bf6327bd8cffa69c82c9563b12"
+  },
+  "fixture_sha256": {
+    "probe.nim": "557693aba1e85c038ed68b34aa9d7f7192885b45f2565bb5e4500d34251f12e1",
+    "script.nim": "2864f7a1c2a169d99d888f3e82ba92233ce06ee5255b9dc2074952bc7d03b745"
+  }
+}
