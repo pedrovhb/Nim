@@ -1402,13 +1402,16 @@ proc genVarSection(c: PCtx; n: PNode) =
       let s = a[0].sym
       c.locals.incl(s.id)
       if s.isGlobal:
+        # Leave native globals to globalAddress's lazy FFI resolution.
+        if importcCondVar(s):
+          continue
         let isNew = not c.globalAddrs.hasKey(s.itemId)
         if isNew:
           let ga = allocGlobal(c.mem, vmSize(c, s.typ), vmAlign(c, s.typ))
           c.globalAddrs[s.itemId] = ga
         let runtimeAccessToCompileTime = c.mode == emRepl and
               sfCompileTime in s.flags and not isNew
-        if runtimeAccessToCompileTime or importcCondVar(s):
+        if runtimeAccessToCompileTime:
           discard
         elif sfPure in s.flags:
           # a `{.global.}` variable inside a proc: it is initialized only once.

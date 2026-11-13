@@ -1,0 +1,109 @@
+{
+  "upstream": "b27dcb4f70883978e984e427cc24b64eeb7c875f",
+  "hostCompiler": "bin/nim-upstream",
+  "hostCompilerSha256": "7ba391fc67db32f63bb213a3b42c298f5d56b51879b8ade46bfd0c8d8908f4b1",
+  "baselineVmgenSha256": "cd07840e3c046d9cda9541e8d7d741d945c48f3b5e474da6ab8396f2c36eb7d5",
+  "patchedVmgenSha256": "2631a1dd66a2b0d4a5ec857a60c3e707c9971423129c551fdd932a25e048ec6e",
+  "baseline": [
+    {
+      "mode": "plain",
+      "buildCommand": [
+        "bin/nim-upstream",
+        "c",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--warnings:off",
+        "--parallelBuild:4",
+        "--mm:orc",
+        "--lib:/bprojs/nim_repo/lib",
+        "--nimcache:pedro_notes/.build/fork/imported-baseline-plain-cache",
+        "--out:pedro_notes/.build/fork/imported-baseline-plain",
+        "tests/compilerapi/tvmimportedglobals.nim"
+      ],
+      "buildExit": 0,
+      "buildOutput": "",
+      "exit": 1,
+      "output": "/ext/bulk/compress/projs/nim_repo/tests/compilerapi/tvmimportedglobals.nim(65) tvmimportedglobals\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(45) failedAssertImpl\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(40) raiseAssert\n/ext/bulk/compress/projs/nim_repo/lib/system/fatal.nim(62) sysFatal\nError: unhandled exception: /ext/bulk/compress/projs/nim_repo/tests/compilerapi/tvmimportedglobals.nim(65, 1) `\"cannot \\'importc\\' variable at compile time\" in disabled`  [AssertionDefect]\n"
+    },
+    {
+      "mode": "ffi",
+      "buildCommand": [
+        "bin/nim-upstream",
+        "c",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--warnings:off",
+        "--parallelBuild:4",
+        "--mm:orc",
+        "--lib:/bprojs/nim_repo/lib",
+        "-d:nimHasLibFFI",
+        "--path:/bprojs/nim_agent_guides/resources",
+        "--dynlibOverride:ffi",
+        "--passL:/nix/store/hf8a95j1jr8bjmxb93np94xlqwqr492x-libffi-3.8.0/lib/libffi.so.8.5.0",
+        "--passL:-Wl,-rpath,/nix/store/hf8a95j1jr8bjmxb93np94xlqwqr492x-libffi-3.8.0/lib",
+        "--nimcache:pedro_notes/.build/fork/imported-baseline-ffi-cache",
+        "--out:pedro_notes/.build/fork/imported-baseline-ffi",
+        "tests/compilerapi/tvmimportedglobals.nim"
+      ],
+      "buildExit": 0,
+      "buildOutput": "",
+      "exit": 1,
+      "output": "/ext/bulk/compress/projs/nim_repo/tests/compilerapi/tvmimportedglobals.nim(65) tvmimportedglobals\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(45) failedAssertImpl\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(40) raiseAssert\n/ext/bulk/compress/projs/nim_repo/lib/system/fatal.nim(62) sysFatal\nError: unhandled exception: /ext/bulk/compress/projs/nim_repo/tests/compilerapi/tvmimportedglobals.nim(65, 1) `\"cannot \\'importc\\' variable at compile time\" in disabled`  [AssertionDefect]\n"
+    }
+  ],
+  "patched": [
+    {
+      "mode": "plain",
+      "buildCommand": [
+        "bin/nim-upstream",
+        "c",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--warnings:off",
+        "--parallelBuild:4",
+        "--mm:orc",
+        "--lib:/bprojs/nim_repo/lib",
+        "--nimcache:pedro_notes/.build/fork/imported-baseline-plain-cache",
+        "--out:pedro_notes/.build/fork/imported-baseline-plain",
+        "tests/compilerapi/tvmimportedglobals.nim"
+      ],
+      "buildExit": 0,
+      "buildOutput": "",
+      "exit": 0,
+      "output": "imported global controls passed\n"
+    },
+    {
+      "mode": "ffi",
+      "buildCommand": [
+        "bin/nim-upstream",
+        "c",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--warnings:off",
+        "--parallelBuild:4",
+        "--mm:orc",
+        "--lib:/bprojs/nim_repo/lib",
+        "-d:nimHasLibFFI",
+        "--path:/bprojs/nim_agent_guides/resources",
+        "--dynlibOverride:ffi",
+        "--passL:/nix/store/hf8a95j1jr8bjmxb93np94xlqwqr492x-libffi-3.8.0/lib/libffi.so.8.5.0",
+        "--passL:-Wl,-rpath,/nix/store/hf8a95j1jr8bjmxb93np94xlqwqr492x-libffi-3.8.0/lib",
+        "--nimcache:pedro_notes/.build/fork/imported-baseline-ffi-cache",
+        "--out:pedro_notes/.build/fork/imported-baseline-ffi",
+        "tests/compilerapi/tvmimportedglobals.nim"
+      ],
+      "buildExit": 0,
+      "buildOutput": "",
+      "exit": 0,
+      "output": "imported global controls passed\n"
+    }
+  ]
+}
