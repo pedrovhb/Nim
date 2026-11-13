@@ -15,9 +15,9 @@
 ##
 ## There are different kinds of regions:
 ## - the VM stack: frames are bump allocated from stack segments.
-## - the globals segment: compile-time globals; never freed.
+## - the globals segment: compile-time globals; freed with the VM.
 ## - the const segment: constant data (string literals, `const` values);
-##   read-only and never freed.
+##   read-only and freed with the VM.
 ## - heap chunks: blocks for `new`, string and seq payloads, `alloc`.
 ## - big blocks: heap blocks too large for a chunk get a region of their own.
 ## - foreign regions: memory handed to the VM by FFI calls.
@@ -63,8 +63,8 @@ type
     boxes*: int                # number of live boxes, see `allocBox`
 
   BumpArea = object
-    ## a never-freed area that grows by adding chunks: used for globals
-    ## and constant data
+    ## an area that grows by adding chunks: used for globals and constant
+    ## data, all released together by disposeMemory
     cur: Address
     left: int
     kind: RegionKind
@@ -201,6 +201,17 @@ proc hostAlloc(size: int): Address =
 
 proc hostDealloc(a: Address) = dealloc(toPtr(a))
 
+proc disposeMemory*(m: var VmMemory) =
+  ## Releases all regions owned by this VM and clears its allocator and handle
+  ## tables. Foreign regions are borrowed and their storage is left untouched.
+  ## Calling this again is harmless. No VM execution or borrowed access to its
+  ## values may be active; all addresses and handles from `m` become invalid.
+  ## This releases storage without executing interpreted destructor hooks.
+  for region in m.regions:
+    if region.kind != rgForeign:
+      hostDealloc(region.start)
+  reset(m)
+
 # ------------------------- heap ----------------------------------------------
 
 proc sizeClass(size: int): (int, int) =
@@ -303,7 +314,7 @@ proc heapRealloc*(m: var VmMemory; p: Address; newSize: int): Address =
 # ------------------------- bump areas (globals, consts) -----------------------
 
 proc bumpAlloc(m: var VmMemory; area: var BumpArea; size, align: int): Address =
-  ## zeroed memory that is never freed.
+  ## zeroed memory retained until disposeMemory.
   let size = max(size, 1)
   var pad = int(((area.cur +! (align-1)) and not Address(align-1)) - area.cur)
   if area.cur == 0 or area.left < pad + size:
@@ -317,7 +328,7 @@ proc bumpAlloc(m: var VmMemory; area: var BumpArea; size, align: int): Address =
   area.left -= pad + size
 
 proc allocGlobal*(m: var VmMemory; size, align: int): Address =
-  ## storage for a compile-time global; zeroed, never freed, never moved.
+  ## storage for a compile-time global; zeroed and stable until disposeMemory.
   m.globals.kind = rgGlobals
   result = bumpAlloc(m, m.globals, size, align)
 

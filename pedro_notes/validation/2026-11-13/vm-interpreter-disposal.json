@@ -1,0 +1,60 @@
+{
+  "baselineCommit": "b27dcb4f7",
+  "bootstrapCompiler": "Nim 2.4.2, bin/nim-upstream, built from pristine b27dcb4f7",
+  "sourceChanges": ["compiler/vmmem.nim", "compiler/nimeval.nim"],
+  "focusedRegression": {
+    "source": "tests/compilerapi/tvmdestroy.nim",
+    "runs": [
+      {"memoryManager": "orc", "exitCode": 0, "stdout": "VM storage disposal and interpreter lifetime passed", "command": "bin/nim-upstream c -r --mm:orc --hints:off --skipParentCfg --skipUserCfg --nimcache:/bprojs/nim_vm_lab/.build/disposal-review/cache-destroy-orc --out:/bprojs/nim_vm_lab/.build/disposal-review/tvmdestroy-orc tests/compilerapi/tvmdestroy.nim"},
+      {"memoryManager": "refc", "exitCode": 0, "stdout": "VM storage disposal and interpreter lifetime passed", "command": "bin/nim-upstream c -r --mm:refc --hints:off --skipParentCfg --skipUserCfg --nimcache:/bprojs/nim_vm_lab/.build/disposal-review/cache-destroy-refc --out:/bprojs/nim_vm_lab/.build/disposal-review/tvmdestroy-refc tests/compilerapi/tvmdestroy.nim"}
+    ]
+  },
+  "measurement": {
+    "source": "pedro_notes/validation/2026-11-13/vm_disposal_lifetimes.nim",
+    "originalWorkingDirectory": "/bprojs/nim_vm_lab/.build/disposal-review",
+    "originalProbeName": "facade_lifetimes.nim",
+    "runs": [
+      {
+        "memoryManager": "orc",
+        "exitCode": 0,
+        "command": "/bprojs/nim_repo/bin/nim-upstream c -r --mm:orc --hints:off --skipParentCfg --skipUserCfg --path:/bprojs/nim_repo --nimcache:cache-lifetimes --out:facade-lifetimes facade_lifetimes.nim",
+        "samples": [
+          {"sessions":0,"rssKiB":4816,"nativeOccupiedBytes":28224},
+          {"sessions":1,"rssKiB":28584,"nativeOccupiedBytes":7465552},
+          {"sessions":2,"rssKiB":35788,"nativeOccupiedBytes":14704208},
+          {"sessions":3,"rssKiB":42836,"nativeOccupiedBytes":21807312},
+          {"sessions":4,"rssKiB":50160,"nativeOccupiedBytes":29180736},
+          {"sessions":5,"rssKiB":57216,"nativeOccupiedBytes":36283856},
+          {"sessions":6,"rssKiB":64284,"nativeOccupiedBytes":43386944},
+          {"sessions":7,"rssKiB":71320,"nativeOccupiedBytes":50490032},
+          {"sessions":8,"rssKiB":78916,"nativeOccupiedBytes":58133792},
+          {"sessions":9,"rssKiB":85964,"nativeOccupiedBytes":65236944},
+          {"sessions":10,"rssKiB":93040,"nativeOccupiedBytes":72340032},
+          {"sessions":11,"rssKiB":100064,"nativeOccupiedBytes":79443120},
+          {"sessions":12,"rssKiB":107144,"nativeOccupiedBytes":86546208}
+        ]
+      },
+      {
+        "memoryManager": "refc",
+        "exitCode": 0,
+        "command": "/bprojs/nim_repo/bin/nim-upstream c -r --mm:refc --hints:off --skipParentCfg --skipUserCfg --path:/bprojs/nim_repo --nimcache:cache-lifetimes-refc --out:facade-lifetimes-refc facade_lifetimes.nim",
+        "samples": [
+          {"sessions":0,"rssKiB":8520,"nativeOccupiedBytes":118160},
+          {"sessions":1,"rssKiB":25484,"nativeOccupiedBytes":888112},
+          {"sessions":2,"rssKiB":25944,"nativeOccupiedBytes":1250592},
+          {"sessions":3,"rssKiB":26188,"nativeOccupiedBytes":1534512},
+          {"sessions":4,"rssKiB":26844,"nativeOccupiedBytes":2005104},
+          {"sessions":5,"rssKiB":26956,"nativeOccupiedBytes":2248352},
+          {"sessions":6,"rssKiB":27172,"nativeOccupiedBytes":2516464},
+          {"sessions":7,"rssKiB":27436,"nativeOccupiedBytes":2748352},
+          {"sessions":8,"rssKiB":28480,"nativeOccupiedBytes":3376384},
+          {"sessions":9,"rssKiB":28816,"nativeOccupiedBytes":3649920},
+          {"sessions":10,"rssKiB":28820,"nativeOccupiedBytes":3871504},
+          {"sessions":11,"rssKiB":28904,"nativeOccupiedBytes":4088768},
+          {"sessions":12,"rssKiB":29120,"nativeOccupiedBytes":4302464}
+        ]
+      }
+    ]
+  },
+  "interpretation": "Owned VM region storage is released; managed compiler metadata still accumulates. This is not constant-memory interpreter reuse. RSS also includes allocator retention."
+}

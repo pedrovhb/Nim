@@ -11,7 +11,7 @@
 import
   ast, modules, condsyms,
   options, llstream, lineinfos, vm,
-  vmdef, modulegraphs, idents, pathutils,
+  vmdef, vmmem, modulegraphs, idents, pathutils,
   scriptconfig, std/[compilesettings, tables, os]
 
 import pipelines
@@ -26,18 +26,31 @@ type
     graph: ModuleGraph
     scriptName: string
     idgen: IdGenerator
+    activeCalls: int
+
+proc requireInterpreter(i: Interpreter) =
+  if i == nil or i.graph == nil:
+    raise newException(ValueError, "interpreter has been destroyed or is nil")
+
+template withActiveInterpreter(i: Interpreter; body: untyped) =
+  requireInterpreter(i)
+  inc i.activeCalls
+  try:
+    body
+  finally:
+    dec i.activeCalls
 
 iterator exportedSymbols*(i: Interpreter): PSym =
-  assert i != nil
-  assert i.mainModule != nil, "no main module selected"
-  for s in modulegraphs.allSyms(i.graph, i.mainModule):
-    yield s
+  withActiveInterpreter(i):
+    assert i.mainModule != nil, "no main module selected"
+    for s in modulegraphs.allSyms(i.graph, i.mainModule):
+      yield s
 
 proc selectUniqueSymbol*(i: Interpreter; name: string;
                          symKinds: set[TSymKind] = {skLet, skVar}): PSym =
   ## Can be used to access a unique symbol of ``name`` and
   ## the given ``symKinds`` filter.
-  assert i != nil
+  requireInterpreter(i)
   assert i.mainModule != nil, "no main module selected"
   let n = getIdent(i.graph.cache, name)
   var it: ModuleIter = default(ModuleIter)
@@ -57,35 +70,37 @@ proc selectRoutine*(i: Interpreter; name: string): PSym =
                                         skMethod, skProc, skConverter})
 
 proc callRoutine*(i: Interpreter; routine: PSym; args: openArray[PNode]): PNode =
-  assert i != nil
-  result = vm.execProc(PCtx i.graph.vm, routine, args)
+  withActiveInterpreter(i):
+    result = vm.execProc(PCtx i.graph.vm, routine, args)
 
 proc getGlobalValue*(i: Interpreter; letOrVar: PSym): PNode =
-  result = vm.getGlobalValue(PCtx i.graph.vm, letOrVar)
+  withActiveInterpreter(i):
+    result = vm.getGlobalValue(PCtx i.graph.vm, letOrVar)
 
 proc setGlobalValue*(i: Interpreter; letOrVar: PSym, val: PNode) =
   ## Sets a global value to a given PNode, does not do any type checking.
-  vm.setGlobalValue(PCtx i.graph.vm, letOrVar, val)
+  withActiveInterpreter(i):
+    vm.setGlobalValue(PCtx i.graph.vm, letOrVar, val)
 
 proc implementRoutine*(i: Interpreter; pkg, module, name: string;
                        impl: proc (a: VmArgs) {.closure, gcsafe.}) =
-  assert i != nil
+  requireInterpreter(i)
   let vm = PCtx(i.graph.vm)
   vm.registerCallback(pkg & "." & module & "." & name, impl)
 
 proc evalScript*(i: Interpreter; scriptStream: PLLStream = nil) =
   ## This can also be used to *reload* the script.
-  assert i != nil
-  assert i.mainModule != nil, "no main module selected"
-  initStrTables(i.graph, i.mainModule)
-  i.graph.cacheSeqs.clear()
-  i.graph.cacheCounters.clear()
-  i.graph.cacheTables.clear()
-  i.mainModule.ast = nil
+  withActiveInterpreter(i):
+    assert i.mainModule != nil, "no main module selected"
+    initStrTables(i.graph, i.mainModule)
+    i.graph.cacheSeqs.clear()
+    i.graph.cacheCounters.clear()
+    i.graph.cacheTables.clear()
+    i.mainModule.ast = nil
 
-  let s = if scriptStream != nil: scriptStream
-          else: llStreamOpen(findFile(i.graph.config, i.scriptName), fmRead)
-  discard processPipelineModule(i.graph, i.mainModule, i.idgen, s)
+    let s = if scriptStream != nil: scriptStream
+            else: llStreamOpen(findFile(i.graph.config, i.scriptName), fmRead)
+    discard processPipelineModule(i.graph, i.mainModule, i.idgen, s)
 
 proc findNimStdLib*(): string =
   ## Tries to find a path to a valid "system.nim" file.
@@ -141,12 +156,33 @@ proc createInterpreter*(scriptName: string;
   result = Interpreter(mainModule: m, graph: graph, scriptName: scriptName, idgen: idgen)
 
 proc destroyInterpreter*(i: Interpreter) =
-  ## destructor.
-  discard "currently nothing to do."
+  ## Releases the interpreter's VM storage, callbacks, and compiler graph.
+  ## Nil and already destroyed interpreters are accepted. Further operations
+  ## through any alias of this interpreter raise ValueError. Materialized PNode
+  ## results remain ordinary host values; VM addresses and symbols must no
+  ## longer be used. Interpreted global destructor hooks are not executed.
+  ##
+  ## Disposal during a facade operation (including its native callbacks and
+  ## diagnostic hooks) raises ValueError. Callers using the lower-level PCtx
+  ## APIs must separately ensure that no such operation is active.
+  if i == nil or i.graph == nil:
+    return
+  if i.activeCalls != 0:
+    raise newException(ValueError, "cannot destroy an active interpreter")
+  let graph = i.graph
+  let context = PCtx(graph.vm)
+  # Invalidate every alias before releasing callbacks that may retain `i`.
+  reset(i[])
+  graph.vm = nil
+  if context != nil:
+    disposeMemory(context.mem)
+    reset(context[])
+  reset(graph[])
 
 proc registerErrorHook*(i: Interpreter, hook:
                         proc (config: ConfigRef; info: TLineInfo; msg: string;
                               severity: Severity) {.gcsafe.}) =
+  requireInterpreter(i)
   i.graph.config.structuredErrorHook = hook
 
 proc runRepl*(r: TLLRepl;
