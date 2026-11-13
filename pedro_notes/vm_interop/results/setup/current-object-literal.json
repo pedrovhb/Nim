@@ -1,0 +1,30 @@
+{
+  "label": "current-object-literal",
+  "command": [
+    "/bprojs/nim_repo/pedro_notes/.build/nim-a6e1c7df",
+    "c",
+    "-r",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--colors:off",
+    "--mm:orc",
+    "--threads:on",
+    "--parallelBuild:3",
+    "--lib:/bprojs/nim_repo/lib",
+    "--path:/bprojs/nim_repo",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/vm_interop/.build/current-object-literal/cache",
+    "--out:/bprojs/nim_repo/pedro_notes/vm_interop/.build/current-object-literal/probe",
+    "/bprojs/nim_repo/pedro_notes/vm_interop/repros/object_to_lit.nim"
+  ],
+  "cwd": "/bprojs/nim_repo",
+  "compiler": "/bprojs/nim_repo/pedro_notes/.build/nim-a6e1c7df",
+  "compiler_version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-10\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac\nactive boot switches: -d:release\n",
+  "source_root": "/bprojs/nim_repo",
+  "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "exit_code": 1,
+  "stdout": "",
+  "stderr": "/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/checksums/src/checksums/sha1.nim(41, 8) Error: cannot open file: strutils\n",
+  "elapsed_seconds": 0.7965663260001747
+}

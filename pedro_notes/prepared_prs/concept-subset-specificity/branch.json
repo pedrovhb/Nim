@@ -1,0 +1,12 @@
+{
+  "branch": "docs/concept-subset-specificity",
+  "worktree": "/bprojs/nim_pr_worktrees/docs-concept-specificity",
+  "base": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "head": "2bf03a20018dd0ff601683621f95cbe30b063b24",
+  "changed_files": [
+    "doc/manual.md"
+  ],
+  "commit_stdout": "[docs/concept-subset-specificity 2bf03a2] docs: correct concept subset specificity [skip ci]\n 1 file changed, 2 insertions(+), 2 deletions(-)\n",
+  "commit_stderr": "",
+  "status": ""
+}

@@ -1,0 +1,84 @@
+[
+  {
+    "label": "compile-baseline-gc-global",
+    "argv": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "--compileOnly",
+      "--threads:on",
+      "--mm:orc",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/.build/compile-baseline-gc-global",
+      "/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/effect_probe.nim"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "label": "compile-baseline-raising",
+    "argv": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "--compileOnly",
+      "--threads:on",
+      "--mm:orc",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/.build/compile-baseline-raising",
+      "-d:raisingDestructor",
+      "/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/effect_probe.nim"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "/ext/bulk/compress/projs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/effect_probe.nim(6, 6) template/generic instantiation from here\n/ext/bulk/compress/projs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/effect_probe.nim(9, 7) Warning: (ref ValueError)(msg: \"destructor failure\", parent: nil) can raise an unlisted exception: ref ValueError [Effect]\n"
+  },
+  {
+    "label": "compile-fixed-gc-global",
+    "argv": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "--compileOnly",
+      "--threads:on",
+      "--mm:orc",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_pr_worktrees/channel-pending-destruction/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/.build/compile-fixed-gc-global",
+      "/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/effect_probe.nim"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "label": "compile-fixed-raising",
+    "argv": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "--compileOnly",
+      "--threads:on",
+      "--mm:orc",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_pr_worktrees/channel-pending-destruction/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/.build/compile-fixed-raising",
+      "-d:raisingDestructor",
+      "/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/effect_probe.nim"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "/ext/bulk/compress/projs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/effect_probe.nim(6, 6) template/generic instantiation from here\n/ext/bulk/compress/projs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/effect_probe.nim(9, 7) Warning: (ref ValueError)(msg: \"destructor failure\", parent: nil) can raise an unlisted exception: ref ValueError [Effect]\n"
+  }
+]

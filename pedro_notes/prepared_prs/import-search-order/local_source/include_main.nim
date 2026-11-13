@@ -1,0 +1,2 @@
+include candidate
+echo origin

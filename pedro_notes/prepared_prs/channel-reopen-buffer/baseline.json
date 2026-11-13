@@ -1,0 +1,74 @@
+{
+  "checked_at": "2026-11-10T20:30:32.608315+00:00",
+  "results": [
+    {
+      "label": "baseline-arc",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim",
+        "c",
+        "-r",
+        "--threads:on",
+        "--mm:arc",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_pr_worktrees/channel-reopen-buffer/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/channel-reopen-buffer/.build/baseline-arc-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/channel-reopen-buffer/.build/baseline-arc",
+        "/bprojs/nim_pr_worktrees/channel-reopen-buffer/tests/threads/tchannel_reopen.nim"
+      ],
+      "cwd": "/bprojs/nim_pr_worktrees/channel-reopen-buffer",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "",
+      "seconds": 0.7229682830002275
+    },
+    {
+      "label": "baseline-orc",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim",
+        "c",
+        "-r",
+        "--threads:on",
+        "--mm:orc",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_pr_worktrees/channel-reopen-buffer/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/channel-reopen-buffer/.build/baseline-orc-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/channel-reopen-buffer/.build/baseline-orc",
+        "/bprojs/nim_pr_worktrees/channel-reopen-buffer/tests/threads/tchannel_reopen.nim"
+      ],
+      "cwd": "/bprojs/nim_pr_worktrees/channel-reopen-buffer",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "",
+      "seconds": 0.7916709660021297
+    },
+    {
+      "label": "baseline-refc",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim",
+        "c",
+        "-r",
+        "--threads:on",
+        "--mm:refc",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_pr_worktrees/channel-reopen-buffer/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/channel-reopen-buffer/.build/baseline-refc-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/channel-reopen-buffer/.build/baseline-refc",
+        "/bprojs/nim_pr_worktrees/channel-reopen-buffer/tests/threads/tchannel_reopen.nim"
+      ],
+      "cwd": "/bprojs/nim_pr_worktrees/channel-reopen-buffer",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "",
+      "seconds": 0.8515656099989428
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "recorded_at": "2026-11-10T20:53:20.342712+00:00",
+  "branch": "fix/channel-pending-destruction",
+  "base": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "head": "c9c44e3860a8d73051a37b004bacd02b9108aa49",
+  "worktree": "/bprojs/nim_pr_worktrees/channel-pending-destruction",
+  "changed_files": [
+    "changelog.md",
+    "lib/system/channels_builtin.nim",
+    "tests/parallel/tchannelclose.nim",
+    "tests/parallel/tchannelcloseeffects.nim"
+  ],
+  "source_sha256": {
+    "changelog.md": "23c34ad64009baf623a81a47eec311978199ffa2de6ca501e40fd3b9af30e714",
+    "lib/system/channels_builtin.nim": "62aca02f72aa10fcd0441cc55b9af22ce5bee84fa716145dabafa53114ef571f",
+    "tests/parallel/tchannelclose.nim": "4cf9c5d13d35dbffd3a3e8f67ac1011e8c0157efcf33f04d6938625ecf665a18",
+    "tests/parallel/tchannelcloseeffects.nim": "500a40cb761d683a478372bfc902278474325a095bf9efc35aa5e5bc551b0eb4"
+  },
+  "status_porcelain": "",
+  "diff_stat": "c9c44e3 Destroy pending channel messages on close\n changelog.md                            |   5 ++\n lib/system/channels_builtin.nim         |  10 ++-\n tests/parallel/tchannelclose.nim        | 114 ++++++++++++++++++++++++++++++++\n tests/parallel/tchannelcloseeffects.nim |  19 ++++++\n 4 files changed, 147 insertions(+), 1 deletion(-)",
+  "note": "Changelog-only amendment after tested source/test hashes; no code or tests changed after final validation."
+}

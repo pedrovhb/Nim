@@ -1,0 +1,9 @@
+{
+  "repository": "/bprojs/nim_repo",
+  "worktree": "/bprojs/nim_pr_worktrees/docs-complete-struct-abi",
+  "base": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "head": "497b2ef5d4147d0e4d69aefee6fb5274f49723b0",
+  "branch": "docs/complete-struct-abi",
+  "status": "",
+  "stat": "497b2ef docs: clarify completeStruct ABI checks [skip ci]\n doc/manual.md | 6 ++++--\n 1 file changed, 4 insertions(+), 2 deletions(-)"
+}

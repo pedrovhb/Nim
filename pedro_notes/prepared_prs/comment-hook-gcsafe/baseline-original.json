@@ -1,0 +1,23 @@
+{
+  "label": "baseline-original-callback",
+  "argv": [
+    "/bprojs/nim_repo/bin/nim",
+    "check",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--colors:off",
+    "--threads:on",
+    "--mm:orc",
+    "--lib:/bprojs/nim_repo/lib",
+    "--path:/bprojs/nim_repo",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/comment-hook-gcsafe/.build/baseline-original-cache",
+    "/bprojs/nim_repo/pedro_notes/vm_interop/repros/vm_callback_gcsafe.nim"
+  ],
+  "cwd": "/bprojs/nim_repo",
+  "exit": 1,
+  "stdout": "",
+  "stderr": "/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifreader.nim(9, 15) Warning: imported and not used: 'memfiles' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifbuilder.nim(15, 27) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(7, 15) Warning: imported and not used: 'formatfloat' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(9, 16) Warning: imported and not used: 'nifreader' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifindexes.nim(9, 43) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/ast2nif.nim(3414, 6) Warning: 'loadSym' is not GC-safe as it calls 'nodeCommentWriter' [GcUnsafe2]\n/ext/bulk/compress/projs/nim_repo/compiler/ast.nim(205, 6) Warning: 'typ' is not GC-safe as it calls 'loadSym' [GcUnsafe2]\n/ext/bulk/compress/projs/nim_repo/compiler/ast.nim(980, 6) Warning: 'last' is not GC-safe as it calls 'typ' [GcUnsafe2]\n/ext/bulk/compress/projs/nim_repo/compiler/ast.nim(1038, 6) Warning: 'skipTypes' is not GC-safe as it calls 'last' [GcUnsafe2]\n/ext/bulk/compress/projs/nim_repo/compiler/vmhooks.nim(32, 6) Warning: 'getString' is not GC-safe as it calls 'skipTypes' [GcUnsafe2]\n/ext/bulk/compress/projs/nim_repo/pedro_notes/vm_interop/repros/vm_callback_gcsafe.nim(6, 9) Error: ':anonymous' is not GC-safe as it calls 'getString'\n",
+  "seconds": 7.879669352001656
+}

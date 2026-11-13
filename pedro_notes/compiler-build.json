@@ -1,0 +1,33 @@
+{
+  "started_at": "2026-11-10T18:51:13.120919+00:00",
+  "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "bootstrap_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04",
+  "command": [
+    "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+    "c",
+    "-d:release",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--parallelBuild:4",
+    "--lib:/bprojs/nim_repo/lib",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/.build/compiler-a6e1c7df",
+    "--out:/bprojs/nim_repo/pedro_notes/.build/nim-a6e1c7df",
+    "compiler/nim.nim"
+  ],
+  "cwd": "/bprojs/nim_repo",
+  "pid": 425221,
+  "mode": "single-stage investigation compiler; not a full koch bootstrap",
+  "dependencies": {
+    "checksums": "5c132cd332cce5d64a0da9ac3e4c9664313dccb4",
+    "nimony": "668edddcaa5651051e7683a38a04f31fba778f35"
+  },
+  "dependency_setup": "Ignored dist/checksums and dist/nimony symlink to existing canonical guide dependencies at matching koch.nim pins; no new checkouts.",
+  "finished_at": "2026-11-10T18:55:12.775264+00:00",
+  "returncode": 0,
+  "version_output": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-10\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac\nactive boot switches: -d:release\n",
+  "sha256": "8c302d617d4ba816324d39463ff48d6567d6a381b5e2a2273c0caef93618bd37",
+  "canonical_executable": "/bprojs/nim_repo/bin/nim",
+  "configuration_note": "The same generated binary is also installed at bin/nim so Nim locates this checkout config/nim.cfg. The .build executable needs explicit stdlib search paths. Prefer bin/nim for replays."
+}

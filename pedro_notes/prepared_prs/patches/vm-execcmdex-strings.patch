@@ -1,0 +1,115 @@
+From 0b72bbb06d11cb89f147cd9e0d6b477e0bb9c392 Mon Sep 17 00:00:00 2001
+From: Pedro Batista <pedrovhb@gmail.com>
+Date: Tue, 10 Nov 2026 17:36:44 -0300
+Subject: [PATCH] Honor workingDir and input in VM execCmdEx
+
+---
+ compiler/vmops.nim              |  3 +-
+ tests/compiler/tvmexeccmdex.nim | 81 +++++++++++++++++++++++++++++++++
+ 2 files changed, 83 insertions(+), 1 deletion(-)
+ create mode 100644 tests/compiler/tvmexeccmdex.nim
+
+diff --git a/compiler/vmops.nim b/compiler/vmops.nim
+index 7c417d8..b71349b 100644
+--- a/compiler/vmops.nim
++++ b/compiler/vmops.nim
+@@ -354,7 +354,8 @@ proc registerAdditionalOps*(c: PCtx) =
+       setResult(a, getCurrentDir())
+     registerCallback c, "stdlib.osproc.execCmdEx", proc (a: VmArgs) {.nimcall.} =
+       let options = getNode(a, 1).fromLit(set[osproc.ProcessOption])
+-      a.setResult osproc.execCmdEx(getString(a, 0), options).toLit
++      a.setResult osproc.execCmdEx(getString(a, 0), options,
++        workingDir = getString(a, 3), input = getString(a, 4)).toLit
+     registerCallback c, "stdlib.times.getTimeImpl", proc (a: VmArgs) =
+       let obj = a.getNode(0).typ.n
+       setResult(a, times.getTime().toTimeLit(c, obj, a.currentLineInfo))
+diff --git a/tests/compiler/tvmexeccmdex.nim b/tests/compiler/tvmexeccmdex.nim
+new file mode 100644
+index 0000000..f4f60ba
+--- /dev/null
++++ b/tests/compiler/tvmexeccmdex.nim
+@@ -0,0 +1,81 @@
++discard """
++  joinable: false
++  matrix: "-d:nimVmProcessInput; -d:nimVmProcessWorkingDir; -d:nimVmProcessCombined"
++"""
++
++when defined(nimVmProcessHelper):
++  import std/[os, strutils, syncio]
++
++  echo readFile("marker.txt")
++  let data = stdin.readAll()
++  echo data.len
++  stdout.write(data)
++  if paramCount() > 0:
++    quit(parseInt(paramStr(1)))
++
++elif defined(nimVmProcessProbe):
++  import std/[assertions, os, osproc]
++
++  const
++    processHelper {.strdefine.} = ""
++    processWorkDir {.strdefine.} = ""
++
++  proc checkArguments() =
++    let command = quoteShell(processHelper)
++    doAssert execCmdEx(command) == ("parent\n0\n", 0)
++    doAssert execCmdEx(command, workingDir = "", input = "") ==
++      ("parent\n0\n", 0)
++
++    when defined(nimVmProcessInput):
++      doAssert execCmdEx(command, input = "first\nsecond\n") ==
++        ("parent\n13\nfirst\nsecond\n", 0)
++    elif defined(nimVmProcessWorkingDir):
++      doAssert execCmdEx(command, workingDir = processWorkDir) ==
++        ("child\n0\n", 0)
++    elif defined(nimVmProcessCombined):
++      doAssert execCmdEx(command & " 7", options = {},
++        workingDir = processWorkDir, input = "payload") ==
++        ("child\n7\npayload\n", 7)
++
++  static: checkArguments()
++  checkArguments()
++
++else:
++  import std/[assertions, os, osproc, tempfiles]
++
++  const
++    nim = getCurrentCompilerExe()
++    source = currentSourcePath()
++    testCase =
++      when defined(nimVmProcessInput): "nimVmProcessInput"
++      elif defined(nimVmProcessWorkingDir): "nimVmProcessWorkingDir"
++      else: "nimVmProcessCombined"
++
++  let directory = createTempDir("nim_vm_process_", "")
++  let parent = directory / "parent"
++  let child = directory / "child directory"
++  let helper = directory / "process helper".addFileExt(ExeExt)
++  let probe = directory / "process probe".addFileExt(ExeExt)
++  try:
++    createDir(parent)
++    createDir(child)
++    writeFile(parent / "marker.txt", "parent")
++    writeFile(child / "marker.txt", "child")
++
++    let compiledHelper = execCmdEx(quoteShellCommand([
++      nim, "c", "--skipUserCfg", "--skipParentCfg", "--hints:off",
++      "--nimcache:" & (directory / "helper-cache"), "--out:" & helper,
++      "-d:nimVmProcessHelper", source
++    ]))
++    doAssert compiledHelper.exitCode == 0, compiledHelper.output
++
++    let checked = execCmdEx(quoteShellCommand([
++      nim, "c", "-r", "--skipUserCfg", "--skipParentCfg", "--hints:off",
++      "--experimental:vmopsDanger",
++      "--nimcache:" & (directory / "probe-cache"), "--out:" & probe,
++      "-d:nimVmProcessProbe", "-d:" & testCase,
++      "-d:processHelper=" & helper, "-d:processWorkDir=" & child, source
++    ]), workingDir = parent)
++    doAssert checked.exitCode == 0, checked.output
++  finally:
++    removeDir(directory)
+-- 
+2.54.0
+

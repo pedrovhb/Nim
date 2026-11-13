@@ -1,0 +1,56 @@
+{
+  "observed_at": "2026-11-10T19:49:26.312736+00:00",
+  "results": [
+    {
+      "name": "devel",
+      "url": "https://api.github.com/repos/nim-lang/Nim/commits/devel",
+      "data": {
+        "sha": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+        "html_url": "https://github.com/nim-lang/Nim/commit/a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+        "committed_at": "2026-11-09T19:19:34Z",
+        "subject": "fixes #26541; strutils.find: clamp `last` to `s.high` instead of raising IndexDefect (#26674)"
+      }
+    },
+    {
+      "name": "completeStruct-pr",
+      "url": "https://api.github.com/search/issues?q=repo%3Anim-lang%2FNim+is%3Apr+is%3Aopen+completeStruct",
+      "data": {
+        "total_count": 0,
+        "incomplete_results": false,
+        "items": []
+      }
+    },
+    {
+      "name": "checkAbi-doc",
+      "url": "https://api.github.com/search/issues?q=repo%3Anim-lang%2FNim+checkAbi+documentation",
+      "data": {
+        "total_count": 2,
+        "incomplete_results": false,
+        "items": [
+          {
+            "number": 13926,
+            "title": "CT sizeof(+friends) for {.importc, completeStruct.} types, enable ABI static checks",
+            "state": "closed",
+            "url": "https://github.com/nim-lang/Nim/pull/13926",
+            "updated_at": "2020-05-12T10:00:03Z"
+          },
+          {
+            "number": 5664,
+            "title": "implement sizeof and alignof operator",
+            "state": "closed",
+            "url": "https://github.com/nim-lang/Nim/pull/5664",
+            "updated_at": "2018-10-14T06:54:47Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "current-manual",
+      "url": "https://raw.githubusercontent.com/nim-lang/Nim/devel/doc/manual.md",
+      "data": {
+        "section": "CompleteStruct pragma\n---------------------\nThe `completeStruct` pragma is a contract indicating that an `importc` type\ndeclaration contains all fields of the corresponding C type, allowing\n`sizeof`, `alignof`, and `offsetof` to be computed at compile-time.\n\nBy default, `importc` types are assumed to be incomplete (their size is\nunknown at compile-time). Use `completeStruct` when you need compile-time\nsize information and can guarantee the Nim definition matches the C layout:\n\n  ```Nim\n  type\n    InotifyEvent {.importc: \"struct inotify_event\", header: \"<sys/inotify.h>\",\n                   completeStruct.} = object\n      wd: cint\n      mask: uint32\n      cookie: uint32\n      len: uint32\n      # All fields must match the C struct exactly\n  ```\n\nIf the Nim fields don't match the C struct, a static assertion will fail\nduring C code generation.\n\nWithout `completeStruct`, attempting to use `sizeof` on an `importc` type\nat compile-time will error with \"'sizeof' requires '.importc' types to be\n'.completeStruct'\".",
+        "scope": "Relevant section retrieved from live upstream manual; unrelated document text omitted."
+      }
+    }
+  ]
+}

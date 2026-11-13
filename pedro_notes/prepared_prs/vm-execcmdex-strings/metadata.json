@@ -1,0 +1,18 @@
+{
+  "base": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "head": "0b72bbb06d11cb89f147cd9e0d6b477e0bb9c392",
+  "branch": "fix/vm-execcmdex-strings",
+  "worktree": "/bprojs/nim_pr_worktrees/vm-execcmdex-strings",
+  "status": "",
+  "changed_files": [
+    "compiler/vmops.nim",
+    "tests/compiler/tvmexeccmdex.nim"
+  ],
+  "stat": "0b72bbb Honor workingDir and input in VM execCmdEx\n compiler/vmops.nim              |  3 +-\n tests/compiler/tvmexeccmdex.nim | 81 +++++++++++++++++++++++++++++++++++++++++\n 2 files changed, 83 insertions(+), 1 deletion(-)",
+  "source_sha256": {
+    "compiler/vmops.nim": "4b8726942e3da52298cdf378ec7e008dab5c0ac2377ede99d3b4f2153e02a939",
+    "tests/compiler/tvmexeccmdex.nim": "c478325f0782adacf510e8687be6a6798659762938ec3343decb7670753f49ec"
+  },
+  "review": "Independent source/test/evidence review by nim_callback_effects and coordinator: no blockers",
+  "prepared_at": "2026-11-10T20:36:44.170967+00:00"
+}

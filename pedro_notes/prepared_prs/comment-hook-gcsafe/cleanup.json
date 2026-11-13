@@ -1,0 +1,28 @@
+{
+  "at": "2026-11-10T20:34:21.831420+00:00",
+  "records": [
+    {
+      "argv": [
+        "git",
+        "worktree",
+        "remove",
+        "/bprojs/nim_pr_worktrees/vm-comment-hook-effects"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "branch",
+        "-d",
+        "fix/comment-hook-gcsafe"
+      ],
+      "exit": 0,
+      "stdout": "Deleted branch fix/comment-hook-gcsafe (was a6e1c7d).\n",
+      "stderr": ""
+    }
+  ],
+  "worktree_exists": false
+}

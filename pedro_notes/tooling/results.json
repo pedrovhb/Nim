@@ -1,0 +1,349 @@
+[
+  {
+    "id": "search_baseline",
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--parallelBuild:2",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/tooling/.build/search_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/tooling/.build/search_baseline-bin",
+      "--path:/bprojs/nim_repo/pedro_notes/tooling/repros/search_path/first",
+      "--path:/bprojs/nim_repo/pedro_notes/tooling/repros/search_path/second",
+      "/bprojs/nim_repo/pedro_notes/tooling/repros/search_path/main.nim"
+    ],
+    "cwd": "/bprojs/nim_repo",
+    "returncode": 0,
+    "stdout": "second\n",
+    "stderr": "",
+    "elapsed_seconds": 0.789
+  },
+  {
+    "id": "patch_baseline",
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--parallelBuild:2",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/tooling/.build/patch_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/tooling/.build/patch_baseline-bin",
+      "/bprojs/nim_repo/pedro_notes/tooling/repros/patch_file_relative/main.nim"
+    ],
+    "cwd": "/bprojs/nim_repo",
+    "returncode": 0,
+    "stdout": "outer script directory\n",
+    "stderr": "",
+    "elapsed_seconds": 1.551
+  },
+  {
+    "id": "patch_anchor_baseline",
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--parallelBuild:2",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/tooling/.build/patch_anchor_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/tooling/.build/patch_anchor_baseline-bin",
+      "-d:explicitPatchAnchor",
+      "/bprojs/nim_repo/pedro_notes/tooling/repros/patch_file_relative/main.nim"
+    ],
+    "cwd": "/bprojs/nim_repo",
+    "returncode": 0,
+    "stdout": "helper directory\n",
+    "stderr": "",
+    "elapsed_seconds": 1.513
+  },
+  {
+    "id": "file_check",
+    "command": [
+      "/bprojs/nim_agent_guides/.build/bin/nimble",
+      "--nim:/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "--nimbleDir:/bprojs/nim_repo/pedro_notes/tooling/.build/nimble-home",
+      "--offline",
+      "--noColor",
+      "-y",
+      "check"
+    ],
+    "cwd": "/bprojs/nim_repo/pedro_notes/tooling/repros/local_pair/app",
+    "returncode": 1,
+    "stdout": "     Info:  Validating dependencies for pkgInfo pikNone\n    Error:  /ext/bulk/compress/projs/nim_repo/pedro_notes/tooling/repros/local_pair/app/note_app.nimble(8, 0) 'file://' requires are only allowed in top level requires or requires opened from a file:// require\n   Failure: Validation failed.\n",
+    "stderr": "",
+    "elapsed_seconds": 0.643
+  },
+  {
+    "id": "file_dump",
+    "command": [
+      "/bprojs/nim_agent_guides/.build/bin/nimble",
+      "--nim:/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "--nimbleDir:/bprojs/nim_repo/pedro_notes/tooling/.build/nimble-home",
+      "--offline",
+      "--noColor",
+      "-y",
+      "dump",
+      "--json"
+    ],
+    "cwd": "/bprojs/nim_repo/pedro_notes/tooling/repros/local_pair/app",
+    "returncode": 1,
+    "stdout": "    Error:  /ext/bulk/compress/projs/nim_repo/pedro_notes/tooling/repros/local_pair/app/note_app.nimble(8, 0) 'file://' requires are only allowed in top level requires or requires opened from a file:// require\n",
+    "stderr": "",
+    "elapsed_seconds": 0.006
+  },
+  {
+    "id": "file_build",
+    "command": [
+      "/bprojs/nim_agent_guides/.build/bin/nimble",
+      "--nim:/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "--nimbleDir:/bprojs/nim_repo/pedro_notes/tooling/.build/nimble-home",
+      "--offline",
+      "--noColor",
+      "-y",
+      "build",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/tooling/.build/file-build-cache"
+    ],
+    "cwd": "/bprojs/nim_repo/pedro_notes/tooling/repros/local_pair/app",
+    "returncode": 0,
+    "stdout": "      Info: using /bprojs/nim_agent_guides/resources/nim/bin/nim for compilation\n   Building note_app/note_app using c backend\n",
+    "stderr": "",
+    "elapsed_seconds": 1.729
+  },
+  {
+    "id": "nested_fail",
+    "command": [
+      "/bprojs/nim_agent_guides/.build/bin/nimble",
+      "--nim:/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "--nimbleDir:/bprojs/nim_repo/pedro_notes/tooling/.build/nimble-home",
+      "--offline",
+      "--noColor",
+      "-y",
+      "build",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/tooling/.build/nested-cache"
+    ],
+    "cwd": "/bprojs/nim_repo/pedro_notes/tooling/repros/nested_paths/app",
+    "returncode": 1,
+    "stdout": "    Error:  Could not find a file with a .nimble extension inside the specified directory: ../leaf\n",
+    "stderr": "",
+    "elapsed_seconds": 0.022
+  },
+  {
+    "id": "search_current",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--parallelBuild:2",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/tooling/.build/search_current-configured",
+      "--out:/bprojs/nim_repo/pedro_notes/tooling/.build/search_current-configured-bin",
+      "--path:/bprojs/nim_repo/pedro_notes/tooling/repros/search_path/first",
+      "--path:/bprojs/nim_repo/pedro_notes/tooling/repros/search_path/second",
+      "/bprojs/nim_repo/pedro_notes/tooling/repros/search_path/main.nim"
+    ],
+    "cwd": "/bprojs/nim_repo",
+    "returncode": 0,
+    "stdout": "second\n",
+    "stderr": "",
+    "elapsed_seconds": 0.779
+  },
+  {
+    "id": "patch_current",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--parallelBuild:2",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/tooling/.build/patch_current-configured",
+      "--out:/bprojs/nim_repo/pedro_notes/tooling/.build/patch_current-configured-bin",
+      "/bprojs/nim_repo/pedro_notes/tooling/repros/patch_file_relative/main.nim"
+    ],
+    "cwd": "/bprojs/nim_repo",
+    "returncode": 0,
+    "stdout": "outer script directory\n",
+    "stderr": "",
+    "elapsed_seconds": 1.501
+  },
+  {
+    "id": "patch_anchor_current",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--parallelBuild:2",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/tooling/.build/patch_anchor_current-configured",
+      "--out:/bprojs/nim_repo/pedro_notes/tooling/.build/patch_anchor_current-configured-bin",
+      "-d:explicitPatchAnchor",
+      "/bprojs/nim_repo/pedro_notes/tooling/repros/patch_file_relative/main.nim"
+    ],
+    "cwd": "/bprojs/nim_repo",
+    "returncode": 0,
+    "stdout": "helper directory\n",
+    "stderr": "",
+    "elapsed_seconds": 1.515
+  },
+  {
+    "id": "offline_index_loopback",
+    "command": [
+      "/bprojs/nim_agent_guides/.build/bin/nimble",
+      "--nim:/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "--nimbleDir:/bprojs/nim_repo/pedro_notes/tooling/.build/fresh-offline-index",
+      "--offline",
+      "--noColor",
+      "-y",
+      "build",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/tooling/.build/offline-build-cache"
+    ],
+    "cwd": "/bprojs/nim_repo/pedro_notes/tooling/repros/local_pair/app",
+    "returncode": 0,
+    "stdout": "    Prompt: No local packages.json found, download it from internet? -> [forced yes]\nDownloading official package list\n   Warning: /bprojs/nim_repo/pedro_notes/tooling/.build/fresh-offline-index/packages_temp.json contains no packages.\n    Success Package list downloaded.\n      Info: using /bprojs/nim_agent_guides/resources/nim/bin/nim for compilation\n   Building note_app/note_app using c backend\n",
+    "stderr": "",
+    "elapsed_seconds": 1.724,
+    "registry_requests": [
+      {
+        "method": "GET",
+        "path": "/packages.json"
+      }
+    ],
+    "environment": {
+      "XDG_CONFIG_HOME": "/bprojs/nim_repo/pedro_notes/tooling/.build/xdg-offline"
+    },
+    "registry_config": "[PackageList]\nname = \"official\"\nurl = \"http://127.0.0.1:45823/packages.json\"\n",
+    "downloaded_index": "[]\n"
+  },
+  {
+    "id": "nested_cwd_control",
+    "command": [
+      "/bprojs/nim_agent_guides/.build/bin/nimble",
+      "--nim:/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "--nimbleDir:/bprojs/nim_repo/pedro_notes/tooling/.build/nimble-home",
+      "--offline",
+      "--noColor",
+      "-y",
+      "build",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/tooling/.build/nested-cache-control"
+    ],
+    "cwd": "/bprojs/nim_repo/pedro_notes/tooling/repros/nested_paths/app",
+    "returncode": 0,
+    "stdout": "      Info: using /bprojs/nim_agent_guides/resources/nim/bin/nim for compilation\n   Building nested_app/nested_app using c backend\n",
+    "stderr": "",
+    "elapsed_seconds": 2.505
+  },
+  {
+    "id": "local_pair_output",
+    "command": [
+      "/bprojs/nim_repo/pedro_notes/tooling/repros/local_pair/app/.build/note_app"
+    ],
+    "cwd": "/bprojs/nim_repo/pedro_notes/tooling",
+    "returncode": 0,
+    "stdout": "42\n",
+    "stderr": "",
+    "elapsed_seconds": 0.001
+  },
+  {
+    "id": "nested_control_output",
+    "command": [
+      "/bprojs/nim_repo/pedro_notes/tooling/repros/nested_paths/app/.build/nested_app"
+    ],
+    "cwd": "/bprojs/nim_repo/pedro_notes/tooling",
+    "returncode": 0,
+    "stdout": "17\n",
+    "stderr": "",
+    "elapsed_seconds": 0.001
+  },
+  {
+    "id": "parser_declarative",
+    "command": [
+      "/bprojs/nim_agent_guides/.build/bin/nimble",
+      "--nim:/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "--nimbleDir:/bprojs/nim_repo/pedro_notes/tooling/.build/nimble-home",
+      "--offline",
+      "--noColor",
+      "-y",
+      "--parser:declarative",
+      "dump",
+      "--json"
+    ],
+    "cwd": "/bprojs/nim_repo/pedro_notes/tooling/repros/local_pair/dep",
+    "returncode": 0,
+    "stdout": "{\n  \"name\": \"note_dep\",\n  \"version\": \"0.1.0\",\n  \"nimblePath\": \"/ext/bulk/compress/projs/nim_repo/pedro_notes/tooling/repros/local_pair/dep/note_dep.nimble\",\n  \"author\": \"Nim defect investigation\",\n  \"desc\": \"Local dependency used by the reproducer\",\n  \"license\": \"MIT\",\n  \"skipDirs\": [],\n  \"skipFiles\": [],\n  \"skipExt\": [],\n  \"installDirs\": [],\n  \"installFiles\": [],\n  \"installExt\": [],\n  \"requires\": [],\n  \"bin\": [],\n  \"binDir\": \"\",\n  \"srcDir\": \"\",\n  \"backend\": \"c\",\n  \"paths\": [],\n  \"nimDir\": \"/bprojs/nim_agent_guides/resources/nim/bin\",\n  \"entryPoints\": [\n    \"note_dep.nim\"\n  ],\n  \"testEntryPoint\": \"\"\n}\n",
+    "stderr": "",
+    "elapsed_seconds": 0.673
+  },
+  {
+    "id": "parser_nimvm",
+    "command": [
+      "/bprojs/nim_agent_guides/.build/bin/nimble",
+      "--nim:/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "--nimbleDir:/bprojs/nim_repo/pedro_notes/tooling/.build/nimble-home",
+      "--offline",
+      "--noColor",
+      "-y",
+      "--parser:nimvm",
+      "dump",
+      "--json"
+    ],
+    "cwd": "/bprojs/nim_repo/pedro_notes/tooling/repros/local_pair/dep",
+    "returncode": 0,
+    "stdout": "{\n  \"name\": \"note_dep\",\n  \"version\": \"0.1.0\",\n  \"nimblePath\": \"/ext/bulk/compress/projs/nim_repo/pedro_notes/tooling/repros/local_pair/dep/note_dep.nimble\",\n  \"author\": \"Nim defect investigation\",\n  \"desc\": \"Local dependency used by the reproducer\",\n  \"license\": \"MIT\",\n  \"skipDirs\": [],\n  \"skipFiles\": [],\n  \"skipExt\": [],\n  \"installDirs\": [],\n  \"installFiles\": [],\n  \"installExt\": [],\n  \"requires\": [],\n  \"bin\": [],\n  \"binDir\": \"\",\n  \"srcDir\": \"\",\n  \"backend\": \"c\",\n  \"paths\": [],\n  \"nimDir\": \"/bprojs/nim_agent_guides/resources/nim/bin\",\n  \"entryPoints\": [\n    \"note_dep.nim\"\n  ],\n  \"testEntryPoint\": \"\"\n}\n",
+    "stderr": "",
+    "elapsed_seconds": 0.078
+  },
+  {
+    "id": "parser_not-a-parser",
+    "command": [
+      "/bprojs/nim_agent_guides/.build/bin/nimble",
+      "--nim:/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "--nimbleDir:/bprojs/nim_repo/pedro_notes/tooling/.build/nimble-home",
+      "--offline",
+      "--noColor",
+      "-y",
+      "--parser:not-a-parser",
+      "dump",
+      "--json"
+    ],
+    "cwd": "/bprojs/nim_repo/pedro_notes/tooling/repros/local_pair/dep",
+    "returncode": 0,
+    "stdout": "{\n  \"name\": \"note_dep\",\n  \"version\": \"0.1.0\",\n  \"nimblePath\": \"/ext/bulk/compress/projs/nim_repo/pedro_notes/tooling/repros/local_pair/dep/note_dep.nimble\",\n  \"author\": \"Nim defect investigation\",\n  \"desc\": \"Local dependency used by the reproducer\",\n  \"license\": \"MIT\",\n  \"skipDirs\": [],\n  \"skipFiles\": [],\n  \"skipExt\": [],\n  \"installDirs\": [],\n  \"installFiles\": [],\n  \"installExt\": [],\n  \"requires\": [],\n  \"bin\": [],\n  \"binDir\": \"\",\n  \"srcDir\": \"\",\n  \"backend\": \"c\",\n  \"paths\": [],\n  \"nimDir\": \"/bprojs/nim_agent_guides/resources/nim/bin\",\n  \"entryPoints\": [\n    \"note_dep.nim\"\n  ],\n  \"testEntryPoint\": \"\"\n}\n",
+    "stderr": "",
+    "elapsed_seconds": 0.078
+  }
+]

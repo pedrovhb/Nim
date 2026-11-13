@@ -1,0 +1,133 @@
+From b999dc5694c548eafae47d2a43b9379285680d76 Mon Sep 17 00:00:00 2001
+From: Pedro Batista <pedrovhb@gmail.com>
+Date: Tue, 10 Nov 2026 16:56:55 -0300
+Subject: [PATCH] Respect offline mode when bootstrapping package lists
+
+---
+ src/nimblepkg/packageinfo.nim | 90 ++++++++++++++++++++++++++++++++++-
+ 1 file changed, 88 insertions(+), 2 deletions(-)
+
+diff --git a/src/nimblepkg/packageinfo.nim b/src/nimblepkg/packageinfo.nim
+index c6a2097..c628f45 100644
+--- a/src/nimblepkg/packageinfo.nim
++++ b/src/nimblepkg/packageinfo.nim
+@@ -146,6 +146,8 @@ proc packageListFile(name: string, options: Options): string =
+ 
+ proc fetchList*(list: PackageList, options: Options) {.async.} =
+   ## Downloads or copies the specified package list and saves it in $nimbleDir.
++  if options.offline and list.urls.len > 0:
++    raise nimbleError("Cannot download package list in offline mode.")
+   let verb = if list.urls.len > 0: "Downloading" else: "Copying"
+   display(verb, list.name & " package list", priority = HighPriority)
+ 
+@@ -254,10 +256,13 @@ proc readPackageList(name: string, options: Options, ignorePackageCache = false)
+ 
+   if needsRefresh(options):
+     # `nimble dump` reads a package list but never downloads one (#1920).
++    # Offline reads can still copy local lists, without prompting for a download.
+     if options.action.typ != actionDump and
+-        options.prompt("No local packages.json found, download it from " &
+-            "internet?"):
++        (options.offline or
++          options.prompt("No local packages.json found, download it from " &
++            "internet?")):
+       for name, list in options.config.packageLists:
++        if not options.offline or list.urls.len == 0:
+           await fetchList(list, options)
+     else:
+       # The user might not need a package list for now. So let's try
+@@ -756,6 +761,7 @@ proc hasNimInLockFile*(options: Options, dir: string = ""): bool =
+ 
+ when isMainModule:
+   import unittest
++  import chronos/apps/http/httpserver
+ 
+   test "toValidPackageName":
+     check toValidPackageName("foo__bar") == "foo_bar"
+@@ -798,3 +804,83 @@ when isMainModule:
+     writeList("second", "third")
+     waitFor fetchList(list, options)
+     check getPackage("third", options, pkg)
++
++  test "offline package lists do not make HTTP requests":
++    let dir = getTempDir() / "tpackagelistoffline"
++    removeDir(dir)
++    createDir(dir)
++    defer: removeDir(dir)
++
++    var proxies: seq[tuple[name, value: string, present: bool]]
++    for name in ["http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"]:
++      proxies.add (name, getEnv(name), existsEnv(name))
++    for proxy in proxies:
++      delEnv(proxy.name)
++    defer:
++      for proxy in proxies:
++        if proxy.present: putEnv(proxy.name, proxy.value)
++        else: delEnv(proxy.name)
++
++    var requests = 0
++    proc process(r: RequestFence): Future[HttpResponseRef] {.
++        async: (raises: [CancelledError]).} =
++      if r.isOk():
++        inc requests
++        try:
++          await r.get().respond(Http200, "[]")
++        except HttpWriteError as exc:
++          defaultResponse(exc)
++      else:
++        defaultResponse()
++
++    let server = HttpServerRef.new(initTAddress("127.0.0.1:0"), process)
++      .expect("local package-list server")
++    server.start()
++    defer: waitFor server.closeWait()
++
++    var options = initOptions()
++    options.nimbleDir = dir
++    options.offline = true
++    options.forcePrompts = forcePromptYes
++    let list = PackageList(name: "test", urls:
++      @["http://" & $server.instance.localAddress() & "/packages.json"])
++    options.config.packageLists = {"test": list}.toTable
++
++    check (waitFor readPackageList("test", options)).len == 0
++    check not fileExists(packageListFile("test", options))
++    expect NimbleError:
++      waitFor fetchList(list, options)
++    check requests == 0
++
++    # Prove the server is reachable and normal downloads still work.
++    options.offline = false
++    discard waitFor readPackageList("test", options, ignorePackageCache = true)
++    check requests == 1
++    check fileExists(packageListFile("test", options))
++
++  test "offline package lists still use cached and local files":
++    let dir = getTempDir() / "tpackagelistofflinelocal"
++    removeDir(dir)
++    createDir(dir)
++    defer: removeDir(dir)
++
++    var options = initOptions()
++    options.nimbleDir = dir
++    options.offline = true
++    options.forcePrompts = forcePromptYes
++    let source = dir / "source.json"
++    let contents = "[{\"name\":\"cached\"}]"
++    writeFile(source, contents)
++    let local = PackageList(name: "test", path: source)
++    let remote = PackageList(name: "remote",
++      urls: @["http://127.0.0.1:1/packages.json"])
++    options.config.packageLists = {"test": local, "remote": remote}.toTable
++    check $(waitFor readPackageList("test", options)) == contents
++    check readFile(packageListFile("test", options)) == contents
++    check not fileExists(packageListFile("remote", options))
++
++    # The cached file remains usable even when its configured source is remote.
++    options.config.packageLists["test"] = PackageList(
++      name: "test", urls: @["http://127.0.0.1:1/packages.json"])
++    check $(waitFor readPackageList("test", options,
++      ignorePackageCache = true)) == contents
+-- 
+2.54.0
+

@@ -1,0 +1,22 @@
+{
+  "argv": [
+    "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+    "c",
+    "-r",
+    "--hints:off",
+    "--noNimblePath",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/offline-suite-cache",
+    "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/offline-suite",
+    "toffline.nim"
+  ],
+  "cwd": "/bprojs/nim_pr_worktrees/nimble-offline-registry/tests",
+  "env_overrides": {
+    "NIMBLE_TEST_DIR": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/upstream-suite",
+    "XDG_CONFIG_HOME": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/test-xdg",
+    "PATH_prefix": "/bprojs/nim_agent_guides/resources/nim/bin:/run/current-system/sw/bin"
+  },
+  "exit_code": 0,
+  "stdout": "\n[Suite] offline mode\n  [OK] cannot install packagebin2 in --offline mode\n  [OK] refresh in --offline mode reports without fetching\n  [OK] cannot check URL type in --offline mode\n  [OK] cannot download Nim in --offline mode\n",
+  "stderr": "/ext/bulk/compress/projs/nim_pr_worktrees/nimble-offline-registry/src/nimblepkg/packageinfo.nim(147, 56) template/generic instantiation of `async` from here\n/ext/bulk/compress/projs/nim_pr_worktrees/nimble-offline-registry/src/nimblepkg/packageinfo.nim(182, 43) template/generic instantiation of `new` from here\n/ext/bulk/compress/projs/nim_agent_guides/resources/nimble/vendor/chronos/chronos/apps/http/httpclient.nim(1092, 27) Warning: No DNS resolution in getHttpAddress, no session needed; getHttpAddress is deprecated [Deprecated]\n",
+  "seconds": 22.443856239318848
+}

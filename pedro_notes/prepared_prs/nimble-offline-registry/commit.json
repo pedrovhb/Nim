@@ -1,0 +1,71 @@
+{
+  "base": "3907117d3e27a94428c316616629547416b95b53",
+  "commit": "b999dc5694c548eafae47d2a43b9379285680d76",
+  "branch": "fix/offline-package-list-fetch",
+  "worktree": "/bprojs/nim_pr_worktrees/nimble-offline-registry",
+  "commands": [
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "add",
+        "--",
+        "src/nimblepkg/packageinfo.nim"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--cached",
+        "--stat"
+      ],
+      "exit_code": 0,
+      "stdout": " src/nimblepkg/packageinfo.nim | 90 ++++++++++++++++++++++++++++++++++++++++++-\n 1 file changed, 88 insertions(+), 2 deletions(-)\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "commit",
+        "-m",
+        "Respect offline mode when bootstrapping package lists"
+      ],
+      "exit_code": 0,
+      "stdout": "[fix/offline-package-list-fetch b999dc5] Respect offline mode when bootstrapping package lists\n 1 file changed, 88 insertions(+), 2 deletions(-)\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      "exit_code": 0,
+      "stdout": "b999dc5694c548eafae47d2a43b9379285680d76\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "status",
+        "--short"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ]
+}

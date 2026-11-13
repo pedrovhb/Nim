@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-10T20:33:07.946310+00:00",
+  "status": "deferred; no PR commit",
+  "base": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "attempted_branch": "fix/comment-hook-gcsafe",
+  "attempted_worktree": "/bprojs/nim_pr_worktrees/vm-comment-hook-effects",
+  "source_change": "Add gcsafe only to nodeCommentReader and nodeCommentWriter proc types",
+  "patch_sha256": "e2034898186f5c09ff715732165177f54f4ff554fcc30f32ad6923f0dd6fd536",
+  "baseline_exit": 1,
+  "attempt_exit": 1,
+  "test_drafts": "Two draft compilerapi tests retained only in attempt patch; not executed and not proposed as validated regressions",
+  "reason": "Hook annotations expose another unsafe chain through mutually recursive lazy-loader routines; outside narrow agreed repair boundary"
+}

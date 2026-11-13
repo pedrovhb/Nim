@@ -1,0 +1,19 @@
+{
+  "base": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "head": "52af97631ff2308944153523a363d14bc0d9f513",
+  "branch": "fix/static-inference-zero-divisor",
+  "worktree": "/bprojs/nim_pr_worktrees/static-inference-zero",
+  "worktree_canonical": "/ext/bulk/compress/projs/nim_pr_worktrees/static-inference-zero",
+  "source_sha256": {
+    "compiler/sigmatch.nim": "0471d574d0e85f6fa87df035cd9f8c05653e2f54fd3bcf743201fc4c0411a7bd",
+    "tests/statictypes/tstaticinferencezero.nim": "0f82b0e1842eccfa9f40f0a76bf89cda48ef6418fd39281abdb4d7b78c50f376",
+    "tests/statictypes/tstaticinferencearithmetic.nim": "3008eb7ee48a72e3dcbed194c9688eeeed1dbf22f9abf84684c55050b21c36a8"
+  },
+  "status": "",
+  "diff_check": 0,
+  "review": {
+    "agent": "/root/minimal_docs",
+    "result": "No blockers; reviewed zero guards, existing failure return, positive/negative controls and explicit-range diagnostic adjustment."
+  },
+  "scope": "Three short-circuit zero guards; no inference-policy change; direct compiler build, not koch boot."
+}

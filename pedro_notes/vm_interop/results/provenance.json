@@ -1,0 +1,51 @@
+{
+  "host": {
+    "system": "Linux",
+    "machine": "x86_64",
+    "kernel_release": "7.3.0",
+    "gcc": "gcc (GCC) 15.3.0"
+  },
+  "compilers": [
+    {
+      "path": "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "resolved_path": "/ext/bulk/compress/projs/nim_agent_guides/resources/nim/bin/nim",
+      "sha256": "536d018b5fe65974fd595774e5c0dc1f3484e37828c6c606f6429b217cd39aea",
+      "version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-03\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: 6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04\nactive boot switches: -d:release\n"
+    },
+    {
+      "path": "/bprojs/nim_repo/bin/nim",
+      "resolved_path": "/ext/bulk/compress/projs/nim_repo/bin/nim",
+      "sha256": "8c302d617d4ba816324d39463ff48d6567d6a381b5e2a2273c0caef93618bd37",
+      "version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-10\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac\nactive boot switches: -d:release\n"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/.build/bin/nim-vm-ffi",
+      "resolved_path": "/ext/bulk/compress/projs/nim_agent_guides/.build/bin/nim-vm-ffi",
+      "sha256": "35df37f2bb37e30d68b258bbe29ee95c77b5ecf9f2c1588a954414fb2ca21334",
+      "version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-03\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: 6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04\nactive boot switches: -d:release -d:nimHasLibFFI\n"
+    },
+    {
+      "path": "/bprojs/nim_repo/pedro_notes/vm_interop/.build/bin/nim-a6e1c7df-ffi",
+      "resolved_path": "/ext/bulk/compress/projs/nim_repo/pedro_notes/vm_interop/.build/bin/nim-a6e1c7df-ffi",
+      "sha256": "7c2b0e26455cae66b695ee375952959ab85f845419ebbefe34eb8b289a031de9",
+      "version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-10\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac\nactive boot switches: -d:release -d:nimHasLibFFI\n"
+    }
+  ],
+  "repro_sha256": {
+    "repros/callback_registration_boundary.nim": "dda8d51d8c006df93b24fa4d42dec2296adf63c832f30ae0a9c70f96851b5540",
+    "repros/comment_hook_effect_control.nim": "6ca9e058b1f8f92df5559c37909c48a7096231931ef94c78a57da0e601ba3612",
+    "repros/complete_struct_layout.nim": "c5c830ee39a1fa74c8cd7fc7267cbbc32b1f43995b4cebea39ec2587c7664cf1",
+    "repros/execcmdex_arguments.nim": "333c29c01273c64285bd54c9d8070189b1d05a342465e2edbb563e34843985b2",
+    "repros/ffi_cstring_provenance.nim": "32418b054caaea7762acc828aceca3dd0d01146166990864f96d505fe909ad82",
+    "repros/ffi_external_equality.nim": "554374b7ecda5e2ad0270e2ef332432defd1932f024d264ad3d6cdcc87c31bb7",
+    "repros/ffi_returned_cstring.nim": "44c8cf29b397e83bcfc6530cf8f2c0d81578dd2c62e7de6e2c7cdf08203c6b7d",
+    "repros/global_overwrite.nim": "f96d0bdc9f93392a1fbf4f64f1d974f75b5f795852a6e8d4af2ff94563f01df4",
+    "repros/layout.h": "446524d33a99529a8fe1be6275a2afad0d6136b289e924b0d621dab658eef60e",
+    "repros/object_to_lit.nim": "d6bbe211b1ec4e7e09828081581d42f69a5b26d93fdef55be98a6dced0923b83",
+    "repros/vm_callback_gcsafe.nim": "9534a5aaf4b368af5b18c26eedf16c978cb632f6f7dae03f3bbc6cbf994168a1",
+    "repros/vm_reference_and_cast.nim": "7d510e22ed88a1ebefcc0562c3a9337eaee402c194aed14de31828f5b7332252"
+  },
+  "ffi_build": "ffi-build.json",
+  "source_validation": "git diff -- compiler lib doc is empty at final verification",
+  "execution": "C backend; ORC; threads on; explicit --lib and --path to each source revision; flags recorded per result"
+}

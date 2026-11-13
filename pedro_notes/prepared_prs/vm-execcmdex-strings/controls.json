@@ -1,0 +1,78 @@
+[
+  {
+    "label": "baseline-missing-dir",
+    "argv": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/control-baseline-missing-dir-cache",
+      "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/control-baseline-missing-dir",
+      "--experimental:vmopsDanger",
+      "/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/controls/process_error.nim"
+    ],
+    "cwd": "/bprojs/nim_pr_worktrees/vm-execcmdex-strings",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "/ext/bulk/compress/projs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/controls/process_error.nim(1, 13) Warning: imported and not used: 'assertions' [UnusedImport]\n"
+  },
+  {
+    "label": "fixed-missing-dir",
+    "argv": [
+      "/bprojs/nim_pr_worktrees/vm-execcmdex-strings/bin/nim",
+      "c",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/control-fixed-missing-dir-cache",
+      "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/control-fixed-missing-dir",
+      "--experimental:vmopsDanger",
+      "/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/controls/process_error.nim"
+    ],
+    "cwd": "/bprojs/nim_pr_worktrees/vm-execcmdex-strings",
+    "exit": 1,
+    "stdout": "",
+    "stderr": "stack trace: (most recent call last)\n/ext/bulk/compress/projs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/controls/process_error.nim(17, 21) process_error\n/ext/bulk/compress/projs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/controls/process_error.nim(6, 20) runCommand\n/ext/bulk/compress/projs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/controls/process_error.nim(6, 20) Error: unhandled exception: No such file or directory\nAdditional info: /ext/bulk/compress/projs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/controls/directory-does-not-exist [OSError]\n"
+  },
+  {
+    "label": "native-missing-dir",
+    "argv": [
+      "/bprojs/nim_pr_worktrees/vm-execcmdex-strings/bin/nim",
+      "c",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/control-native-missing-dir-cache",
+      "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/control-native-missing-dir",
+      "-r",
+      "-d:runtimeControl",
+      "/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/controls/process_error.nim"
+    ],
+    "cwd": "/bprojs/nim_pr_worktrees/vm-execcmdex-strings",
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "label": "feature-gate",
+    "argv": [
+      "/bprojs/nim_pr_worktrees/vm-execcmdex-strings/bin/nim",
+      "c",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/control-feature-gate-cache",
+      "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/control-feature-gate",
+      "/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/controls/process_error.nim"
+    ],
+    "cwd": "/bprojs/nim_pr_worktrees/vm-execcmdex-strings",
+    "exit": 1,
+    "stdout": "",
+    "stderr": "/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/lib/pure/osproc.nim(996, 10) Error: cannot 'importc' variable at compile time; pipe\n"
+  }
+]

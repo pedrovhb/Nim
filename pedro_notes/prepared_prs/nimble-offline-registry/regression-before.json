@@ -1,0 +1,19 @@
+{
+  "argv": [
+    "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+    "c",
+    "-r",
+    "--hints:off",
+    "--noNimblePath",
+    "--path:/bprojs/nim_agent_guides/resources/nim",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/unit-cache",
+    "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/packageinfo-tests",
+    "src/nimblepkg/packageinfo.nim"
+  ],
+  "cwd": "/bprojs/nim_pr_worktrees/nimble-offline-registry",
+  "exit_code": 1,
+  "stdout": "[OK] toValidPackageName\n\u001b[36m\u001b[1m    Copying \u001b[0m\u001b[0mtest package list\n\u001b[32m\u001b[1m    Success \u001b[0m\u001b[0mPackage list copied.\n\u001b[36m\u001b[1m    Copying \u001b[0m\u001b[0mtest package list\n\u001b[32m\u001b[1m    Success \u001b[0m\u001b[0mPackage list copied.\n\u001b[36m\u001b[1m    Copying \u001b[0m\u001b[0mtest package list\n\u001b[32m\u001b[1m    Success \u001b[0m\u001b[0mPackage list copied.\n[OK] a package list is read from its own nimble dir, and again once refreshed\n\u001b[33m\u001b[1m    Prompt: \u001b[0m\u001b[0mNo local packages.json found, download it from internet? -> [forced yes]\n\u001b[36m\u001b[1mDownloading \u001b[0m\u001b[0mtest package list\n\u001b[33m\u001b[1m   Warning: \u001b[0m\u001b[0m/tmp/tpackagelistoffline/packages_temp.json contains no packages.\n\u001b[32m\u001b[1m    Success \u001b[0m\u001b[0mPackage list downloaded.\n/ext/bulk/compress/projs/nim_pr_worktrees/nimble-offline-registry/src/nimblepkg/packageinfo.nim(835, 10): Check failed: not fileExists(packageListFile(\"test\", options))\nfileExists(packageListFile(\"test\", options)) was true\n\u001b[36m\u001b[1mDownloading \u001b[0m\u001b[0mtest package list\n\u001b[32m\u001b[1m    Success \u001b[0m\u001b[0mPackage list downloaded.\n/ext/bulk/compress/projs/nim_pr_worktrees/nimble-offline-registry/src/nimblepkg/packageinfo.nim(836, 11): Expect Failed, no exception was thrown.\n/ext/bulk/compress/projs/nim_pr_worktrees/nimble-offline-registry/src/nimblepkg/packageinfo.nim(838, 19): Check failed: requests == 0\nrequests was 2\n/ext/bulk/compress/projs/nim_pr_worktrees/nimble-offline-registry/src/nimblepkg/packageinfo.nim(843, 19): Check failed: requests == 1\nrequests was 2\n[FAILED] offline package lists do not make HTTP requests\n\u001b[36m\u001b[1m    Copying \u001b[0m\u001b[0mtest package list\n\u001b[32m\u001b[1m    Success \u001b[0m\u001b[0mPackage list copied.\n[OK] offline package lists still use cached and local files\n",
+  "stderr": "/ext/bulk/compress/projs/nim_pr_worktrees/nimble-offline-registry/src/nimblepkg/packageinfo.nim(147, 56) template/generic instantiation of `async` from here\n/ext/bulk/compress/projs/nim_pr_worktrees/nimble-offline-registry/src/nimblepkg/packageinfo.nim(180, 43) template/generic instantiation of `new` from here\n/ext/bulk/compress/projs/nim_agent_guides/resources/nimble/vendor/chronos/chronos/apps/http/httpclient.nim(1092, 27) Warning: No DNS resolution in getHttpAddress, no session needed; getHttpAddress is deprecated [Deprecated]\nError: execution of an external program failed: '/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/packageinfo-tests'\n",
+  "seconds": 7.781278610229492,
+  "source_state": "upstream behavior plus new regression tests"
+}

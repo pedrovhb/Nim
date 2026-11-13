@@ -1,0 +1,6 @@
+{
+  "checked_at_utc": "2026-11-10T19:48:55Z",
+  "head": "3907117d3e27a94428c316616629547416b95b53",
+  "url": "https://github.com/nim-lang/nimble/commit/3907117d3e27a94428c316616629547416b95b53",
+  "packageinfo_diff": "--- \n+++ \n@@ -253,7 +253,9 @@\n   display(\"Reading\", \"$1 package list\" % name, priority = LowPriority)\n \n   if needsRefresh(options):\n-    if options.prompt(\"No local packages.json found, download it from \" &\n+    # `nimble dump` reads a package list but never downloads one (#1920).\n+    if options.action.typ != actionDump and\n+        options.prompt(\"No local packages.json found, download it from \" &\n             \"internet?\"):\n       for name, list in options.config.packageLists:\n           await fetchList(list, options)\n"
+}

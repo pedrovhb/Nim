@@ -1,0 +1,28 @@
+{
+  "started_at": "2026-11-10T20:27:34.430507+00:00",
+  "finished_at": "2026-11-10T20:29:15.535792+00:00",
+  "argv": [
+    "/bprojs/nim_repo/bin/nim",
+    "c",
+    "-d:release",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--parallelBuild:4",
+    "--lib:/bprojs/nim_pr_worktrees/vm-execcmdex-strings/lib",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/compiler-cache",
+    "--out:/bprojs/nim_pr_worktrees/vm-execcmdex-strings/bin/nim",
+    "compiler/nim.nim"
+  ],
+  "cwd": "/bprojs/nim_pr_worktrees/vm-execcmdex-strings",
+  "returncode": 0,
+  "stdout": "",
+  "stderr": "/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/compiler/ic/replayer.nim(15, 40) Warning: imported and not used: 'cgmeth' [UnusedImport]\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/compiler/cnif.nim(43, 45) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/compiler/ic/sharedcounters.nim(29, 8) Warning: imported and not used: 'pathutils' [UnusedImport]\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/compiler/vm.nim(17, 23) Warning: imported and not used: 'nimsets' [UnusedImport]\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/compiler/vm.nim(25, 6) Warning: imported and not used: 'semfold' [UnusedImport]\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/compiler/nifgen.nim(15, 8) Warning: imported and not used: 'astalgo' [UnusedImport]\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/compiler/nifgen.nim(12, 27) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/compiler/nifgen.nim(15, 40) Warning: imported and not used: 'pathutils' [UnusedImport]\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/compiler/nifbackend.nim(20, 59) Warning: imported and not used: 'times' [UnusedImport]\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/compiler/nifbackend.nim(26, 43) Warning: imported and not used: 'idents' [UnusedImport]\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/compiler/nifbackend.nim(26, 51) Warning: imported and not used: 'types' [UnusedImport]\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/compiler/deps.nim(14, 9) Warning: use command `nimble install checksums` and import `checksums/sha1` instead; sha1 is deprecated [Deprecated]\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/compiler/main.nim(17, 18) Warning: imported and not used: 'lexer' [UnusedImport]\n",
+  "source_sha256": "4b8726942e3da52298cdf378ec7e008dab5c0ac2377ede99d3b4f2153e02a939",
+  "bootstrap": "/bprojs/nim_repo/bin/nim",
+  "mode": "direct build; no full bootstrap",
+  "setup_note": "Created missing ignored dist directory before reusing existing pinned dependency checkouts; initial setup error occurred before build started.",
+  "binary_sha256": "a9e994d3aca1d518a8245833ded03504ad3281615152d65f7ad61b3ab1b5a737",
+  "version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-10\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac\nactive boot switches: -d:release\n"
+}

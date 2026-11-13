@@ -1,0 +1,32 @@
+{
+  "label": "baseline-ffi-read-byte",
+  "command": [
+    "/bprojs/nim_agent_guides/.build/bin/nim-vm-ffi",
+    "c",
+    "-r",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--colors:off",
+    "--mm:orc",
+    "--threads:on",
+    "--parallelBuild:3",
+    "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+    "--path:/bprojs/nim_agent_guides/resources/nim",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/vm_interop/.build/baseline-ffi-read-byte/cache",
+    "--out:/bprojs/nim_repo/pedro_notes/vm_interop/.build/baseline-ffi-read-byte/probe",
+    "--experimental:compiletimeFFI",
+    "-d:readExternalByte",
+    "/bprojs/nim_repo/pedro_notes/vm_interop/repros/ffi_cstring_provenance.nim"
+  ],
+  "cwd": "/bprojs/nim_repo",
+  "compiler": "/bprojs/nim_agent_guides/.build/bin/nim-vm-ffi",
+  "compiler_version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-03\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: 6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04\nactive boot switches: -d:release -d:nimHasLibFFI\n",
+  "source_root": "/bprojs/nim_agent_guides/resources/nim",
+  "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04",
+  "exit_code": 1,
+  "stdout": "compile-time\nexternal native=25 vm=0 text=\ninside native=3 vm=3 text=:vm\nnull=true vm=0 text=\n",
+  "stderr": "stack trace: (most recent call last)\n/ext/bulk/compress/projs/nim_repo/pedro_notes/vm_interop/repros/ffi_cstring_provenance.nim(23, 10) ffi_cstring_provenance\n/ext/bulk/compress/projs/nim_repo/pedro_notes/vm_interop/repros/ffi_cstring_provenance.nim(19, 42) observe\n/ext/bulk/compress/projs/nim_repo/pedro_notes/vm_interop/repros/ffi_cstring_provenance.nim(19, 42) Error: attempt to access an invalid address\n",
+  "elapsed_seconds": 0.23321654500250588
+}

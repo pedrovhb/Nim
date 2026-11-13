@@ -1,0 +1,181 @@
+{
+  "registry_url": "http://127.0.0.1:45753/packages.json",
+  "records": [
+    {
+      "label": "upstream_missing_index_offline_local_build",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/nimble-baseline",
+        "--nim:/bprojs/nim_agent_guides/resources/nim/bin/nim",
+        "--nimbleDir:/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/baseline-missing-index",
+        "--noColor",
+        "--offline",
+        "-y",
+        "build",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/probe-baseline-cache"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/fixture/app",
+      "env_overrides": {
+        "PATH": "/bprojs/nim_agent_guides/resources/nim/bin:/run/current-system/sw/bin:/nix/store/qv98za7zsba1a72yjxni3b3305rkrr56-deno-2.9.7/bin:/nix/store/jy00n3jp5xj8s40n1fbldmkcr5n7avxc-python3-3.13.15/bin:/nix/store/q3ydkdhaj4y6k9pbpnriv5miqdgs1gsf-nodejs-24.21.0/bin:/nix/store/b1wn5clix1mz4vpfih7x9cnj9qfh7c6h-git-2.54.0/bin:/nix/store/gdzijr54z7kh9jajpncw3nn2v6545ks7-uv-0.11.21/bin:/nix/store/pwxj9ycwqd117yra6czifh3xfx5p88lh-bash-interactive-5.3p9/bin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/bin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/bin:/nix/store/nl0wq6d4bpjrxmlax141liq0qr9z87gn-findutils-4.10.0/bin:/nix/store/cqhgy07rpxdwk9kd2qlc3cw4s9ajzm9f-gnugrep-3.12/bin:/nix/store/0s17nja4n8b63by0nlg1m31mxn2bq1g1-gnused-4.10/bin:/nix/store/kmzlca218j6j1ar292fxj7707qzypij8-systemd-260.5/bin:/nix/store/qv98za7zsba1a72yjxni3b3305rkrr56-deno-2.9.7/sbin:/nix/store/jy00n3jp5xj8s40n1fbldmkcr5n7avxc-python3-3.13.15/sbin:/nix/store/q3ydkdhaj4y6k9pbpnriv5miqdgs1gsf-nodejs-24.21.0/sbin:/nix/store/b1wn5clix1mz4vpfih7x9cnj9qfh7c6h-git-2.54.0/sbin:/nix/store/gdzijr54z7kh9jajpncw3nn2v6545ks7-uv-0.11.21/sbin:/nix/store/pwxj9ycwqd117yra6czifh3xfx5p88lh-bash-interactive-5.3p9/sbin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/sbin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/sbin:/nix/store/nl0wq6d4bpjrxmlax141liq0qr9z87gn-findutils-4.10.0/sbin:/nix/store/cqhgy07rpxdwk9kd2qlc3cw4s9ajzm9f-gnugrep-3.12/sbin:/nix/store/0s17nja4n8b63by0nlg1m31mxn2bq1g1-gnused-4.10/sbin:/nix/store/kmzlca218j6j1ar292fxj7707qzypij8-systemd-260.5/sbin",
+        "XDG_CONFIG_HOME": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/xdg"
+      },
+      "exit_code": 0,
+      "stdout": "    Prompt: No local packages.json found, download it from internet? -> [forced yes]\nDownloading official package list\n   Warning: /bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/baseline-missing-index/packages_temp.json contains no packages.\n    Success Package list downloaded.\n      Info: using /bprojs/nim_agent_guides/resources/nim/bin/nim for compilation\n   Building offline_app/offline_app using c backend\n",
+      "stderr": "",
+      "http_requests": [
+        {
+          "method": "GET",
+          "path": "/packages.json"
+        }
+      ],
+      "index_exists": true,
+      "seconds": 2.2994377613067627
+    },
+    {
+      "label": "fixed_missing_index_offline_local_build",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/nimble-fixed",
+        "--nim:/bprojs/nim_agent_guides/resources/nim/bin/nim",
+        "--nimbleDir:/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/fixed-missing-index",
+        "--noColor",
+        "--offline",
+        "-y",
+        "build",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/probe-fixed-cache"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/fixture/app",
+      "env_overrides": {
+        "PATH": "/bprojs/nim_agent_guides/resources/nim/bin:/run/current-system/sw/bin:/nix/store/qv98za7zsba1a72yjxni3b3305rkrr56-deno-2.9.7/bin:/nix/store/jy00n3jp5xj8s40n1fbldmkcr5n7avxc-python3-3.13.15/bin:/nix/store/q3ydkdhaj4y6k9pbpnriv5miqdgs1gsf-nodejs-24.21.0/bin:/nix/store/b1wn5clix1mz4vpfih7x9cnj9qfh7c6h-git-2.54.0/bin:/nix/store/gdzijr54z7kh9jajpncw3nn2v6545ks7-uv-0.11.21/bin:/nix/store/pwxj9ycwqd117yra6czifh3xfx5p88lh-bash-interactive-5.3p9/bin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/bin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/bin:/nix/store/nl0wq6d4bpjrxmlax141liq0qr9z87gn-findutils-4.10.0/bin:/nix/store/cqhgy07rpxdwk9kd2qlc3cw4s9ajzm9f-gnugrep-3.12/bin:/nix/store/0s17nja4n8b63by0nlg1m31mxn2bq1g1-gnused-4.10/bin:/nix/store/kmzlca218j6j1ar292fxj7707qzypij8-systemd-260.5/bin:/nix/store/qv98za7zsba1a72yjxni3b3305rkrr56-deno-2.9.7/sbin:/nix/store/jy00n3jp5xj8s40n1fbldmkcr5n7avxc-python3-3.13.15/sbin:/nix/store/q3ydkdhaj4y6k9pbpnriv5miqdgs1gsf-nodejs-24.21.0/sbin:/nix/store/b1wn5clix1mz4vpfih7x9cnj9qfh7c6h-git-2.54.0/sbin:/nix/store/gdzijr54z7kh9jajpncw3nn2v6545ks7-uv-0.11.21/sbin:/nix/store/pwxj9ycwqd117yra6czifh3xfx5p88lh-bash-interactive-5.3p9/sbin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/sbin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/sbin:/nix/store/nl0wq6d4bpjrxmlax141liq0qr9z87gn-findutils-4.10.0/sbin:/nix/store/cqhgy07rpxdwk9kd2qlc3cw4s9ajzm9f-gnugrep-3.12/sbin:/nix/store/0s17nja4n8b63by0nlg1m31mxn2bq1g1-gnused-4.10/sbin:/nix/store/kmzlca218j6j1ar292fxj7707qzypij8-systemd-260.5/sbin",
+        "XDG_CONFIG_HOME": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/xdg"
+      },
+      "exit_code": 0,
+      "stdout": "      Info: using /bprojs/nim_agent_guides/resources/nim/bin/nim for compilation\n   Building offline_app/offline_app using c backend\n",
+      "stderr": "",
+      "http_requests": [],
+      "index_exists": false,
+      "seconds": 2.293222665786743
+    },
+    {
+      "label": "fixed_missing_index_online_local_build_control",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/nimble-fixed",
+        "--nim:/bprojs/nim_agent_guides/resources/nim/bin/nim",
+        "--nimbleDir:/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/online-missing-index",
+        "--noColor",
+        "-y",
+        "build",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/probe-online-cache"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/fixture/app",
+      "env_overrides": {
+        "PATH": "/bprojs/nim_agent_guides/resources/nim/bin:/run/current-system/sw/bin:/nix/store/qv98za7zsba1a72yjxni3b3305rkrr56-deno-2.9.7/bin:/nix/store/jy00n3jp5xj8s40n1fbldmkcr5n7avxc-python3-3.13.15/bin:/nix/store/q3ydkdhaj4y6k9pbpnriv5miqdgs1gsf-nodejs-24.21.0/bin:/nix/store/b1wn5clix1mz4vpfih7x9cnj9qfh7c6h-git-2.54.0/bin:/nix/store/gdzijr54z7kh9jajpncw3nn2v6545ks7-uv-0.11.21/bin:/nix/store/pwxj9ycwqd117yra6czifh3xfx5p88lh-bash-interactive-5.3p9/bin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/bin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/bin:/nix/store/nl0wq6d4bpjrxmlax141liq0qr9z87gn-findutils-4.10.0/bin:/nix/store/cqhgy07rpxdwk9kd2qlc3cw4s9ajzm9f-gnugrep-3.12/bin:/nix/store/0s17nja4n8b63by0nlg1m31mxn2bq1g1-gnused-4.10/bin:/nix/store/kmzlca218j6j1ar292fxj7707qzypij8-systemd-260.5/bin:/nix/store/qv98za7zsba1a72yjxni3b3305rkrr56-deno-2.9.7/sbin:/nix/store/jy00n3jp5xj8s40n1fbldmkcr5n7avxc-python3-3.13.15/sbin:/nix/store/q3ydkdhaj4y6k9pbpnriv5miqdgs1gsf-nodejs-24.21.0/sbin:/nix/store/b1wn5clix1mz4vpfih7x9cnj9qfh7c6h-git-2.54.0/sbin:/nix/store/gdzijr54z7kh9jajpncw3nn2v6545ks7-uv-0.11.21/sbin:/nix/store/pwxj9ycwqd117yra6czifh3xfx5p88lh-bash-interactive-5.3p9/sbin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/sbin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/sbin:/nix/store/nl0wq6d4bpjrxmlax141liq0qr9z87gn-findutils-4.10.0/sbin:/nix/store/cqhgy07rpxdwk9kd2qlc3cw4s9ajzm9f-gnugrep-3.12/sbin:/nix/store/0s17nja4n8b63by0nlg1m31mxn2bq1g1-gnused-4.10/sbin:/nix/store/kmzlca218j6j1ar292fxj7707qzypij8-systemd-260.5/sbin",
+        "XDG_CONFIG_HOME": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/xdg"
+      },
+      "exit_code": 0,
+      "stdout": "    Warning Error getting official releases from nim-lang.org\n    Prompt: No local packages.json found, download it from internet? -> [forced yes]\nDownloading official package list\n   Warning: /bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/online-missing-index/packages_temp.json contains no packages.\n    Success Package list downloaded.\n      Info: using /bprojs/nim_agent_guides/resources/nim/bin/nim for compilation\n   Building offline_app/offline_app using c backend\n",
+      "stderr": "",
+      "http_requests": [
+        {
+          "method": "GET",
+          "path": "/packages.json"
+        }
+      ],
+      "index_exists": true,
+      "seconds": 13.870779991149902
+    },
+    {
+      "label": "fixed_missing_index_offline_explicit_refresh",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/nimble-fixed",
+        "--nim:/bprojs/nim_agent_guides/resources/nim/bin/nim",
+        "--nimbleDir:/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/refresh-missing-index",
+        "--noColor",
+        "--offline",
+        "-y",
+        "refresh",
+        "--packageListOnly"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build",
+      "env_overrides": {
+        "PATH": "/bprojs/nim_agent_guides/resources/nim/bin:/run/current-system/sw/bin:/nix/store/qv98za7zsba1a72yjxni3b3305rkrr56-deno-2.9.7/bin:/nix/store/jy00n3jp5xj8s40n1fbldmkcr5n7avxc-python3-3.13.15/bin:/nix/store/q3ydkdhaj4y6k9pbpnriv5miqdgs1gsf-nodejs-24.21.0/bin:/nix/store/b1wn5clix1mz4vpfih7x9cnj9qfh7c6h-git-2.54.0/bin:/nix/store/gdzijr54z7kh9jajpncw3nn2v6545ks7-uv-0.11.21/bin:/nix/store/pwxj9ycwqd117yra6czifh3xfx5p88lh-bash-interactive-5.3p9/bin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/bin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/bin:/nix/store/nl0wq6d4bpjrxmlax141liq0qr9z87gn-findutils-4.10.0/bin:/nix/store/cqhgy07rpxdwk9kd2qlc3cw4s9ajzm9f-gnugrep-3.12/bin:/nix/store/0s17nja4n8b63by0nlg1m31mxn2bq1g1-gnused-4.10/bin:/nix/store/kmzlca218j6j1ar292fxj7707qzypij8-systemd-260.5/bin:/nix/store/qv98za7zsba1a72yjxni3b3305rkrr56-deno-2.9.7/sbin:/nix/store/jy00n3jp5xj8s40n1fbldmkcr5n7avxc-python3-3.13.15/sbin:/nix/store/q3ydkdhaj4y6k9pbpnriv5miqdgs1gsf-nodejs-24.21.0/sbin:/nix/store/b1wn5clix1mz4vpfih7x9cnj9qfh7c6h-git-2.54.0/sbin:/nix/store/gdzijr54z7kh9jajpncw3nn2v6545ks7-uv-0.11.21/sbin:/nix/store/pwxj9ycwqd117yra6czifh3xfx5p88lh-bash-interactive-5.3p9/sbin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/sbin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/sbin:/nix/store/nl0wq6d4bpjrxmlax141liq0qr9z87gn-findutils-4.10.0/sbin:/nix/store/cqhgy07rpxdwk9kd2qlc3cw4s9ajzm9f-gnugrep-3.12/sbin:/nix/store/0s17nja4n8b63by0nlg1m31mxn2bq1g1-gnused-4.10/sbin:/nix/store/kmzlca218j6j1ar292fxj7707qzypij8-systemd-260.5/sbin",
+        "XDG_CONFIG_HOME": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/xdg"
+      },
+      "exit_code": 0,
+      "stdout": "      Info: Offline: nothing is fetched, this reports what the caches already know.\n",
+      "stderr": "",
+      "http_requests": [],
+      "index_exists": false,
+      "seconds": 0.005568742752075195
+    },
+    {
+      "label": "fixed_missing_index_offline_missing_package",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/nimble-fixed",
+        "--nim:/bprojs/nim_agent_guides/resources/nim/bin/nim",
+        "--nimbleDir:/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/install-missing-index",
+        "--noColor",
+        "--offline",
+        "-y",
+        "install",
+        "offline-package-that-does-not-exist"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build",
+      "env_overrides": {
+        "PATH": "/bprojs/nim_agent_guides/resources/nim/bin:/run/current-system/sw/bin:/nix/store/qv98za7zsba1a72yjxni3b3305rkrr56-deno-2.9.7/bin:/nix/store/jy00n3jp5xj8s40n1fbldmkcr5n7avxc-python3-3.13.15/bin:/nix/store/q3ydkdhaj4y6k9pbpnriv5miqdgs1gsf-nodejs-24.21.0/bin:/nix/store/b1wn5clix1mz4vpfih7x9cnj9qfh7c6h-git-2.54.0/bin:/nix/store/gdzijr54z7kh9jajpncw3nn2v6545ks7-uv-0.11.21/bin:/nix/store/pwxj9ycwqd117yra6czifh3xfx5p88lh-bash-interactive-5.3p9/bin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/bin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/bin:/nix/store/nl0wq6d4bpjrxmlax141liq0qr9z87gn-findutils-4.10.0/bin:/nix/store/cqhgy07rpxdwk9kd2qlc3cw4s9ajzm9f-gnugrep-3.12/bin:/nix/store/0s17nja4n8b63by0nlg1m31mxn2bq1g1-gnused-4.10/bin:/nix/store/kmzlca218j6j1ar292fxj7707qzypij8-systemd-260.5/bin:/nix/store/qv98za7zsba1a72yjxni3b3305rkrr56-deno-2.9.7/sbin:/nix/store/jy00n3jp5xj8s40n1fbldmkcr5n7avxc-python3-3.13.15/sbin:/nix/store/q3ydkdhaj4y6k9pbpnriv5miqdgs1gsf-nodejs-24.21.0/sbin:/nix/store/b1wn5clix1mz4vpfih7x9cnj9qfh7c6h-git-2.54.0/sbin:/nix/store/gdzijr54z7kh9jajpncw3nn2v6545ks7-uv-0.11.21/sbin:/nix/store/pwxj9ycwqd117yra6czifh3xfx5p88lh-bash-interactive-5.3p9/sbin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/sbin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/sbin:/nix/store/nl0wq6d4bpjrxmlax141liq0qr9z87gn-findutils-4.10.0/sbin:/nix/store/cqhgy07rpxdwk9kd2qlc3cw4s9ajzm9f-gnugrep-3.12/sbin:/nix/store/0s17nja4n8b63by0nlg1m31mxn2bq1g1-gnused-4.10/sbin:/nix/store/kmzlca218j6j1ar292fxj7707qzypij8-systemd-260.5/sbin",
+        "XDG_CONFIG_HOME": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/xdg"
+      },
+      "exit_code": 1,
+      "stdout": "    Error:  Package offline-package-that-does-not-exist@any version not found.\n",
+      "stderr": "",
+      "http_requests": [],
+      "index_exists": false,
+      "seconds": 0.0059356689453125
+    },
+    {
+      "label": "fixed_existing_index_offline_list",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/nimble-fixed",
+        "--nim:/bprojs/nim_agent_guides/resources/nim/bin/nim",
+        "--nimbleDir:/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/cached-index",
+        "--noColor",
+        "--offline",
+        "-y",
+        "list"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build",
+      "env_overrides": {
+        "PATH": "/bprojs/nim_agent_guides/resources/nim/bin:/run/current-system/sw/bin:/nix/store/qv98za7zsba1a72yjxni3b3305rkrr56-deno-2.9.7/bin:/nix/store/jy00n3jp5xj8s40n1fbldmkcr5n7avxc-python3-3.13.15/bin:/nix/store/q3ydkdhaj4y6k9pbpnriv5miqdgs1gsf-nodejs-24.21.0/bin:/nix/store/b1wn5clix1mz4vpfih7x9cnj9qfh7c6h-git-2.54.0/bin:/nix/store/gdzijr54z7kh9jajpncw3nn2v6545ks7-uv-0.11.21/bin:/nix/store/pwxj9ycwqd117yra6czifh3xfx5p88lh-bash-interactive-5.3p9/bin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/bin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/bin:/nix/store/nl0wq6d4bpjrxmlax141liq0qr9z87gn-findutils-4.10.0/bin:/nix/store/cqhgy07rpxdwk9kd2qlc3cw4s9ajzm9f-gnugrep-3.12/bin:/nix/store/0s17nja4n8b63by0nlg1m31mxn2bq1g1-gnused-4.10/bin:/nix/store/kmzlca218j6j1ar292fxj7707qzypij8-systemd-260.5/bin:/nix/store/qv98za7zsba1a72yjxni3b3305rkrr56-deno-2.9.7/sbin:/nix/store/jy00n3jp5xj8s40n1fbldmkcr5n7avxc-python3-3.13.15/sbin:/nix/store/q3ydkdhaj4y6k9pbpnriv5miqdgs1gsf-nodejs-24.21.0/sbin:/nix/store/b1wn5clix1mz4vpfih7x9cnj9qfh7c6h-git-2.54.0/sbin:/nix/store/gdzijr54z7kh9jajpncw3nn2v6545ks7-uv-0.11.21/sbin:/nix/store/pwxj9ycwqd117yra6czifh3xfx5p88lh-bash-interactive-5.3p9/sbin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/sbin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/sbin:/nix/store/nl0wq6d4bpjrxmlax141liq0qr9z87gn-findutils-4.10.0/sbin:/nix/store/cqhgy07rpxdwk9kd2qlc3cw4s9ajzm9f-gnugrep-3.12/sbin:/nix/store/0s17nja4n8b63by0nlg1m31mxn2bq1g1-gnused-4.10/sbin:/nix/store/kmzlca218j6j1ar292fxj7707qzypij8-systemd-260.5/sbin",
+        "XDG_CONFIG_HOME": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/xdg"
+      },
+      "exit_code": 0,
+      "stdout": "offline_cached_fixture:\n  url:         https://example.invalid/fixture (git)\n  tags:        \n  description: cached fixture\n  license:     MIT\n \n",
+      "stderr": "",
+      "http_requests": [],
+      "index_exists": true,
+      "seconds": 0.0053784847259521484
+    },
+    {
+      "label": "fixed_missing_index_offline_dump",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/nimble-fixed",
+        "--nim:/bprojs/nim_agent_guides/resources/nim/bin/nim",
+        "--nimbleDir:/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/dump-missing-index",
+        "--noColor",
+        "--offline",
+        "-y",
+        "dump",
+        "--json"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/fixture/dep",
+      "env_overrides": {
+        "PATH": "/bprojs/nim_agent_guides/resources/nim/bin:/run/current-system/sw/bin:/nix/store/qv98za7zsba1a72yjxni3b3305rkrr56-deno-2.9.7/bin:/nix/store/jy00n3jp5xj8s40n1fbldmkcr5n7avxc-python3-3.13.15/bin:/nix/store/q3ydkdhaj4y6k9pbpnriv5miqdgs1gsf-nodejs-24.21.0/bin:/nix/store/b1wn5clix1mz4vpfih7x9cnj9qfh7c6h-git-2.54.0/bin:/nix/store/gdzijr54z7kh9jajpncw3nn2v6545ks7-uv-0.11.21/bin:/nix/store/pwxj9ycwqd117yra6czifh3xfx5p88lh-bash-interactive-5.3p9/bin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/bin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/bin:/nix/store/nl0wq6d4bpjrxmlax141liq0qr9z87gn-findutils-4.10.0/bin:/nix/store/cqhgy07rpxdwk9kd2qlc3cw4s9ajzm9f-gnugrep-3.12/bin:/nix/store/0s17nja4n8b63by0nlg1m31mxn2bq1g1-gnused-4.10/bin:/nix/store/kmzlca218j6j1ar292fxj7707qzypij8-systemd-260.5/bin:/nix/store/qv98za7zsba1a72yjxni3b3305rkrr56-deno-2.9.7/sbin:/nix/store/jy00n3jp5xj8s40n1fbldmkcr5n7avxc-python3-3.13.15/sbin:/nix/store/q3ydkdhaj4y6k9pbpnriv5miqdgs1gsf-nodejs-24.21.0/sbin:/nix/store/b1wn5clix1mz4vpfih7x9cnj9qfh7c6h-git-2.54.0/sbin:/nix/store/gdzijr54z7kh9jajpncw3nn2v6545ks7-uv-0.11.21/sbin:/nix/store/pwxj9ycwqd117yra6czifh3xfx5p88lh-bash-interactive-5.3p9/sbin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/sbin:/nix/store/bhv6xyvqw6gjs3j488gi1z6wdv18bdpa-coreutils-9.11/sbin:/nix/store/nl0wq6d4bpjrxmlax141liq0qr9z87gn-findutils-4.10.0/sbin:/nix/store/cqhgy07rpxdwk9kd2qlc3cw4s9ajzm9f-gnugrep-3.12/sbin:/nix/store/0s17nja4n8b63by0nlg1m31mxn2bq1g1-gnused-4.10/sbin:/nix/store/kmzlca218j6j1ar292fxj7707qzypij8-systemd-260.5/sbin",
+        "XDG_CONFIG_HOME": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/xdg"
+      },
+      "exit_code": 0,
+      "stdout": "{\n  \"name\": \"offline_dep\",\n  \"version\": \"0.1.0\",\n  \"nimblePath\": \"/ext/bulk/compress/projs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/fixture/dep/offline_dep.nimble\",\n  \"author\": \"Test\",\n  \"desc\": \"Local dependency\",\n  \"license\": \"MIT\",\n  \"skipDirs\": [],\n  \"skipFiles\": [],\n  \"skipExt\": [],\n  \"installDirs\": [],\n  \"installFiles\": [],\n  \"installExt\": [],\n  \"requires\": [],\n  \"bin\": [],\n  \"binDir\": \"\",\n  \"srcDir\": \"\",\n  \"backend\": \"c\",\n  \"paths\": [],\n  \"nimDir\": \"/bprojs/nim_agent_guides/resources/nim/bin\",\n  \"entryPoints\": [\n    \"offline_dep.nim\"\n  ],\n  \"testEntryPoint\": \"\"\n}\n",
+      "stderr": "",
+      "http_requests": [],
+      "index_exists": false,
+      "seconds": 0.6205697059631348
+    }
+  ]
+}

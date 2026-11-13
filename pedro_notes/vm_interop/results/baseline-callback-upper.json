@@ -1,0 +1,30 @@
+{
+  "label": "baseline-callback-upper",
+  "command": [
+    "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+    "check",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--colors:off",
+    "--mm:orc",
+    "--threads:on",
+    "--parallelBuild:3",
+    "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+    "--path:/bprojs/nim_agent_guides/resources/nim",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/vm_interop/.build/baseline-callback-upper/cache",
+    "--out:/bprojs/nim_repo/pedro_notes/vm_interop/.build/baseline-callback-upper/probe",
+    "-d:upperBoundary",
+    "/bprojs/nim_repo/pedro_notes/vm_interop/repros/callback_registration_boundary.nim"
+  ],
+  "cwd": "/bprojs/nim_repo",
+  "compiler": "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+  "compiler_version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-03\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: 6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04\nactive boot switches: -d:release\n",
+  "source_root": "/bprojs/nim_agent_guides/resources/nim",
+  "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04",
+  "exit_code": 1,
+  "stdout": "",
+  "stderr": "/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifreader.nim(9, 15) Warning: imported and not used: 'memfiles' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifbuilder.nim(15, 27) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(7, 15) Warning: imported and not used: 'formatfloat' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(9, 16) Warning: imported and not used: 'nifreader' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifindexes.nim(9, 43) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/pedro_notes/vm_interop/repros/callback_registration_boundary.nim(12, 16) Error: type mismatch\nExpression: implementRoutine(interpreter, \"probe\", \"host_api\", \"receive\", proc (\n    arguments: VmArgs) = discard getString(arguments, 0))\n  [1] interpreter: Interpreter\n  [2] \"probe\": string\n  [3] \"host_api\": string\n  [4] \"receive\": string\n  [5] proc (arguments: VmArgs) = discard getString(arguments, 0): proc (arguments: VmArgs)\n\nExpected one of (first mismatch at [position]):\n[5] proc implementRoutine(i: Interpreter; pkg, module, name: string;\n                      impl: proc (a: VmArgs) {.closure, gcsafe.})\n  expression 'proc (arguments: VmArgs) = discard getString(arguments, 0)' is of type: proc (arguments: VmArgs)\n  Calling convention mismatch: got '{.nimcall.}', but expected '{.closure.}'.\n  Pragma mismatch: got '{..}', but expected '{.gcsafe.}'.\n  This expression is not GC-safe. Annotate the proc with {.gcsafe.} to get extended error information.\n\n",
+  "elapsed_seconds": 7.833733016002952
+}

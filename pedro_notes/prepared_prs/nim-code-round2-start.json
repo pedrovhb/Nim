@@ -1,0 +1,10 @@
+{
+  "started_at": "2026-11-10T20:27:54.967675+00:00",
+  "base": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "candidates": [
+    "vm-execcmdex-strings",
+    "comment-hook-gcsafe",
+    "channel-pending-destruction"
+  ],
+  "selection": "Nim code fixes only, small implementation boundaries; prior substantial-compiler constraint retained"
+}

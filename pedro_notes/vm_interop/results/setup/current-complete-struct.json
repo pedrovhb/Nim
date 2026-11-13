@@ -1,0 +1,31 @@
+{
+  "label": "current-complete-struct",
+  "command": [
+    "/bprojs/nim_repo/pedro_notes/.build/nim-a6e1c7df",
+    "c",
+    "-r",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--colors:off",
+    "--mm:orc",
+    "--threads:on",
+    "--parallelBuild:3",
+    "--lib:/bprojs/nim_repo/lib",
+    "--path:/bprojs/nim_repo",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/vm_interop/.build/current-complete-struct/cache",
+    "--out:/bprojs/nim_repo/pedro_notes/vm_interop/.build/current-complete-struct/probe",
+    "-d:checkAbi",
+    "/bprojs/nim_repo/pedro_notes/vm_interop/repros/complete_struct_layout.nim"
+  ],
+  "cwd": "/bprojs/nim_repo",
+  "compiler": "/bprojs/nim_repo/pedro_notes/.build/nim-a6e1c7df",
+  "compiler_version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-10\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac\nactive boot switches: -d:release\n",
+  "source_root": "/bprojs/nim_repo",
+  "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "exit_code": 0,
+  "stdout": "field access works: 7\nNim compile-time offset: 2\nC layout offset: 0\n",
+  "stderr": "/bprojs/nim_repo/pedro_notes/vm_interop/.build/current-complete-struct/cache/@m@d@s@d@s@d@slib@ssystem@sexceptions.nim.c:180:300: warning: initialization discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  180 | N_LIB_PRIVATE TNimTypeV2 NTIv2__eRxAAnGpyqjQX0CZ31wXQA_ = {.destructor = ((void*) rttiDestroy_u1__OOZOOZOOZlibZsystemZexceptions), .size = sizeof(tyObject_OverflowDefect__eRxAAnGpyqjQX0CZ31wXQA), .align = ((NI16) NIM_ALIGNOF(tyObject_OverflowDefect__eRxAAnGpyqjQX0CZ31wXQA)), .depth = 4, .display = TM__TzI3paKQY09cLjc9cmCvur3A_2, .traceImpl = ((void*) rttiTrace_u0__OOZOOZOOZlibZsystemZexceptions), .flags = 0};\n      |                                                                                                                                                                                                                                                                                                            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/pedro_notes/vm_interop/.build/current-complete-struct/cache/@m@d@s@d@s@d@slib@ssystem@sexceptions.nim.c:182:300: warning: initialization discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  182 | N_LIB_PRIVATE TNimTypeV2 NTIv2__Ioc1jY9aG9cfcV6aUzXQyouQ_ = {.destructor = ((void*) rttiDestroy_u2__OOZOOZOOZlibZsystemZexceptions), .size = sizeof(tyObject_RangeDefect__Ioc1jY9aG9cfcV6aUzXQyouQ), .align = ((NI16) NIM_ALIGNOF(tyObject_RangeDefect__Ioc1jY9aG9cfcV6aUzXQyouQ)), .depth = 3, .display = TM__TzI3paKQY09cLjc9cmCvur3A_3, .traceImpl = ((void*) rttiTrace_u1__OOZOOZOOZlibZsystemZexceptions), .flags = 0};\n      |                                                                                                                                                                                                                                                                                                            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/pedro_notes/vm_interop/.build/current-complete-struct/cache/@m@d@s@d@s@d@slib@ssystem@sexceptions.nim.c:184:303: warning: initialization discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  184 | N_LIB_PRIVATE TNimTypeV2 NTIv2__9cCaoavhh9asD7lv9aV7T7QXw_ = {.destructor = ((void*) rttiDestroy_u0__OOZOOZOOZlibZsystemZexceptions), .size = sizeof(tyObject_IndexDefect__9cCaoavhh9asD7lv9aV7T7QXw), .align = ((NI16) NIM_ALIGNOF(tyObject_IndexDefect__9cCaoavhh9asD7lv9aV7T7QXw)), .depth = 3, .display = TM__TzI3paKQY09cLjc9cmCvur3A_4, .traceImpl = ((void*) rttiTrace_u2__OOZOOZOOZlibZsystemZexceptions), .flags = 0};\n      |                                                                                                                                                                                                                                                                                                               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/pedro_notes/vm_interop/.build/current-complete-struct/cache/@mcomplete_struct_layout.nim.c: In function \u2018NimMainModule\u2019:\n/bprojs/nim_repo/pedro_notes/vm_interop/.build/current-complete-struct/cache/@mcomplete_struct_layout.nim.c:207:29: warning: passing argument 1 of \u2018echoBinSafe\u2019 discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  207 |                 echoBinSafe(TM__Z9bbTj9cRDd9bCj9blO5k8xmJg_4, 2);\n      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/pedro_notes/vm_interop/.build/current-complete-struct/cache/@mcomplete_struct_layout.nim.c:90:57: note: expected \u2018NimStringV2 *\u2019 but argument is of type \u2018const NimStringV2 *\u2019\n   90 | N_LIB_PRIVATE N_NIMCALL(void, echoBinSafe)(NimStringV2* args_p0, NI args_p0Len_0);\n      |                                            ~~~~~~~~~~~~~^~~~~~~\n",
+  "elapsed_seconds": 0.9617747550000786
+}

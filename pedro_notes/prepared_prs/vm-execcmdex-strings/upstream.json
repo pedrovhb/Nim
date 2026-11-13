@@ -1,0 +1,74 @@
+{
+  "checked_at": "2026-11-10T20:28:02.891897+00:00",
+  "results": [
+    {
+      "name": "devel",
+      "url": "https://api.github.com/repos/nim-lang/Nim/commits/devel",
+      "data": {
+        "sha": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+        "url": "https://github.com/nim-lang/Nim/commit/a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+        "date": "2026-11-09T19:19:34Z"
+      }
+    },
+    {
+      "name": "vmops",
+      "url": "https://raw.githubusercontent.com/nim-lang/Nim/devel/compiler/vmops.nim",
+      "data": {
+        "callback": "registerCallback c, \"stdlib.osproc.execCmdEx\", proc (a: VmArgs) {.nimcall.} =\n      let options = getNode(a, 1).fromLit(set[osproc.ProcessOption])\n      a.setResult osproc.execCmdEx(getString(a, 0), options).toLit\n    registerCallback c, \"stdlib.times.getTimeImpl\", proc (a: VmArgs) =\n      let obj = a.getNode(0).typ.n\n"
+      }
+    },
+    {
+      "name": "workingdir",
+      "url": "https://api.github.com/search/issues?q=repo%3Anim-lang%2FNim+execCmdEx+workingDir",
+      "data": {
+        "total_count": 5,
+        "items": [
+          {
+            "title": "Proc default arg error, `internal error: expr`",
+            "url": "https://github.com/nim-lang/Nim/issues/18074",
+            "state": "closed"
+          },
+          {
+            "title": "Compiler error when sorting array of objects with proc attributes set to nil (in compile time)",
+            "url": "https://github.com/nim-lang/Nim/issues/19698",
+            "state": "closed"
+          },
+          {
+            "title": "Cannot compute `sizeof` generic type in alias",
+            "url": "https://github.com/nim-lang/Nim/issues/24045",
+            "state": "closed"
+          },
+          {
+            "title": "Union typed generics causes error of `cannot instantiate: 'T'`",
+            "url": "https://github.com/nim-lang/Nim/issues/16153",
+            "state": "closed"
+          },
+          {
+            "title": "`osproc.execCmdEx` now takes an optional `input` for stdin, `env`, workingDir",
+            "url": "https://github.com/nim-lang/Nim/pull/14211",
+            "state": "closed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "vmopsDanger",
+      "url": "https://api.github.com/search/issues?q=repo%3Anim-lang%2FNim+vmopsDanger+execCmdEx",
+      "data": {
+        "total_count": 2,
+        "items": [
+          {
+            "title": "compiler: --compileTime:restricted with a staticExec whitelist (RFC #578)",
+            "url": "https://github.com/nim-lang/Nim/pull/26570",
+            "state": "open"
+          },
+          {
+            "title": "add `--experimental:vmopsDanger`; add generic conversion for vmops",
+            "url": "https://github.com/nim-lang/Nim/pull/13813",
+            "state": "closed"
+          }
+        ]
+      }
+    }
+  ]
+}

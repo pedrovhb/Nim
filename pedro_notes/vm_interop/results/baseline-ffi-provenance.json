@@ -1,0 +1,31 @@
+{
+  "label": "baseline-ffi-provenance",
+  "command": [
+    "/bprojs/nim_agent_guides/.build/bin/nim-vm-ffi",
+    "c",
+    "-r",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--colors:off",
+    "--mm:orc",
+    "--threads:on",
+    "--parallelBuild:3",
+    "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+    "--path:/bprojs/nim_agent_guides/resources/nim",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/vm_interop/.build/baseline-ffi-provenance/cache",
+    "--out:/bprojs/nim_repo/pedro_notes/vm_interop/.build/baseline-ffi-provenance/probe",
+    "--experimental:compiletimeFFI",
+    "/bprojs/nim_repo/pedro_notes/vm_interop/repros/ffi_cstring_provenance.nim"
+  ],
+  "cwd": "/bprojs/nim_repo",
+  "compiler": "/bprojs/nim_agent_guides/.build/bin/nim-vm-ffi",
+  "compiler_version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-03\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: 6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04\nactive boot switches: -d:release -d:nimHasLibFFI\n",
+  "source_root": "/bprojs/nim_agent_guides/resources/nim",
+  "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04",
+  "exit_code": 0,
+  "stdout": "compile-time\nexternal native=25 vm=0 text=\ninside native=3 vm=3 text=:vm\nnull=true vm=0 text=\nruntime\nexternal native=25 vm=25 text=No such file or directory\ninside native=3 vm=3 text=:vm\nnull=true vm=0 text=\n",
+  "stderr": "/bprojs/nim_repo/pedro_notes/vm_interop/.build/baseline-ffi-provenance/cache/@m@d@s@d@s@d@s@d@snim_agent_guides@sresources@snim@slib@ssystem@sexceptions.nim.c:166:345: warning: initialization discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  166 | N_LIB_PRIVATE TNimTypeV2 NTIv2__M9bKMB3VUZv9bwoz9bLLAprmA_ = {.destructor = ((void*) rttiDestroy_u1__OOZOOZOOZOOZnim95agent95guidesZresourcesZnimZlibZsystemZexceptions), .size = sizeof(tyObject_OverflowDefect__M9bKMB3VUZv9bwoz9bLLAprmA), .align = ((NI16) NIM_ALIGNOF(tyObject_OverflowDefect__M9bKMB3VUZv9bwoz9bLLAprmA)), .depth = 4, .display = TM__TzI3paKQY09cLjc9cmCvur3A_2, .traceImpl = ((void*) rttiTrace_u0__OOZOOZOOZOOZnim95agent95guidesZresourcesZnimZlibZsystemZexceptions), .flags = 0};\n      |                                                                                                                                                                                                                                                                                                                                                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/pedro_notes/vm_interop/.build/baseline-ffi-provenance/cache/@m@d@s@d@s@d@s@d@snim_agent_guides@sresources@snim@slib@ssystem@sexceptions.nim.c:168:333: warning: initialization discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  168 | N_LIB_PRIVATE TNimTypeV2 NTIv2__jSi48oa6SEFd6mhS9a6uBOw_ = {.destructor = ((void*) rttiDestroy_u2__OOZOOZOOZOOZnim95agent95guidesZresourcesZnimZlibZsystemZexceptions), .size = sizeof(tyObject_RangeDefect__jSi48oa6SEFd6mhS9a6uBOw), .align = ((NI16) NIM_ALIGNOF(tyObject_RangeDefect__jSi48oa6SEFd6mhS9a6uBOw)), .depth = 3, .display = TM__TzI3paKQY09cLjc9cmCvur3A_3, .traceImpl = ((void*) rttiTrace_u1__OOZOOZOOZOOZnim95agent95guidesZresourcesZnimZlibZsystemZexceptions), .flags = 0};\n      |                                                                                                                                                                                                                                                                                                                                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/pedro_notes/vm_interop/.build/baseline-ffi-provenance/cache/@m@d@s@d@s@d@s@d@snim_agent_guides@sresources@snim@slib@ssystem@sexceptions.nim.c:170:333: warning: initialization discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  170 | N_LIB_PRIVATE TNimTypeV2 NTIv2__b9bvntv30BlDHbcQ8Ax2EEA_ = {.destructor = ((void*) rttiDestroy_u0__OOZOOZOOZOOZnim95agent95guidesZresourcesZnimZlibZsystemZexceptions), .size = sizeof(tyObject_IndexDefect__b9bvntv30BlDHbcQ8Ax2EEA), .align = ((NI16) NIM_ALIGNOF(tyObject_IndexDefect__b9bvntv30BlDHbcQ8Ax2EEA)), .depth = 3, .display = TM__TzI3paKQY09cLjc9cmCvur3A_4, .traceImpl = ((void*) rttiTrace_u2__OOZOOZOOZOOZnim95agent95guidesZresourcesZnimZlibZsystemZexceptions), .flags = 0};\n      |                                                                                                                                                                                                                                                                                                                                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/pedro_notes/vm_interop/.build/baseline-ffi-provenance/cache/@mffi_cstring_provenance.nim.c: In function \u2018NimMainModule\u2019:\n/bprojs/nim_repo/pedro_notes/vm_interop/.build/baseline-ffi-provenance/cache/@mffi_cstring_provenance.nim.c:396:29: warning: passing argument 1 of \u2018echoBinSafe\u2019 discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  396 |                 echoBinSafe(TM__JIBbs9cqloEVGiqj4WjnB0g_2, 1);\n      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/pedro_notes/vm_interop/.build/baseline-ffi-provenance/cache/@mffi_cstring_provenance.nim.c:84:57: note: expected \u2018NimStringV2 *\u2019 but argument is of type \u2018const NimStringV2 *\u2019\n   84 | N_LIB_PRIVATE N_NIMCALL(void, echoBinSafe)(NimStringV2* args_p0, NI args_p0Len_0);\n      |                                            ~~~~~~~~~~~~~^~~~~~~\n",
+  "elapsed_seconds": 0.6011064849990362
+}

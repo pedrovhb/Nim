@@ -1,0 +1,5 @@
+.build/
+!/environment.json
+!/results-baseline.json
+!/results-current.json
+!/results-originals.json

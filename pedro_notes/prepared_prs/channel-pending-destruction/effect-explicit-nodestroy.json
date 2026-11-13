@@ -1,0 +1,43 @@
+[
+  {
+    "label": "explicit-nodestroy-gc-global",
+    "argv": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "--compileOnly",
+      "--threads:on",
+      "--mm:orc",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_pr_worktrees/channel-pending-destruction/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/.build/explicit-nodestroy-gc-global",
+      "/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/effect_probe.nim"
+    ],
+    "returncode": 1,
+    "stdout": "",
+    "stderr": "/ext/bulk/compress/projs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/effect_probe.nim(15, 12) template/generic instantiation of `close` from here\n/ext/bulk/compress/projs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/effect_probe.nim(6, 6) Warning: '=destroy' is not GC-safe as it accesses 'globalLog' which is a global using GC'ed memory [GcUnsafe2]\n/ext/bulk/compress/projs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/effect_probe.nim(15, 12) template/generic instantiation of `close` from here\n/ext/bulk/compress/projs/nim_pr_worktrees/channel-pending-destruction/lib/system/channels_builtin.nim(483, 6) Error: 'close' is not GC-safe as it calls '=destroy'\n"
+  },
+  {
+    "label": "explicit-nodestroy-raising",
+    "argv": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "--compileOnly",
+      "--threads:on",
+      "--mm:orc",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_pr_worktrees/channel-pending-destruction/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/.build/explicit-nodestroy-raising",
+      "-d:raisingDestructor",
+      "/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/effect_probe.nim"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "/ext/bulk/compress/projs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/effect_probe.nim(6, 6) template/generic instantiation from here\n/ext/bulk/compress/projs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/effect_probe.nim(9, 7) Warning: (ref ValueError)(msg: \"destructor failure\", parent: nil) can raise an unlisted exception: ref ValueError [Effect]\n"
+  }
+]

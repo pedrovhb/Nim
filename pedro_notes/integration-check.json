@@ -1,0 +1,17 @@
+{
+  "recorded_at": "2026-11-10T19:17:28.014646+00:00",
+  "tracked_changes": [],
+  "staged_changes": [],
+  "notes_untracked_file_count": 165,
+  "markdown_reports": 25,
+  "json_evidence_files": 61,
+  "json_errors": [],
+  "broken_local_markdown_links": [],
+  "ignored_durable_json": [],
+  "build_process_returncode": 0,
+  "loopback_thread_alive": false,
+  "root_branch": "devel",
+  "root_head": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "scope": "Structural integration checks only; not a new compiler test suite. Final JSON file itself is written after these counts.",
+  "local_link_check_note": "Markdown fenced code and inline code are excluded, so Nim expressions such as size[4](buffer) are not treated as links."
+}

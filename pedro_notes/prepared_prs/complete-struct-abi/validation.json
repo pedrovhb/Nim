@@ -1,0 +1,108 @@
+{
+  "observed_at": "2026-11-10T19:49:26.197859+00:00",
+  "results": [
+    {
+      "name": "abi-good",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_repo/lib",
+        "c",
+        "-d:checkAbi",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/complete-struct-abi/.build/good-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/complete-struct-abi/.build/good",
+        "/bprojs/nim_pr_worktrees/docs-complete-struct-abi/tests/misc/msizeof5.nim"
+      ],
+      "cwd": "/bprojs/nim_pr_worktrees/docs-complete-struct-abi",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "abi-mismatch",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_repo/lib",
+        "c",
+        "-d:checkAbi",
+        "-d:caseBad",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/complete-struct-abi/.build/bad-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/complete-struct-abi/.build/bad",
+        "/bprojs/nim_pr_worktrees/docs-complete-struct-abi/tests/misc/msizeof5.nim"
+      ],
+      "cwd": "/bprojs/nim_pr_worktrees/docs-complete-struct-abi",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "In file included from /bprojs/nim_repo/pedro_notes/prepared_prs/complete-struct-abi/.build/bad-cache/@mmsizeof5.nim.c:6:\n/bprojs/nim_repo/lib/nimbase.h:276:35: error: static assertion failed: \"backend & Nim disagree on size for: BadImportcType{uint64} [type declared in /ext/bulk/compress/projs/nim_pr_worktrees/docs-complete-struct-abi/tests/misc/msizeof5.nim(101, 10)]\"\n  276 | #define NIM_STATIC_ASSERT(x, msg) _Static_assert((x), msg)\n      |                                   ^~~~~~~~~~~~~~\n/bprojs/nim_repo/pedro_notes/prepared_prs/complete-struct-abi/.build/bad-cache/@mmsizeof5.nim.c:69:1: note: in expansion of macro \u2018NIM_STATIC_ASSERT\u2019\n   69 | NIM_STATIC_ASSERT(sizeof(unsigned char) == 8, \"backend & Nim disagree on size for: BadImportcType{uint64} [type declared in /ext/bulk/compress/projs/nim_pr_worktrees/docs-complete-struct-abi/tests/misc/msizeof5.nim(101, 10)]\");\n      | ^~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/lib/nimbase.h:276:35: error: static assertion failed: \"backend & Nim disagree on size for: Foo2AliasBad [type declared in /ext/bulk/compress/projs/nim_pr_worktrees/docs-complete-struct-abi/tests/misc/msizeof5.nim(106, 10)]\"\n  276 | #define NIM_STATIC_ASSERT(x, msg) _Static_assert((x), msg)\n      |                                   ^~~~~~~~~~~~~~\n/bprojs/nim_repo/pedro_notes/prepared_prs/complete-struct-abi/.build/bad-cache/@mmsizeof5.nim.c:70:1: note: in expansion of macro \u2018NIM_STATIC_ASSERT\u2019\n   70 | NIM_STATIC_ASSERT(sizeof(struct Foo2) == 1, \"backend & Nim disagree on size for: Foo2AliasBad [type declared in /ext/bulk/compress/projs/nim_pr_worktrees/docs-complete-struct-abi/tests/misc/msizeof5.nim(106, 10)]\");\n      | ^~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/lib/nimbase.h:276:35: error: static assertion failed: \"backend & Nim disagree on size for: Foo5 [type declared in /ext/bulk/compress/projs/nim_pr_worktrees/docs-complete-struct-abi/tests/misc/msizeof5.nim(111, 10)]\"\n  276 | #define NIM_STATIC_ASSERT(x, msg) _Static_assert((x), msg)\n      |                                   ^~~~~~~~~~~~~~\n/bprojs/nim_repo/pedro_notes/prepared_prs/complete-struct-abi/.build/bad-cache/@mmsizeof5.nim.c:71:1: note: in expansion of macro \u2018NIM_STATIC_ASSERT\u2019\n   71 | NIM_STATIC_ASSERT(sizeof(Foo5) == 16, \"backend & Nim disagree on size for: Foo5 [type declared in /ext/bulk/compress/projs/nim_pr_worktrees/docs-complete-struct-abi/tests/misc/msizeof5.nim(111, 10)]\");\n      | ^~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/lib/nimbase.h:276:35: error: static assertion failed: \"backend & Nim disagree on size for: Foo5 [type declared in /ext/bulk/compress/projs/nim_pr_worktrees/docs-complete-struct-abi/tests/misc/msizeof5.nim(115, 10)]\"\n  276 | #define NIM_STATIC_ASSERT(x, msg) _Static_assert((x), msg)\n      |                                   ^~~~~~~~~~~~~~\n/bprojs/nim_repo/pedro_notes/prepared_prs/complete-struct-abi/.build/bad-cache/@mmsizeof5.nim.c:72:1: note: in expansion of macro \u2018NIM_STATIC_ASSERT\u2019\n   72 | NIM_STATIC_ASSERT(sizeof(Foo5) == 3, \"backend & Nim disagree on size for: Foo5 [type declared in /ext/bulk/compress/projs/nim_pr_worktrees/docs-complete-struct-abi/tests/misc/msizeof5.nim(115, 10)]\");\n      | ^~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/lib/nimbase.h:276:35: error: static assertion failed: \"backend & Nim disagree on size for: Foo6 [type declared in /ext/bulk/compress/projs/nim_pr_worktrees/docs-complete-struct-abi/tests/misc/msizeof5.nim(119, 10)]\"\n  276 | #define NIM_STATIC_ASSERT(x, msg) _Static_assert((x), msg)\n      |                                   ^~~~~~~~~~~~~~\n/bprojs/nim_repo/pedro_notes/prepared_prs/complete-struct-abi/.build/bad-cache/@mmsizeof5.nim.c:74:1: note: in expansion of macro \u2018NIM_STATIC_ASSERT\u2019\n   74 | NIM_STATIC_ASSERT(sizeof(struct Foo6) == 16, \"backend & Nim disagree on size for: Foo6 [type declared in /ext/bulk/compress/projs/nim_pr_worktrees/docs-complete-struct-abi/tests/misc/msizeof5.nim(119, 10)]\");\n      | ^~~~~~~~~~~~~~~~~\nError: execution of an external compiler program 'gcc -c   -w -fmax-errors=3 -fno-strict-aliasing -fmax-errors=100 -pthread   -I/bprojs/nim_repo/lib -I/ext/bulk/compress/projs/nim_pr_worktrees/docs-complete-struct-abi/tests/misc -o /bprojs/nim_repo/pedro_notes/prepared_prs/complete-struct-abi/.build/bad-cache/@mmsizeof5.nim.c.o /bprojs/nim_repo/pedro_notes/prepared_prs/complete-struct-abi/.build/bad-cache/@mmsizeof5.nim.c' failed with exit code: 1\n\n\n"
+    },
+    {
+      "name": "manual-render-wrong-mode",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_repo/lib",
+        "rst2html",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/complete-struct-abi/.build/manual.html",
+        "/bprojs/nim_pr_worktrees/docs-complete-struct-abi/doc/manual.md"
+      ],
+      "cwd": "/bprojs/nim_pr_worktrees/docs-complete-struct-abi",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "/ext/bulk/compress/projs/nim_pr_worktrees/docs-complete-struct-abi/doc/manual.md(587, 90) Error: '|' expected\n",
+      "classification": "setup error: kochdocs uses md2html; rst2html cannot parse this Markdown source"
+    },
+    {
+      "name": "diff-check",
+      "argv": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "cwd": "/bprojs/nim_pr_worktrees/docs-complete-struct-abi",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "diff",
+      "argv": [
+        "git",
+        "diff",
+        "--",
+        "doc/manual.md"
+      ],
+      "cwd": "/bprojs/nim_pr_worktrees/docs-complete-struct-abi",
+      "returncode": 0,
+      "stdout": "diff --git a/doc/manual.md b/doc/manual.md\nindex a4c13fa..b19fcb0 100644\n--- a/doc/manual.md\n+++ b/doc/manual.md\n@@ -8290,8 +8290,10 @@ size information and can guarantee the Nim definition matches the C layout:\n       # All fields must match the C struct exactly\n   ```\n \n-If the Nim fields don't match the C struct, a static assertion will fail\n-during C code generation.\n+With `-d:checkAbi`:option:, the compiler emits a C/C++ static assertion comparing\n+the type's size with Nim's computed size, provided Nim knows the size and the\n+object has no flexible `UncheckedArray` field. This check does not verify field\n+offsets or alignment. The Nim declaration must still match the C layout.\n \n Without `completeStruct`, attempting to use `sizeof` on an `importc` type\n at compile-time will error with \"'sizeof' requires '.importc' types to be\n",
+      "stderr": ""
+    },
+    {
+      "name": "manual-render-md2html",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim",
+        "md2html",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_repo/lib",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/complete-struct-abi/.build/manual.html",
+        "/bprojs/nim_pr_worktrees/docs-complete-struct-abi/doc/manual.md"
+      ],
+      "cwd": "/bprojs/nim_pr_worktrees/docs-complete-struct-abi",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "/ext/bulk/compress/projs/nim_pr_worktrees/docs-complete-struct-abi/doc/manual.md(3185, 1) Warning: RST style: \nnot enough indentation on line 3185\n  (should be at column 4 if it's a continuation of enum. list),\nor no blank line after line 3184 (if it should be the next paragraph),\nor no escaping \\ at the beginning of line 3184\n  (if lines 3184..3185 are a normal paragraph, not enum. list) [warnRstStyle]\n/ext/bulk/compress/projs/nim_pr_worktrees/docs-complete-struct-abi/doc/manual.md(6, 12) Warning: unknown substitution 'nimversion' [UnknownSubstitutionX]\n"
+    }
+  ]
+}

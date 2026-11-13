@@ -1,0 +1,14 @@
+{
+  "server_stopped": true,
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/packages.json"
+    },
+    {
+      "method": "GET",
+      "path": "/packages.json"
+    }
+  ],
+  "registry_url": "http://127.0.0.1:45753/packages.json"
+}

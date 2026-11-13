@@ -1,0 +1,146 @@
+[
+  {
+    "file": "static_positive_identity.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/crosscheck_static",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/crosscheck_static.out",
+      "/bprojs/nim_repo/pedro_notes/runtime_generics/repros/static_positive_identity.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "input: Buffer[4]\ngetTypeInst: BracketExpr\n  Sym \"typeDesc\"\n  BracketExpr\n    Sym \"Buffer\"\n    IntLit 4\nstatic argument type: int\ninput: Buffer[Positive(4)]\ngetTypeInst: BracketExpr\n  Sym \"typeDesc\"\n  BracketExpr\n    Sym \"Buffer\"\n    IntLit 4\nstatic argument type: Positive\n",
+    "stderr": ""
+  },
+  {
+    "file": "static_range_boundaries.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/crosscheck_static",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/crosscheck_static.out",
+      "/bprojs/nim_repo/pedro_notes/runtime_generics/repros/static_range_boundaries.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "accepted above upper bound, bytes=1\n",
+    "stderr": ""
+  },
+  {
+    "file": "static_range_boundaries.nim",
+    "flags": [
+      "-d:staticParameter"
+    ],
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/crosscheck_static",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/crosscheck_static.out",
+      "-d:staticParameter",
+      "/bprojs/nim_repo/pedro_notes/runtime_generics/repros/static_range_boundaries.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "5\n",
+    "stderr": ""
+  },
+  {
+    "file": "static_range_boundaries.nim",
+    "flags": [
+      "-d:explicitProcGeneric"
+    ],
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/crosscheck_static",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/crosscheck_static.out",
+      "-d:explicitProcGeneric",
+      "/bprojs/nim_repo/pedro_notes/runtime_generics/repros/static_range_boundaries.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "5\n",
+    "stderr": ""
+  },
+  {
+    "file": "static_range_boundaries.nim",
+    "flags": [
+      "-d:normalParameter"
+    ],
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/crosscheck_static",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/crosscheck_static.out",
+      "-d:normalParameter",
+      "/bprojs/nim_repo/pedro_notes/runtime_generics/repros/static_range_boundaries.nim"
+    ],
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "/ext/bulk/compress/projs/nim_repo/pedro_notes/runtime_generics/repros/static_range_boundaries.nim(9, 11) Error: conversion from int literal(5) to Small is invalid\n"
+  },
+  {
+    "file": "static_range_boundaries.nim",
+    "flags": [
+      "-d:explicitConversion"
+    ],
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/crosscheck_static",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/crosscheck_static.out",
+      "-d:explicitConversion",
+      "/bprojs/nim_repo/pedro_notes/runtime_generics/repros/static_range_boundaries.nim"
+    ],
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "/ext/bulk/compress/projs/nim_repo/pedro_notes/runtime_generics/repros/static_range_boundaries.nim(17, 27) Error: 5 can't be converted to Small\n"
+  }
+]

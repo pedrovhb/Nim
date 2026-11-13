@@ -1,0 +1,203 @@
+From c9c44e3860a8d73051a37b004bacd02b9108aa49 Mon Sep 17 00:00:00 2001
+From: Pedro Batista <pedrovhb@gmail.com>
+Date: Tue, 10 Nov 2026 17:51:43 -0300
+Subject: [PATCH] Destroy pending channel messages on close
+
+---
+ changelog.md                            |   5 ++
+ lib/system/channels_builtin.nim         |  10 ++-
+ tests/parallel/tchannelclose.nim        | 114 ++++++++++++++++++++++++
+ tests/parallel/tchannelcloseeffects.nim |  19 ++++
+ 4 files changed, 147 insertions(+), 1 deletion(-)
+ create mode 100644 tests/parallel/tchannelclose.nim
+ create mode 100644 tests/parallel/tchannelcloseeffects.nim
+
+diff --git a/changelog.md b/changelog.md
+index 5845a06..a4ebdf5 100644
+--- a/changelog.md
++++ b/changelog.md
+@@ -3,6 +3,11 @@
+ 
+ ## Changes affecting backward compatibility
+ 
++- Under ARC and ORC, closing a built-in `Channel[T]` now destroys its pending
++  messages on the closing thread before freeing the buffer, fixing leaked
++  message resources. Message types whose destructor is inferred as GC-unsafe
++  can no longer be used with `close`, which retains its `gcsafe` contract.
++
+ - Solaris and illumos are now separate targets (`--os:solaris` and
+   `--os:illumos`). Both define `sunos`, `posix`, and `unix`; illumos no longer
+   defines `solaris`. Use `defined(sunos)` for code shared by both systems.
+diff --git a/lib/system/channels_builtin.nim b/lib/system/channels_builtin.nim
+index bf8f8f3..b418820 100644
+--- a/lib/system/channels_builtin.nim
++++ b/lib/system/channels_builtin.nim
+@@ -480,11 +480,19 @@ proc open*[TMsg](c: var Channel[TMsg], maxItems: int = 0) =
+   ## For unbounded queue set `maxItems` to 0.
+   initRawChannel(c, maxItems)
+ 
+-proc close*[TMsg](c: var Channel[TMsg]) =
++proc close*[TMsg](c: var Channel[TMsg]) {.nodestroy.} =
+   ## Closes a channel `c` and frees its associated resources.
+   ##
+   ## The caller must ensure that there are no threads accessing or waiting on
+   ## the channel before closing it.
++  when defined(gcDestructors):
++    while c.count > 0:
++      # rawRecv initializes the whole temporary without evaluating field defaults.
++      {.push warning[UnsafeDefault]: off.}
++      var msg = zeroDefault(TMsg)
++      {.pop.}
++      rawRecv(c, addr msg, typeInfo(msg))
++      `=destroy`(msg)
+   deinitRawChannel(c)
+ 
+ proc ready*[TMsg](c: var Channel[TMsg]): bool =
+diff --git a/tests/parallel/tchannelclose.nim b/tests/parallel/tchannelclose.nim
+new file mode 100644
+index 0000000..460ca0d
+--- /dev/null
++++ b/tests/parallel/tchannelclose.nim
+@@ -0,0 +1,114 @@
++discard """
++  matrix: "--mm:arc; --mm:orc"
++  cmd: "nim c --threads:on $options $file"
++"""
++
++var destroyed: array[16, int]
++
++type Token = object
++  id: int
++
++proc `=destroy`(token: Token) =
++  if token.id != 0:
++    inc destroyed[token.id]
++
++proc `=copy`(destination: var Token; source: Token) {.error.}
++
++proc expectDestroyed(ids: openArray[int]) =
++  var expected: array[16, int]
++  for id in ids:
++    inc expected[id]
++  doAssert destroyed == expected
++  destroyed = default(typeof(destroyed))
++
++block: # Empty channels have no messages to destroy.
++  var channel: Channel[Token]
++  channel.open()
++  channel.close()
++  expectDestroyed([])
++
++block:
++  var channel: Channel[Token]
++  channel.open()
++  channel.send(Token(id: 1))
++  channel.close()
++  expectDestroyed([1])
++
++block: # Grow through several buffer capacities.
++  var channel: Channel[Token]
++  channel.open()
++  for id in 1..7:
++    channel.send(Token(id: id))
++  channel.close()
++  expectDestroyed([1, 2, 3, 4, 5, 6, 7])
++
++block: # Wrapped live entries coexist with already-consumed slots.
++  var channel: Channel[Token]
++  channel.open()
++  for id in 1..4:
++    channel.send(Token(id: id))
++  block:
++    let first = channel.recv()
++    let second = channel.recv()
++    doAssert (first.id, second.id) == (1, 2)
++  channel.send(Token(id: 5))
++  channel.send(Token(id: 6))
++  channel.close()
++  expectDestroyed([1, 2, 3, 4, 5, 6])
++
++block: # Grow after the ring has wrapped.
++  var channel: Channel[Token]
++  channel.open()
++  for id in 1..4:
++    channel.send(Token(id: id))
++  block:
++    let first = channel.recv()
++    let second = channel.recv()
++    doAssert (first.id, second.id) == (1, 2)
++  for id in 5..7:
++    channel.send(Token(id: id))
++  channel.close()
++  expectDestroyed([1, 2, 3, 4, 5, 6, 7])
++
++block: # Closing a drained channel must not destroy stale slots again.
++  var channel: Channel[Token]
++  channel.open()
++  channel.send(Token(id: 1))
++  block:
++    let received = channel.recv()
++    doAssert received.id == 1
++  channel.close()
++  expectDestroyed([1])
++
++block: # A failed send leaves its value owned by the sender.
++  var channel: Channel[Token]
++  channel.open(1)
++  channel.send(Token(id: 1))
++  doAssert not channel.trySend(Token(id: 2))
++  doAssert destroyed[2] == 1
++  channel.close()
++  expectDestroyed([1, 2])
++
++block: # Generated destruction must traverse managed, nested payloads.
++  type Payload = ref object
++    tokens: seq[Token]
++    text: string
++
++  var channel: Channel[Payload]
++  channel.open()
++  channel.send(Payload(tokens: @[Token(id: 1), Token(id: 2)],
++                       text: newString(64)))
++  channel.send(Payload(tokens: @[Token(id: 3)], text: newString(128)))
++  channel.close()
++  expectDestroyed([1, 2, 3])
++
++block: # Required initialization and nonzero field defaults are supported.
++  type Payload {.requiresInit.} = object
++    stamp: int = 9
++    token: Token
++
++  var channel: Channel[Payload]
++  channel.open()
++  channel.send(Payload(token: Token(id: 1)))
++  channel.close()
++  expectDestroyed([1])
+diff --git a/tests/parallel/tchannelcloseeffects.nim b/tests/parallel/tchannelcloseeffects.nim
+new file mode 100644
+index 0000000..4deee31
+--- /dev/null
++++ b/tests/parallel/tchannelcloseeffects.nim
+@@ -0,0 +1,19 @@
++discard """
++  action: compile
++  matrix: "--mm:arc; --mm:orc"
++  cmd: "nim c --threads:on $options $file"
++"""
++
++var globalLog: seq[int]
++
++type Message = object
++  id: int
++
++proc `=destroy`(message: Message) =
++  if message.id != 0:
++    globalLog.add message.id
++
++static:
++  doAssert not compiles(block:
++    var channel: Channel[Message]
++    channel.close())
+-- 
+2.54.0
+

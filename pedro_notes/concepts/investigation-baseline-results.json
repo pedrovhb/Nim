@@ -1,0 +1,500 @@
+[
+  {
+    "file": "sizeof_order.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/sizeof_order.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "tiny first: true\nlarge second: true\nconcrete: 16 / 160\n",
+    "stderr": ""
+  },
+  {
+    "file": "sizeof_order.nim",
+    "flags": [
+      "-d:largeFirst"
+    ],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "-d:largeFirst",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/sizeof_order.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "large first: false\ntiny second: false\nconcrete: 16 / 160\n",
+    "stderr": ""
+  },
+  {
+    "file": "alignof_order.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/alignof_order.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "byte first: true\nword second: true\nconcrete: 1 / 8\n",
+    "stderr": ""
+  },
+  {
+    "file": "alignof_order.nim",
+    "flags": [
+      "-d:wordFirst"
+    ],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "-d:wordFirst",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/alignof_order.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "word first: false\nbyte second: false\nconcrete: 1 / 8\n",
+    "stderr": ""
+  },
+  {
+    "file": "typedesc_callback_explain.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/typedesc_callback_explain.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "callback raises []: false / false\ncallback pure: false / false\n",
+    "stderr": ""
+  },
+  {
+    "file": "shared_binding_explain.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/shared_binding_explain.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "inferred: true / false\nexplicit int: false / false\n@[1, 2]\n",
+    "stderr": ""
+  },
+  {
+    "file": "associated_explain.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/associated_explain.nim"
+    ],
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/associated_explain.nim(19, 11) Error: type mismatch\nExpression: drain(queue)\n  [1] queue: Queue\n\nExpected one of (first mismatch at [position]):\n[1] proc drain[Item; Input: Reader[Item]](input: var Input): seq[Item]\n/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/associated_explain.nim(4, 29) Reader: undeclared identifier: 'Item'\n\n"
+  },
+  {
+    "file": "generic_head_outside.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/generic_head_outside.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "true\n",
+    "stderr": ""
+  },
+  {
+    "file": "generic_head_outside.nim",
+    "flags": [
+      "-d:inlineHead"
+    ],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "-d:inlineHead",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/generic_head_outside.nim"
+    ],
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/generic_head_outside.nim(5, 38) Error: no generic parameters allowed for AnonType\n"
+  },
+  {
+    "file": "generic_head_outside.nim",
+    "flags": [
+      "-d:namedHead"
+    ],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "-d:namedHead",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/generic_head_outside.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "true\n",
+    "stderr": ""
+  },
+  {
+    "file": "typedesc_forced.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/typedesc_forced.nim"
+    ],
+    "exit_code": 1,
+    "stdout": "callback raises []: false / false\ncallback pure: false / false\n",
+    "stderr": "/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/typedesc_forced.nim(24, 15) Error: type mismatch\nExpression: requireConcept(Clean())\n  [1] Clean(): Clean\n\nExpected one of (first mismatch at [position]):\n[1] proc requireConcept(x: NoRaise)\n/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/typedesc_forced.nim(13, 20) NoRaise: undeclared identifier: 'T'\n/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/typedesc_forced.nim(13, 20) NoRaise: expression 'T' has no type (or is ambiguous)\n/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/typedesc_forced.nim(13, 22) NoRaise: type mismatch\nExpression: requireNoRaise[T](act)\n  [1] act: proc (x: Clean): int{.raises: [], noSideEffect, gcsafe.} | proc (x: Dirty): int{.gcsafe.}\n\nExpected one of (first mismatch at [position]):\n[1] proc requireNoRaise[T](operation: proc (x: T): int {.nimcall, raises: [].})\n  ambiguous identifier: 'act' -- you need a helper proc to disambiguate the following:\n    typedesc_forced.act: proc (x: Clean): int{.raises: [], noSideEffect, gcsafe.}\n    typedesc_forced.act: proc (x: Dirty): int{.gcsafe.}\n\n"
+  },
+  {
+    "file": "explicit_binding_forced.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/explicit_binding_forced.nim"
+    ],
+    "exit_code": 1,
+    "stdout": "inferred: true / false\nexplicit int: false / false\n",
+    "stderr": "/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/explicit_binding_forced.nim(21, 15) Error: type mismatch\nExpression: requireConcept(Same())\n  [1] Same(): Same\n\nExpected one of (first mismatch at [position]):\n[1] proc requireConcept(x: PairCompatible[int])\n/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/explicit_binding_forced.nim(3, 5) PairCompatible: concept predicate failed\n/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/explicit_binding_forced.nim(3, 5) PairCompatible: concept predicate failed\n\n"
+  },
+  {
+    "file": "associated_forms.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/associated_forms.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "direct inferred: true\nnamed inferred: false\nnamed explicit: false\nfixed named: true\nmembership explicit: true\n",
+    "stderr": ""
+  },
+  {
+    "file": "typedesc_forms.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/typedesc_forms.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "explicit type: false\ntypeof value: false\ntypedesc argument: true\n",
+    "stderr": ""
+  },
+  {
+    "file": "receiver_forced.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/receiver_forced.nim"
+    ],
+    "exit_code": 1,
+    "stdout": "immutable call: true / true\nmutable call: true / false\nborrow usable: true / false\n",
+    "stderr": "/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/receiver_forced.nim(24, 15) Error: type mismatch\nExpression: requireConcept(Value())\n  [1] Value(): Value\n\nExpected one of (first mismatch at [position]):\n[1] proc requireConcept(x: MutableCall)\n/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/receiver_forced.nim(15, 10) MutableCall: type mismatch\nExpression: touch(x)\n  [1] x: var Alias\n\nExpected one of (first mismatch at [position]):\n[1] proc touch(x: Value)\n[1] proc touch(x: var Mutable)\n\n\n"
+  },
+  {
+    "file": "binding_matrix.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/binding_matrix.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "plain: true / true\nseq: false / true\nfield: true / true\nseq field: false / true\ntwo seq fields: false / true\n",
+    "stderr": ""
+  },
+  {
+    "file": "binding_alias.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/binding_alias.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "false\nfalse\ntrue\n",
+    "stderr": ""
+  },
+  {
+    "file": "binding_plain.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/binding_plain.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "auto: true / true\nalias: true / false\ndirect: true / false\n",
+    "stderr": ""
+  },
+  {
+    "file": "binding_type_dump.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/binding_type_dump.nim"
+    ],
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/binding_type_dump.nim(7, 8) Error: type mismatch\nExpression: inspect(@[1])\n  [1] @[1]: seq[int]\n\nExpected one of (first mismatch at [position]):\n[1] proc inspect(x: HasSeq[int])\nstack trace: (most recent call last)\n/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/binding_type_dump.nim(3, 8) describeType\n/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/binding_type_dump.nim(5, 15) template/generic instantiation of `describeType` from here\n/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/binding_type_dump.nim(3, 8) HasSeq: requested type: BracketExpr\n  Sym \"typeDesc\"\n  BracketExpr\n    Sym \"seq\"\n    BracketExpr\n      Sym \"typeDesc\"\n      Sym \"int\"\n\n"
+  },
+  {
+    "file": "matching_body.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/matching_body.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "declaration: true\nexpression: false\nbody compiles: false\n",
+    "stderr": ""
+  },
+  {
+    "file": "matching_body.nim",
+    "flags": [
+      "-d:forceBody"
+    ],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "-d:forceBody",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/matching_body.nim"
+    ],
+    "exit_code": 1,
+    "stdout": "declaration: true\nexpression: false\nbody compiles: false\n",
+    "stderr": "/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/matching_body.nim(15, 15) template/generic instantiation of `consume` from here\n/ext/bulk/compress/projs/nim_repo/pedro_notes/concepts/repros/investigation/matching_body.nim(9, 42) Error: type mismatch: got 'int' for 'read(x, 0)' but expected 'string'\n"
+  },
+  {
+    "file": "matching_order.nim",
+    "flags": [],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/matching_order.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "inferred protocol: false\nexplicit string: true\n",
+    "stderr": ""
+  },
+  {
+    "file": "matching_order.nim",
+    "flags": [
+      "-d:noIntRead"
+    ],
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/investigation_baseline.out",
+      "-d:noIntRead",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/matching_order.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "inferred protocol: true\nexplicit string: true\n",
+    "stderr": ""
+  }
+]

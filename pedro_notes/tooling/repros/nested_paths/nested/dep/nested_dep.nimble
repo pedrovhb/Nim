@@ -1,0 +1,5 @@
+version = "0.1.0"
+author = "Nim defect investigation"
+description = "Intermediate dependency with a package-relative edge"
+license = "MIT"
+requires "file://../leaf"

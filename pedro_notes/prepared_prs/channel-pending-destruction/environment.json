@@ -1,0 +1,9 @@
+{
+  "compiler_path": "/bprojs/nim_repo/bin/nim",
+  "compiler_sha256": "8c302d617d4ba816324d39463ff48d6567d6a381b5e2a2273c0caef93618bd37",
+  "compiler_version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-10\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac\nactive boot switches: -d:release\n",
+  "baseline_source": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "patched_library": "/bprojs/nim_pr_worktrees/channel-pending-destruction/lib",
+  "getTypeInfo_source": "compiler/ccgexprs.nim::genGetTypeInfo reads e.secondSon.typ and emits genTypeInfoV1; it does not evaluate the payload expression.",
+  "getTypeInfo_excerpt": "proc genGetTypeInfo(p: BProc, e: PNode, d: var TLoc) =\n  cgsym(p.module, \"TNimType\")\n  let t = e.secondSon.typ\n  # ordinary static type information\n  putIntoDest(p, d, e, genTypeInfoV1(p.module, t, e.info))\n"
+}

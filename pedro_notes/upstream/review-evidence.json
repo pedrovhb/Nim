@@ -1,0 +1,173 @@
+{
+  "retrieved_at": "2026-11-10T19:10:51.669981+00:00",
+  "method": "Latest 100 repository line-review comments sorted by updated descending; supplemented by issue-level discussions of directly overlapping PRs. Qualitative sample, not comprehensive or representative statistical survey. Bots are not treated as maintainer policy.",
+  "sample": {
+    "comments": 100,
+    "pull_requests": 37,
+    "member_or_owner_comments": 55,
+    "created_at_min": "2026-08-17T08:33:28Z",
+    "created_at_max": "2026-11-09T14:46:18Z"
+  },
+  "selected_evidence": [
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/26667#discussion_r4514013112",
+      "author": "Araq",
+      "association": "MEMBER",
+      "created_at": "2026-11-09T14:46:18Z",
+      "path": "compiler/modulepaths.nim",
+      "paraphrase": "Avoid duplicating existing compiler logic."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/26624#discussion_r4493316297",
+      "author": "Araq",
+      "association": "MEMBER",
+      "created_at": "2026-11-06T14:12:46Z",
+      "path": "compiler/ccgstmts.nim",
+      "paraphrase": "Use existing effect metadata instead of traversing called procedure bodies."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/26587#discussion_r4436907269",
+      "author": "Araq",
+      "association": "MEMBER",
+      "created_at": "2026-11-01T18:52:15Z",
+      "path": "compiler/evaltempl.nim",
+      "paraphrase": "Use the existing IntSet and containsOrIncl pattern."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/26290#discussion_r4240618969",
+      "author": "Araq",
+      "association": "MEMBER",
+      "created_at": "2026-10-11T07:05:14Z",
+      "path": "lib/pure/uri.nim",
+      "paraphrase": "Simplify control flow with excessive break/continue paths."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/26302#discussion_r4157994730",
+      "author": "Araq",
+      "association": "MEMBER",
+      "created_at": "2026-10-01T16:41:26Z",
+      "path": "compiler/ccgutils.nim",
+      "paraphrase": "Scope a by-reference fix to specific types instead of changing the compiler-wide rule."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/26085#discussion_r4132053148",
+      "author": "Araq",
+      "association": "MEMBER",
+      "created_at": "2026-09-29T09:55:11Z",
+      "path": "compiler/semtypinst.nim",
+      "paraphrase": "Place invalid-generic checks in the dedicated validation phase, not ad hoc during instantiation."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/26270#discussion_r4105911867",
+      "author": "Araq",
+      "association": "MEMBER",
+      "created_at": "2026-09-25T15:13:55Z",
+      "path": "compiler/pipelines.nim",
+      "paraphrase": "Put an additional change into a follow-up PR."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/26226#discussion_r4102794519",
+      "author": "moigagoo",
+      "association": "CONTRIBUTOR",
+      "created_at": "2026-09-25T08:44:36Z",
+      "path": "nimsuggest/nimsuggest.nim",
+      "paraphrase": "Author responded with measured relative costs and a correctness reason to retain raw records."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/26279#discussion_r4102194625",
+      "author": "Araq",
+      "association": "MEMBER",
+      "created_at": "2026-09-25T07:25:32Z",
+      "path": "compiler/deps.nim",
+      "paraphrase": "Preserve required order with the appropriate data structure instead of adding another sorting pass."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/26226#discussion_r4090305124",
+      "author": "Araq",
+      "association": "MEMBER",
+      "created_at": "2026-09-24T05:40:03Z",
+      "path": "nimsuggest/nimsuggest.nim",
+      "paraphrase": "Explain the performance cost of a new traversal."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/26226#discussion_r4090297961",
+      "author": "Araq",
+      "association": "MEMBER",
+      "created_at": "2026-09-24T05:39:02Z",
+      "path": "nimsuggest/nimsuggest.nim",
+      "paraphrase": "Avoid persistent ad hoc compiler logging."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/26216#discussion_r4028073402",
+      "author": "Araq",
+      "association": "MEMBER",
+      "created_at": "2026-09-16T15:59:23Z",
+      "path": "lib/nimbase.h",
+      "paraphrase": "A nimbase.h change has consequences for arbitrary C++ consumers."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/26196#discussion_r3973540567",
+      "author": "Araq",
+      "association": "MEMBER",
+      "created_at": "2026-09-09T22:23:35Z",
+      "path": "compiler/modulegraphs.nim",
+      "paraphrase": "Preserve required ordering in the serialized format."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/26650#issuecomment-6686987974",
+      "author": "Araq",
+      "association": "MEMBER",
+      "created_at": "2026-11-06T14:19:05Z",
+      "paraphrase": "Maintainer requested a fix to existing UTF-8 validation instead of a rewrite because of performance concerns."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/26650#issuecomment-6693763959",
+      "author": "Uyuz-ux",
+      "association": "NONE",
+      "created_at": "2026-11-06T19:40:41Z",
+      "paraphrase": "Author narrowed the implementation to missing byte-range checks in existing branches."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/19658#issuecomment-1083034844",
+      "author": "zah",
+      "association": "MEMBER",
+      "created_at": "2022-03-30T11:41:49Z",
+      "paraphrase": "Contributor supported preserving existing observers and questioned a stability policy that preserves erroneous behavior."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/19658#issuecomment-1083323143",
+      "author": "arnetheduck",
+      "association": "CONTRIBUTOR",
+      "created_at": "2022-03-30T15:57:25Z",
+      "paraphrase": "Contributor argued that callbacks newly executing change runtime compatibility and suggested an additive API/deprecation."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/19658#issuecomment-1084226896",
+      "author": "arnetheduck",
+      "association": "CONTRIBUTOR",
+      "created_at": "2022-03-31T07:56:10Z",
+      "paraphrase": "Contributor argued that callbacks newly executing change runtime compatibility and suggested an additive API/deprecation."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/19658#issuecomment-1084418267",
+      "author": "zah",
+      "association": "MEMBER",
+      "created_at": "2022-03-31T10:56:18Z",
+      "paraphrase": "Contributor supported preserving existing observers and questioned a stability policy that preserves erroneous behavior."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/19658#issuecomment-1084480540",
+      "author": "arnetheduck",
+      "association": "CONTRIBUTOR",
+      "created_at": "2022-03-31T11:51:59Z",
+      "paraphrase": "Contributor argued that callbacks newly executing change runtime compatibility and suggested an additive API/deprecation."
+    },
+    {
+      "source": "https://github.com/nim-lang/Nim/pull/19658#issuecomment-1084489824",
+      "author": "Araq",
+      "association": "MEMBER",
+      "created_at": "2022-03-31T12:02:39Z",
+      "paraphrase": "Maintainer distinguished compile-time rejection from silent runtime behavior changes."
+    }
+  ]
+}

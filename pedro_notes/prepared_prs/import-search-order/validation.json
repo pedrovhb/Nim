@@ -1,0 +1,150 @@
+{
+  "base": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "compiler": "/bprojs/nim_repo/bin/nim",
+  "checks": [
+    {
+      "name": "first_then_second",
+      "area": "import-search-order",
+      "cwd": "/bprojs/nim_repo",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim",
+        "c",
+        "-r",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_repo/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/import-search-order/.build/first_then_second/nimcache",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/import-search-order/.build/first_then_second/program",
+        "--path:/bprojs/nim_repo/pedro_notes/tooling/repros/search_path/first",
+        "--path:/bprojs/nim_repo/pedro_notes/tooling/repros/search_path/second",
+        "/bprojs/nim_repo/pedro_notes/tooling/repros/search_path/main.nim"
+      ],
+      "expected_stdout": "second\n",
+      "returncode": 0,
+      "stdout": "second\n",
+      "stderr": "",
+      "passed": true
+    },
+    {
+      "name": "second_then_first",
+      "area": "import-search-order",
+      "cwd": "/bprojs/nim_repo",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim",
+        "c",
+        "-r",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_repo/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/import-search-order/.build/second_then_first/nimcache",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/import-search-order/.build/second_then_first/program",
+        "--path:/bprojs/nim_repo/pedro_notes/tooling/repros/search_path/second",
+        "--path:/bprojs/nim_repo/pedro_notes/tooling/repros/search_path/first",
+        "/bprojs/nim_repo/pedro_notes/tooling/repros/search_path/main.nim"
+      ],
+      "expected_stdout": "first\n",
+      "returncode": 0,
+      "stdout": "first\n",
+      "stderr": "",
+      "passed": true
+    },
+    {
+      "name": "import_source_local",
+      "area": "import-search-order",
+      "cwd": "/bprojs/nim_repo",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim",
+        "c",
+        "-r",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_repo/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/import-search-order/.build/import_source_local/nimcache",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/import-search-order/.build/import_source_local/program",
+        "--path:/bprojs/nim_repo/pedro_notes/tooling/repros/search_path/first",
+        "--path:/bprojs/nim_repo/pedro_notes/tooling/repros/search_path/second",
+        "/bprojs/nim_repo/pedro_notes/prepared_prs/import-search-order/local_source/main.nim"
+      ],
+      "expected_stdout": "source-local\n",
+      "returncode": 0,
+      "stdout": "source-local\n",
+      "stderr": "",
+      "passed": true
+    },
+    {
+      "name": "include_source_local",
+      "area": "import-search-order",
+      "cwd": "/bprojs/nim_repo",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim",
+        "c",
+        "-r",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_repo/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/import-search-order/.build/include_source_local/nimcache",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/import-search-order/.build/include_source_local/program",
+        "--path:/bprojs/nim_repo/pedro_notes/tooling/repros/search_path/first",
+        "--path:/bprojs/nim_repo/pedro_notes/tooling/repros/search_path/second",
+        "/bprojs/nim_repo/pedro_notes/prepared_prs/import-search-order/local_source/include_main.nim"
+      ],
+      "expected_stdout": "source-local\n",
+      "returncode": 0,
+      "stdout": "source-local\n",
+      "stderr": "",
+      "passed": true
+    }
+  ],
+  "compiler_version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-10\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac\nactive boot switches: -d:release\n",
+  "compiler_sha256": "8c302d617d4ba816324d39463ff48d6567d6a381b5e2a2273c0caef93618bd37",
+  "source_library": "/bprojs/nim_repo/lib",
+  "review": {
+    "reviewer": "coordinator",
+    "status": "no blockers",
+    "scope": "documentation diff and source/evidence alignment"
+  },
+  "git_checks": {
+    "diff_check": {
+      "argv": [
+        "git",
+        "diff",
+        "HEAD^",
+        "HEAD",
+        "--check"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "status": {
+      "argv": [
+        "git",
+        "status",
+        "--short"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "name_status": {
+      "argv": [
+        "git",
+        "diff",
+        "HEAD^",
+        "HEAD",
+        "--name-status"
+      ],
+      "exit": 0,
+      "stdout": "M\tdoc/nimc.md\n",
+      "stderr": ""
+    }
+  }
+}

@@ -1,0 +1,339 @@
+{
+  "recorded_at": "2026-11-10T19:12:41.556111+00:00",
+  "root": "/bprojs/nim_agent_guides",
+  "source_report_count": 19,
+  "concept_subreport_count": 10,
+  "background_note_count": 2,
+  "files": [
+    {
+      "path": "/bprojs/nim_agent_guides/DEFECTS.md",
+      "bytes": 32602,
+      "sha256": "c35d310adf063d53f46ab5ee93411d82c7d867ef97fa4b70948722fe9f08848f"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/README.md",
+      "bytes": 919,
+      "sha256": "36970adec7e4ce597eb7a88d9ca1b5bb6da0be0aee170da77b323c2d99e449bf"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/concurrency/channel_close_skips_destructors.nim",
+      "bytes": 685,
+      "sha256": "64c6543fb803ffcad31218c7eed844ab2a1335102e0db633ce0b45e40f541fd2"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/concurrency/timeout_observer_cases.nim",
+      "bytes": 689,
+      "sha256": "f6242d1d9b67c4dd52ab5136e0431172fc06015ac2df03837319b3d8ff377c12"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/concurrency/timeout_removes_observers.nim",
+      "bytes": 442,
+      "sha256": "d97abecaf57184096712f92ea73acca683e75d5180ed4cf0b50e9769e7e53dab"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/interop/complete_struct_layout.nim",
+      "bytes": 554,
+      "sha256": "c5c830ee39a1fa74c8cd7fc7267cbbc32b1f43995b4cebea39ec2587c7664cf1"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/interop/layout.h",
+      "bytes": 173,
+      "sha256": "446524d33a99529a8fe1be6275a2afad0d6136b289e924b0d621dab658eef60e"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/interop/vm_callback_gcsafe.nim",
+      "bytes": 390,
+      "sha256": "9534a5aaf4b368af5b18c26eedf16c978cb632f6f7dae03f3bbc6cbf994168a1"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/interop/vm_callback_gcsafe.rst",
+      "bytes": 1454,
+      "sha256": "07aa26199b7c54ce2f8e34760c9913174385dfadf324da82379bd10aceb014ef"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concept_subset_order.nim",
+      "bytes": 488,
+      "sha256": "e3e510facb382dd98c5b86537e5745509fed577d9a1c3f90cb6ba8264a5b4ffe"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/README.md",
+      "bytes": 2299,
+      "sha256": "db164ddd3f23a493fac043f2ac9dfd9c74ff0092babb9d7954ce0117ac7089f2"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/associated-parameter/README.md",
+      "bytes": 1730,
+      "sha256": "4d60633f8cab997a6fda738e8e214de0ac0b7eb9575db3cfd63ae8e86be3d12a"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/associated-parameter/control.nim",
+      "bytes": 488,
+      "sha256": "0b2fd5e69e5042a9efdfed1493d25347f729241576cd87cf8e5b86ac3b4fa528"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/associated-parameter/repro.nim",
+      "bytes": 502,
+      "sha256": "f7ecab6bb0d266515a5a4d8e5c3340fe829432cab12019899cae0404e1f167dc"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/declaration-effects/README.md",
+      "bytes": 1428,
+      "sha256": "33ade5a7b281dbce5cd0d7953ca1c1f201dcc2e51ba8a5b819f03de1beef3851"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/declaration-effects/control.nim",
+      "bytes": 560,
+      "sha256": "ea888e4eda77ffa259bd30d099222d9e865f86bd37d6021fd00b961dfe130cf8"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/declaration-effects/repro.nim",
+      "bytes": 569,
+      "sha256": "69041d87b5073399a84ee594b9a045efb381badb1cdde2624fec7978a87836a9"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/declaration-modes/README.md",
+      "bytes": 1546,
+      "sha256": "7ac795018118ac2476f7e0f815c702180e37c190f505cdc868004b074dd74fda"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/declaration-modes/control.nim",
+      "bytes": 632,
+      "sha256": "cad486a2f3e780362688513404947a9324c506262e643b60335379dfc7712f36"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/declaration-modes/repro.nim",
+      "bytes": 821,
+      "sha256": "95aa362fec2cabcbcd179ce6fca7ca8cca7ac3b3edf811b37308c6cba0f44215"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/declaration-sink/README.md",
+      "bytes": 1277,
+      "sha256": "9de495ba56a360910e7b5ab960b39b4ad0d3f8402f48b8111a111652b84e9fbf"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/declaration-sink/repro.nim",
+      "bytes": 974,
+      "sha256": "96de98fbc42d9bb0c51dfe54d558af010a84155735bd32af82c9c762f4402117"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/expression-receiver-mode/README.md",
+      "bytes": 1314,
+      "sha256": "5d062a194aba591de26ad72f801c8442a392aa756f4918e51b457482c32fad2b"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/expression-receiver-mode/repro.nim",
+      "bytes": 633,
+      "sha256": "d537fef598c934208bcd2949ee207cd865aa4c23d7e7116c9c913860d383dca4"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/generic-constructor/README.md",
+      "bytes": 1586,
+      "sha256": "dedb74e2de15e302f61604e68882f334dee3841cbcb3513acbdc0a4d4d86c824"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/generic-constructor/control.nim",
+      "bytes": 1152,
+      "sha256": "dada022466cff3020aed17014f3b3ea45a3295cde00971a0bedbafbafc2001a1"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/generic-constructor/repro.nim",
+      "bytes": 1145,
+      "sha256": "7c0e93698e1e0ca48f323a0c6260751760f045b5209dc0d4043368df74ecf368"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/matching-and-body-selection.md",
+      "bytes": 1693,
+      "sha256": "f34568e1c767feb177598788cfceefa5eeae6bf8307f69783efabc4c41344527"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/matching-order.md",
+      "bytes": 3181,
+      "sha256": "b6cbf7bf3ba95747e91b16106c96a5974606f60a10e10cf3282894be6b0a3b2d"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/refinement-overload/README.md",
+      "bytes": 1391,
+      "sha256": "91c52d781d9de659fc007b076a4eabc7ebc618e4b6c1b4af9eeab21d06e9ddf6"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/refinement-overload/repro.nim",
+      "bytes": 224,
+      "sha256": "0d65198865ead83de8cc17167aacae1dcf21fa94be289a2b1dd653455fdb4b48"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/shared-binding/README.md",
+      "bytes": 1304,
+      "sha256": "7cf146ecd81c059edd5f827e51c2dccf6b9bf400727f773bd656e9a945ce609e"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/shared-binding/local_auto.nim",
+      "bytes": 305,
+      "sha256": "c74b2166036c4e430f7c26fd0f8b24b2e7a6e34bd9b4f6fb18081d5e92a42275"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/shared-binding/nested.nim",
+      "bytes": 576,
+      "sha256": "ba9e55e8016ee817d1cf780193ab1f4b8f3004cd60d2063c612a0cf5b4d21883"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/shared-binding/repro.nim",
+      "bytes": 607,
+      "sha256": "092d058d58267ebc6e622d11a135590f5be30ee3e82fa0532e207b23761b2889"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/sizeof-predicate/README.md",
+      "bytes": 1333,
+      "sha256": "a28cd0e5e9acc85ad7b472134533ee7b59a093073260b445293a39b5a1a135f3"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/sizeof-predicate/repro.nim",
+      "bytes": 601,
+      "sha256": "8f918063a48b65231890100f7832811c10f19ea72fdd36e20a4347bd6c9040fb"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/sizeof-predicate/variants.nim",
+      "bytes": 515,
+      "sha256": "640ae46f30324265da0cb3302c32ab21d6f7f47d5e82c045da50b59c88028455"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/typedesc-callback/README.md",
+      "bytes": 1462,
+      "sha256": "fb086c6d4acd3831814fd013c0bcfc36b05476d2a914c45ed6970c376c385540"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/typedesc-callback/control.nim",
+      "bytes": 560,
+      "sha256": "ea888e4eda77ffa259bd30d099222d9e865f86bd37d6021fd00b961dfe130cf8"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/concepts/typedesc-callback/repro.nim",
+      "bytes": 670,
+      "sha256": "31d6f85a5c2adb47c25d69663377ff3b913d35dd4b9981d9b30e8e4a178710f9"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/static_positive_inference.nim",
+      "bytes": 181,
+      "sha256": "d7f1ba27715ed419962cad6d88473be268171512fcc2699e1c54d06d9f12c7cb"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/language/static_zero_factor.nim",
+      "bytes": 178,
+      "sha256": "47dd0d00c3087ebabe79c191235701827733afafe29c54d9c7e7181e4ba8bd02"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/metaprogramming/vm_reference_and_cast.nim",
+      "bytes": 381,
+      "sha256": "7d510e22ed88a1ebefcc0562c3a9337eaee402c194aed14de31828f5b7332252"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/nimble/relative_dependency/README.rst",
+      "bytes": 2185,
+      "sha256": "0fad80803eedc16baacc91691527004540791792b9b4f9bff4a8276aa73417dc"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/nimble/relative_dependency/app/app.nim",
+      "bytes": 39,
+      "sha256": "30064e43a5e1224455774ba1afa44f98306cfa2ed1a067945829c981d92e9a7a"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/nimble/relative_dependency/app/app.nimble",
+      "bytes": 249,
+      "sha256": "c7353c06b374c5b4e4348281a3ca8d759eec574b93ac41d5a61c7ed0f35e6cac"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/nimble/relative_dependency/nested/dep/dep.nim",
+      "bytes": 88,
+      "sha256": "b65e85593112783f442baa348a854d7ebae05905e5c86d4ddf19f09fa6098f0a"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/nimble/relative_dependency/nested/dep/dep.nimble",
+      "bytes": 150,
+      "sha256": "611068d4a628c969ee05c38f5012badd48f1b467f3cecc90d17a6809af4d239c"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/nimble/relative_dependency/nested/leaf/leaf.nim",
+      "bytes": 8,
+      "sha256": "bf86c039f46a23ed15505495fba79b22c9c5066d5b8afb4ecdbd1ed6ff37f0b0"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/nimble/relative_dependency/nested/leaf/leaf.nimble",
+      "bytes": 124,
+      "sha256": "8458cfaac90a1dc5efbb11ab763a6e5aa4b09e105f040a0cc09ab6c2885dabc5"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/stdlib/utf8_invalid_scalars.nim",
+      "bytes": 285,
+      "sha256": "2b6e299da702e3bb856d2d1031cb1d9460292240f919b9da09500398a164286d"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/tooling/patch_file_relative/config.nims",
+      "bytes": 43,
+      "sha256": "004ea262fe333a81605197b951fef69533a47a64c6d4c8a145ec33b873771f6f"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/tooling/patch_file_relative/helpers/replacement_math.nim",
+      "bytes": 45,
+      "sha256": "3743b4069dac9a9976aabefe62f4f0b81d23658eb62c02290d44fd1445a98407"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/tooling/patch_file_relative/helpers/setup.nims",
+      "bytes": 264,
+      "sha256": "5fcc5a3857da1b942285bb502bd805e648758b8580c2bb9de5b6e0116b03f2f4"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/tooling/patch_file_relative/main.nim",
+      "bytes": 38,
+      "sha256": "e03d7d51d37a9889365b6f906e9bf4d5637cacf03183e3d57dc97326be94b3cb"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/tooling/patch_file_relative/replacement_math.nim",
+      "bytes": 51,
+      "sha256": "43552354165c8a89a2d470b3786dbf47418a916ed2810f7c3fb10e40251a28ed"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/tooling/search_path/first/candidate.nim",
+      "bytes": 24,
+      "sha256": "b32096dd0ae3d4a60f6524fa8cb214f2a0f654a408695f1c65692dda228befb0"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/tooling/search_path/main.nim",
+      "bytes": 29,
+      "sha256": "93f8aa70d73d3509d0d367d097117315831a20fbcf93059b96975714e8d96c43"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/tooling/search_path/second/candidate.nim",
+      "bytes": 25,
+      "sha256": "101638893a8105fb3855c3bbfb39287eaee066f7d5c2c4a9fc648a181ee762ea"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/vm/execcmdex_arguments.nim",
+      "bytes": 540,
+      "sha256": "333c29c01273c64285bd54c9d8070189b1d05a342465e2edbb563e34843985b2"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/vm/ffi_returned_cstring.nim",
+      "bytes": 427,
+      "sha256": "44c8cf29b397e83bcfc6530cf8f2c0d81578dd2c62e7de6e2c7cdf08203c6b7d"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/vm/global_overwrite.nim",
+      "bytes": 1696,
+      "sha256": "f96d0bdc9f93392a1fbf4f64f1d974f75b5f795852a6e8d4af2ff94563f01df4"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/vm/global_overwrite.rst",
+      "bytes": 2802,
+      "sha256": "b4ca3e3c7a95d43541aa6dcb4dc848fd322ee39a3377c6b4216baa5be97d94b1"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/vm/object_to_lit.nim",
+      "bytes": 1717,
+      "sha256": "d6bbe211b1ec4e7e09828081581d42f69a5b26d93fdef55be98a6dced0923b83"
+    },
+    {
+      "path": "/bprojs/nim_agent_guides/defects/vm/object_to_lit.rst",
+      "bytes": 2615,
+      "sha256": "38421b39455d683506bad63fb1ff788b8b70f1dc6cdb4bbadfb6f94de28fddca"
+    }
+  ]
+}

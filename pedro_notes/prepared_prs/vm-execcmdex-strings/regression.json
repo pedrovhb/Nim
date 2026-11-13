@@ -1,0 +1,137 @@
+{
+  "test_sha256": "c478325f0782adacf510e8687be6a6798659762938ec3343decb7670753f49ec",
+  "results": [
+    {
+      "label": "baseline-nimVmProcessInput",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim",
+        "c",
+        "-r",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_repo/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/baseline-nimVmProcessInput-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/baseline-nimVmProcessInput",
+        "-d:nimVmProcessInput",
+        "tests/compiler/tvmexeccmdex.nim"
+      ],
+      "cwd": "/bprojs/nim_pr_worktrees/vm-execcmdex-strings",
+      "exit": 1,
+      "stdout": "",
+      "stderr": "/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/tests/compiler/tvmexeccmdex.nim(79) tvmexeccmdex\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(45) failedAssertImpl\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(40) raiseAssert\n/ext/bulk/compress/projs/nim_repo/lib/system/fatal.nim(62) sysFatal\nError: unhandled exception: /ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/tests/compiler/tvmexeccmdex.nim(79, 5) `checked.exitCode == 0` stack trace: (most recent call last)\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/tests/compiler/tvmexeccmdex.nim(40, 25) tvmexeccmdex\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/tests/compiler/tvmexeccmdex.nim(30, 11) checkArguments\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(45, 14) failedAssertImpl\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(40, 13) raiseAssert\n/ext/bulk/compress/projs/nim_repo/lib/system/fatal.nim(62, 5) sysFatal\n/ext/bulk/compress/projs/nim_repo/lib/system/fatal.nim(62, 5) Error: unhandled exception: /ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/tests/compiler/tvmexeccmdex.nim(30, 7) `execCmdEx(command, input = \"first\\nsecond\\n\") ==\n    (\"parent\\n13\\nfirst\\nsecond\\n\", 0)`  [AssertionDefect]\n [AssertionDefect]\nError: execution of an external program failed: '/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/baseline-nimVmProcessInput'\n",
+      "seconds": 3.688
+    },
+    {
+      "label": "baseline-nimVmProcessWorkingDir",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim",
+        "c",
+        "-r",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_repo/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/baseline-nimVmProcessWorkingDir-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/baseline-nimVmProcessWorkingDir",
+        "-d:nimVmProcessWorkingDir",
+        "tests/compiler/tvmexeccmdex.nim"
+      ],
+      "cwd": "/bprojs/nim_pr_worktrees/vm-execcmdex-strings",
+      "exit": 1,
+      "stdout": "",
+      "stderr": "/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/tests/compiler/tvmexeccmdex.nim(79) tvmexeccmdex\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(45) failedAssertImpl\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(40) raiseAssert\n/ext/bulk/compress/projs/nim_repo/lib/system/fatal.nim(62) sysFatal\nError: unhandled exception: /ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/tests/compiler/tvmexeccmdex.nim(79, 5) `checked.exitCode == 0` stack trace: (most recent call last)\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/tests/compiler/tvmexeccmdex.nim(40, 25) tvmexeccmdex\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/tests/compiler/tvmexeccmdex.nim(33, 11) checkArguments\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(45, 14) failedAssertImpl\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(40, 13) raiseAssert\n/ext/bulk/compress/projs/nim_repo/lib/system/fatal.nim(62, 5) sysFatal\n/ext/bulk/compress/projs/nim_repo/lib/system/fatal.nim(62, 5) Error: unhandled exception: /ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/tests/compiler/tvmexeccmdex.nim(33, 7) `execCmdEx(command, workingDir = processWorkDir) == (\"child\\n0\\n\", 0)`  [AssertionDefect]\n [AssertionDefect]\nError: execution of an external program failed: '/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/baseline-nimVmProcessWorkingDir'\n",
+      "seconds": 3.674
+    },
+    {
+      "label": "baseline-nimVmProcessCombined",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim",
+        "c",
+        "-r",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_repo/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/baseline-nimVmProcessCombined-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/baseline-nimVmProcessCombined",
+        "-d:nimVmProcessCombined",
+        "tests/compiler/tvmexeccmdex.nim"
+      ],
+      "cwd": "/bprojs/nim_pr_worktrees/vm-execcmdex-strings",
+      "exit": 1,
+      "stdout": "",
+      "stderr": "/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/tests/compiler/tvmexeccmdex.nim(79) tvmexeccmdex\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(45) failedAssertImpl\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(40) raiseAssert\n/ext/bulk/compress/projs/nim_repo/lib/system/fatal.nim(62) sysFatal\nError: unhandled exception: /ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/tests/compiler/tvmexeccmdex.nim(79, 5) `checked.exitCode == 0` stack trace: (most recent call last)\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/tests/compiler/tvmexeccmdex.nim(40, 25) tvmexeccmdex\n/ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/tests/compiler/tvmexeccmdex.nim(36, 11) checkArguments\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(45, 14) failedAssertImpl\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(40, 13) raiseAssert\n/ext/bulk/compress/projs/nim_repo/lib/system/fatal.nim(62, 5) sysFatal\n/ext/bulk/compress/projs/nim_repo/lib/system/fatal.nim(62, 5) Error: unhandled exception: /ext/bulk/compress/projs/nim_pr_worktrees/vm-execcmdex-strings/tests/compiler/tvmexeccmdex.nim(36, 7) `execCmdEx(command & \" 7\", options = {}, workingDir = processWorkDir,\n          input = \"payload\") ==\n    (\"child\\n7\\npayload\\n\", 7)`  [AssertionDefect]\n [AssertionDefect]\nError: execution of an external program failed: '/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/baseline-nimVmProcessCombined'\n",
+      "seconds": 3.636
+    },
+    {
+      "label": "fixed-nimVmProcessInput",
+      "argv": [
+        "/bprojs/nim_pr_worktrees/vm-execcmdex-strings/bin/nim",
+        "c",
+        "-r",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_pr_worktrees/vm-execcmdex-strings/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/fixed-nimVmProcessInput-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/fixed-nimVmProcessInput",
+        "-d:nimVmProcessInput",
+        "tests/compiler/tvmexeccmdex.nim"
+      ],
+      "cwd": "/bprojs/nim_pr_worktrees/vm-execcmdex-strings",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "seconds": 4.342
+    },
+    {
+      "label": "fixed-nimVmProcessWorkingDir",
+      "argv": [
+        "/bprojs/nim_pr_worktrees/vm-execcmdex-strings/bin/nim",
+        "c",
+        "-r",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_pr_worktrees/vm-execcmdex-strings/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/fixed-nimVmProcessWorkingDir-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/fixed-nimVmProcessWorkingDir",
+        "-d:nimVmProcessWorkingDir",
+        "tests/compiler/tvmexeccmdex.nim"
+      ],
+      "cwd": "/bprojs/nim_pr_worktrees/vm-execcmdex-strings",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "seconds": 4.179
+    },
+    {
+      "label": "fixed-nimVmProcessCombined",
+      "argv": [
+        "/bprojs/nim_pr_worktrees/vm-execcmdex-strings/bin/nim",
+        "c",
+        "-r",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_pr_worktrees/vm-execcmdex-strings/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/fixed-nimVmProcessCombined-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/vm-execcmdex-strings/.build/fixed-nimVmProcessCombined",
+        "-d:nimVmProcessCombined",
+        "tests/compiler/tvmexeccmdex.nim"
+      ],
+      "cwd": "/bprojs/nim_pr_worktrees/vm-execcmdex-strings",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "seconds": 4.217
+    }
+  ]
+}

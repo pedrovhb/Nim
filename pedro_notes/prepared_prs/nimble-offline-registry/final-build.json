@@ -1,0 +1,18 @@
+{
+  "argv": [
+    "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+    "c",
+    "-d:release",
+    "--hints:off",
+    "--noNimblePath",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/baseline-cache",
+    "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/nimble-fixed",
+    "src/nimble.nim"
+  ],
+  "cwd": "/bprojs/nim_pr_worktrees/nimble-offline-registry",
+  "exit_code": 0,
+  "stdout": "",
+  "stderr": "/ext/bulk/compress/projs/nim_pr_worktrees/nimble-offline-registry/src/nimblepkg/packageinfo.nim(147, 56) template/generic instantiation of `async` from here\n/ext/bulk/compress/projs/nim_pr_worktrees/nimble-offline-registry/src/nimblepkg/packageinfo.nim(182, 43) template/generic instantiation of `new` from here\n/ext/bulk/compress/projs/nim_agent_guides/resources/nimble/vendor/chronos/chronos/apps/http/httpclient.nim(1092, 27) Warning: No DNS resolution in getHttpAddress, no session needed; getHttpAddress is deprecated [Deprecated]\n/ext/bulk/compress/projs/nim_pr_worktrees/nimble-offline-registry/src/nimblepkg/publish.nim(145, 33) template/generic instantiation of `new` from here\n/ext/bulk/compress/projs/nim_agent_guides/resources/nimble/vendor/chronos/chronos/apps/http/httpclient.nim(1127, 24) Warning: No DNS resolution in getHttpAddress, no session needed; getHttpAddress is deprecated [Deprecated]\n",
+  "seconds": 10.775318622589111,
+  "source_commit": "b999dc5694c548eafae47d2a43b9379285680d76"
+}

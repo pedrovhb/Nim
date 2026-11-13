@@ -1,0 +1,31 @@
+{
+  "label": "current-ffi-returned-cstring",
+  "command": [
+    "/bprojs/nim_repo/pedro_notes/vm_interop/.build/bin/nim-a6e1c7df-ffi",
+    "c",
+    "-r",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--colors:off",
+    "--mm:orc",
+    "--threads:on",
+    "--parallelBuild:3",
+    "--lib:/bprojs/nim_repo/lib",
+    "--path:/bprojs/nim_repo",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/vm_interop/.build/current-ffi-returned-cstring/cache",
+    "--out:/bprojs/nim_repo/pedro_notes/vm_interop/.build/current-ffi-returned-cstring/probe",
+    "--experimental:compiletimeFFI",
+    "/bprojs/nim_repo/pedro_notes/vm_interop/repros/ffi_returned_cstring.nim"
+  ],
+  "cwd": "/bprojs/nim_repo",
+  "compiler": "/bprojs/nim_repo/pedro_notes/vm_interop/.build/bin/nim-a6e1c7df-ffi",
+  "compiler_version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-10\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac\nactive boot switches: -d:release -d:nimHasLibFFI\n",
+  "source_root": "/bprojs/nim_repo",
+  "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "exit_code": 0,
+  "stdout": "compile-time: (isNil: false, nativeLength: 25, nimLength: 0, text: \"\")\nruntime:      (isNil: false, nativeLength: 25, nimLength: 25, text: \"No such file or directory\")\n",
+  "stderr": "",
+  "elapsed_seconds": 0.7922622099977161
+}

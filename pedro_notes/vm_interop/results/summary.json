@@ -1,0 +1,296 @@
+{
+  "investigation_date": "2026-11-10",
+  "scope": "Seven VM/interop reports plus discriminating controls; no fixes applied",
+  "cases": [
+    {
+      "label": "baseline-callback-string",
+      "file": "baseline-callback-string.json",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "required_marker": ":anonymous' is not GC-safe as it calls 'getString'",
+      "observed_as_expected": true,
+      "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04"
+    },
+    {
+      "label": "baseline-callback-integer",
+      "file": "baseline-callback-integer.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "",
+      "observed_as_expected": true,
+      "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04"
+    },
+    {
+      "label": "baseline-ref-cast",
+      "file": "baseline-ref-cast.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "compile-time float cast = 1065353216",
+      "observed_as_expected": true,
+      "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04"
+    },
+    {
+      "label": "baseline-complete-struct",
+      "file": "baseline-complete-struct.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "C layout offset: 0",
+      "observed_as_expected": true,
+      "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04"
+    },
+    {
+      "label": "baseline-execcmdex",
+      "file": "baseline-execcmdex.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "environment: \"provided\\n\"",
+      "observed_as_expected": true,
+      "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04"
+    },
+    {
+      "label": "baseline-global-overwrite",
+      "file": "baseline-global-overwrite.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "script assignment 3: 196608",
+      "observed_as_expected": true,
+      "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04"
+    },
+    {
+      "label": "baseline-object-literal",
+      "file": "baseline-object-literal.json",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "required_marker": "cannot store object field of kind nkExprColonExpr",
+      "observed_as_expected": true,
+      "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04"
+    },
+    {
+      "label": "baseline-object-field-control",
+      "file": "baseline-object-field-control.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "7\n",
+      "observed_as_expected": true,
+      "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04"
+    },
+    {
+      "label": "baseline-ffi-returned-cstring",
+      "file": "baseline-ffi-returned-cstring.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "nativeLength: 25, nimLength: 0, text: \"\"",
+      "observed_as_expected": true,
+      "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04"
+    },
+    {
+      "label": "baseline-callback-bootstrap-control",
+      "file": "baseline-callback-bootstrap-control.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "",
+      "observed_as_expected": true,
+      "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04"
+    },
+    {
+      "label": "baseline-ffi-provenance",
+      "file": "baseline-ffi-provenance.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "inside native=3 vm=3 text=:vm",
+      "observed_as_expected": true,
+      "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04"
+    },
+    {
+      "label": "baseline-ffi-read-byte",
+      "file": "baseline-ffi-read-byte.json",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "required_marker": "attempt to access an invalid address",
+      "observed_as_expected": true,
+      "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04"
+    },
+    {
+      "label": "baseline-callback-lower",
+      "file": "baseline-callback-lower.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "",
+      "observed_as_expected": true,
+      "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04"
+    },
+    {
+      "label": "baseline-callback-upper",
+      "file": "baseline-callback-upper.json",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "required_marker": "This expression is not GC-safe",
+      "observed_as_expected": true,
+      "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04"
+    },
+    {
+      "label": "baseline-comment-hooks-gcsafe",
+      "file": "baseline-comment-hooks-gcsafe.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "",
+      "observed_as_expected": true,
+      "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04"
+    },
+    {
+      "label": "baseline-ffi-equality",
+      "file": "baseline-ffi-equality.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "compile-time: (nativeDifferent: true, nimEqual: true)",
+      "observed_as_expected": true,
+      "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04"
+    },
+    {
+      "label": "current-callback-string",
+      "file": "current-callback-string.json",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "required_marker": ":anonymous' is not GC-safe as it calls 'getString'",
+      "observed_as_expected": true,
+      "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac"
+    },
+    {
+      "label": "current-callback-integer",
+      "file": "current-callback-integer.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "",
+      "observed_as_expected": true,
+      "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac"
+    },
+    {
+      "label": "current-ref-cast",
+      "file": "current-ref-cast.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "compile-time float cast = 1065353216",
+      "observed_as_expected": true,
+      "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac"
+    },
+    {
+      "label": "current-complete-struct",
+      "file": "current-complete-struct.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "C layout offset: 0",
+      "observed_as_expected": true,
+      "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac"
+    },
+    {
+      "label": "current-execcmdex",
+      "file": "current-execcmdex.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "environment: \"provided\\n\"",
+      "observed_as_expected": true,
+      "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac"
+    },
+    {
+      "label": "current-global-overwrite",
+      "file": "current-global-overwrite.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "script assignment 3: 196608",
+      "observed_as_expected": true,
+      "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac"
+    },
+    {
+      "label": "current-object-literal",
+      "file": "current-object-literal.json",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "required_marker": "cannot store object field of kind nkExprColonExpr",
+      "observed_as_expected": true,
+      "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac"
+    },
+    {
+      "label": "current-object-field-control",
+      "file": "current-object-field-control.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "7\n",
+      "observed_as_expected": true,
+      "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac"
+    },
+    {
+      "label": "current-ffi-returned-cstring",
+      "file": "current-ffi-returned-cstring.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "nativeLength: 25, nimLength: 0, text: \"\"",
+      "observed_as_expected": true,
+      "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac"
+    },
+    {
+      "label": "current-callback-bootstrap-control",
+      "file": "current-callback-bootstrap-control.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "",
+      "observed_as_expected": true,
+      "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac"
+    },
+    {
+      "label": "current-ffi-provenance",
+      "file": "current-ffi-provenance.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "inside native=3 vm=3 text=:vm",
+      "observed_as_expected": true,
+      "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac"
+    },
+    {
+      "label": "current-ffi-read-byte",
+      "file": "current-ffi-read-byte.json",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "required_marker": "attempt to access an invalid address",
+      "observed_as_expected": true,
+      "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac"
+    },
+    {
+      "label": "current-callback-lower",
+      "file": "current-callback-lower.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "",
+      "observed_as_expected": true,
+      "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac"
+    },
+    {
+      "label": "current-callback-upper",
+      "file": "current-callback-upper.json",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "required_marker": "This expression is not GC-safe",
+      "observed_as_expected": true,
+      "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac"
+    },
+    {
+      "label": "current-comment-hooks-gcsafe",
+      "file": "current-comment-hooks-gcsafe.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "",
+      "observed_as_expected": true,
+      "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac"
+    },
+    {
+      "label": "current-ffi-equality",
+      "file": "current-ffi-equality.json",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "required_marker": "compile-time: (nativeDifferent: true, nimEqual: true)",
+      "observed_as_expected": true,
+      "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac"
+    }
+  ],
+  "all_observed_as_expected": true,
+  "setup_attempts": "setup/ retains invalid initial-prefix runs; excluded from findings"
+}

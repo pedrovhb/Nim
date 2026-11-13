@@ -1,0 +1,38 @@
+{
+  "command": [
+    "/bprojs/nim_repo/bin/nim",
+    "c",
+    "-d:release",
+    "-d:nimHasLibFFI",
+    "--dynlibOverride:ffi",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--parallelBuild:3",
+    "--lib:/bprojs/nim_repo/lib",
+    "--path:/bprojs/nim_agent_guides/resources",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/vm_interop/.build/compiler-ffi/cache",
+    "--out:/bprojs/nim_repo/pedro_notes/vm_interop/.build/bin/nim-a6e1c7df-ffi",
+    "--passL:/nix/store/hf8a95j1jr8bjmxb93np94xlqwqr492x-libffi-3.8.0/lib/libffi.so.8.5.0",
+    "--passL:-Wl,-rpath,/nix/store/hf8a95j1jr8bjmxb93np94xlqwqr492x-libffi-3.8.0/lib",
+    "/bprojs/nim_repo/compiler/nim.nim"
+  ],
+  "cwd": "/bprojs/nim_repo",
+  "pid": 437863,
+  "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "bootstrap_compiler": "/bprojs/nim_repo/bin/nim",
+  "libffi": {
+    "path": "/nix/store/hf8a95j1jr8bjmxb93np94xlqwqr492x-libffi-3.8.0/lib/libffi.so.8.5.0",
+    "sha256": "0c5007a42196b72d6c34f1c416f5711ff23f97bdcda7ff5422ece65b0cbdafd1"
+  },
+  "binding_revision": "240db71d0e7f3da74958ac120f47fcc6f1b65b24",
+  "validation": "single direct compile of FFI variant, not koch boot fixed-point validation",
+  "configuration": "FFI output bin parent has config symlink to current source config directory",
+  "exit_code": 0,
+  "stdout": "",
+  "stderr": "/ext/bulk/compress/projs/nim_repo/compiler/ic/replayer.nim(15, 40) Warning: imported and not used: 'cgmeth' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/cnif.nim(43, 45) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/ic/sharedcounters.nim(29, 8) Warning: imported and not used: 'pathutils' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/vm.nim(17, 23) Warning: imported and not used: 'nimsets' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/vm.nim(25, 6) Warning: imported and not used: 'semfold' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/nifgen.nim(15, 8) Warning: imported and not used: 'astalgo' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/nifgen.nim(12, 27) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/nifgen.nim(15, 40) Warning: imported and not used: 'pathutils' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/nifbackend.nim(20, 59) Warning: imported and not used: 'times' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/nifbackend.nim(26, 43) Warning: imported and not used: 'idents' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/nifbackend.nim(26, 51) Warning: imported and not used: 'types' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/deps.nim(14, 9) Warning: use command `nimble install checksums` and import `checksums/sha1` instead; sha1 is deprecated [Deprecated]\n/ext/bulk/compress/projs/nim_repo/compiler/main.nim(17, 18) Warning: imported and not used: 'lexer' [UnusedImport]\n",
+  "compiler_version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-10\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac\nactive boot switches: -d:release -d:nimHasLibFFI\n",
+  "compiler_sha256": "7c2b0e26455cae66b695ee375952959ab85f845419ebbefe34eb8b289a031de9",
+  "bootstrap_sha256": "8c302d617d4ba816324d39463ff48d6567d6a381b5e2a2273c0caef93618bd37"
+}

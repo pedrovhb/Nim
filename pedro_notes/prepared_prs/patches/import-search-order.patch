@@ -1,0 +1,36 @@
+From 3414be8ae1c4b00bed88f0401152fa77126c4722 Mon Sep 17 00:00:00 2001
+From: Pedro Batista <pedrovhb@gmail.com>
+Date: Tue, 10 Nov 2026 16:51:26 -0300
+Subject: [PATCH] docs: clarify first-match import search order [skip ci]
+
+---
+ doc/nimc.md | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/doc/nimc.md b/doc/nimc.md
+index bb48af1..674aa14 100644
+--- a/doc/nimc.md
++++ b/doc/nimc.md
+@@ -246,14 +246,14 @@ Search path handling
+ --------------------
+ 
+ Nim has the concept of a global search path (PATH) that is queried to
+-determine where to find imported modules or include files. If multiple files are
+-found an ambiguity error is produced.
++determine where to find imported modules or include files. The first matching
++file is used.
+ 
+ `nim dump`:cmd: shows the contents of the PATH.
+ 
+-However before the PATH is used the current directory is checked for the
+-file's existence. So if PATH contains ``$lib`` and ``$lib/bar`` and the
+-directory structure looks like this:
++For a module name such as `x`, the directory containing the importing or
++including source file is checked before the PATH. So if PATH contains ``$lib``
++and ``$lib/bar`` and the directory structure looks like this:
+ 
+     $lib/x.nim
+     $lib/bar/x.nim
+-- 
+2.54.0
+

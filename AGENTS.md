@@ -1,0 +1,26 @@
+# Pedro's maintained Nim fork
+
+The canonical checkout is `/bprojs/nim_repo`, branch `pedro/devel`. The `upstream`
+remote is `https://github.com/nim-lang/nim`; local `devel` is the clean upstream
+tracking branch. Use this checkout for compiler development. Existing historical
+PR branches and linked worktrees preserve earlier preparations; do not create
+additional checkouts or worktrees for new work.
+
+Keep one defect fix per commit. Include the implementation, focused regression,
+and a document under `pedro_notes/defects/` in that commit. Record the symptom,
+reproducer, expected and observed behavior, cause, change, validation, and limits.
+Keep research, tooling, and integration bookkeeping in separate commits. Never
+combine unrelated corrections merely because they touch the same subsystem.
+
+Read `FORK.md` and the relevant existing investigation before changing behavior.
+Retain source/compiler provenance; distinguish pristine-upstream failures from
+patched results. Prefer Nim/NimScript for reusable project tooling. Keep generated
+products in ignored build directories. Use the repository's test conventions.
+
+Use native Astra delegates. Coordinate non-overlapping file ownership in this
+shared checkout; the coordinator owns Git branch changes, staging, and commits.
+Do not rewrite historical branch tips or publish changes unless the user asks.
+
+The guide repository's pinned source remains a historical comparison toolchain.
+Do not overwrite it or unrelated in-progress guide work. The runtime lab is
+`/bprojs/nim_vm_lab`; it can select this fork through `NIM_VM_SOURCE`.

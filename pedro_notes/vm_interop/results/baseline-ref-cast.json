@@ -1,0 +1,30 @@
+{
+  "label": "baseline-ref-cast",
+  "command": [
+    "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+    "c",
+    "-r",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--colors:off",
+    "--mm:orc",
+    "--threads:on",
+    "--parallelBuild:3",
+    "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+    "--path:/bprojs/nim_agent_guides/resources/nim",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/vm_interop/.build/baseline-ref-cast/cache",
+    "--out:/bprojs/nim_repo/pedro_notes/vm_interop/.build/baseline-ref-cast/probe",
+    "/bprojs/nim_repo/pedro_notes/vm_interop/repros/vm_reference_and_cast.nim"
+  ],
+  "cwd": "/bprojs/nim_repo",
+  "compiler": "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+  "compiler_version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-03\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: 6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04\nactive boot switches: -d:release\n",
+  "source_root": "/bprojs/nim_agent_guides/resources/nim",
+  "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04",
+  "exit_code": 0,
+  "stdout": "compile-time ref object = 42\ncompile-time float cast = 1065353216\n",
+  "stderr": "",
+  "elapsed_seconds": 0.7628164849993482
+}

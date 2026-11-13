@@ -1,0 +1,12 @@
+{
+  "branch": "docs/import-search-order",
+  "worktree": "/bprojs/nim_pr_worktrees/docs-import-search",
+  "base": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "head": "3414be8ae1c4b00bed88f0401152fa77126c4722",
+  "changed_files": [
+    "doc/nimc.md"
+  ],
+  "commit_stdout": "[docs/import-search-order 3414be8] docs: clarify first-match import search order [skip ci]\n 1 file changed, 5 insertions(+), 5 deletions(-)\n",
+  "commit_stderr": "",
+  "status": ""
+}

@@ -1,0 +1,138 @@
+{
+  "checked_at": "2026-11-10T20:28:58.775427+00:00",
+  "results": [
+    {
+      "name": "history",
+      "url": "https://api.github.com/repos/nim-lang/Nim/commits?path=lib%2Fsystem%2Fchannels_builtin.nim&per_page=5",
+      "result": [
+        {
+          "sha": "8f1a8f6342642933c07be49b7250364cb8184ab6",
+          "url": "https://github.com/nim-lang/Nim/commit/8f1a8f6342642933c07be49b7250364cb8184ab6",
+          "date": "2026-09-16T09:31:32Z",
+          "subject": "channel: make tryRecv block on the lock before checking for empty (#26233)"
+        },
+        {
+          "sha": "989c4cab1fd61599aa26a539320db1004d88cf5e",
+          "url": "https://github.com/nim-lang/Nim/commit/989c4cab1fd61599aa26a539320db1004d88cf5e",
+          "date": "2026-09-15T14:40:59Z",
+          "subject": "channels: fix MPMC deadlock and reopen-after-close crash (#26230)"
+        },
+        {
+          "sha": "248a8b7e98e2b962c770d91afb29db62e8321748",
+          "url": "https://github.com/nim-lang/Nim/commit/248a8b7e98e2b962c770d91afb29db62e8321748",
+          "date": "2026-09-14T18:28:52Z",
+          "subject": "channel: implementation hygiene (#26182)"
+        },
+        {
+          "sha": "15c6249f2c541d3d8fe5dbcd7a655a1b424420fa",
+          "url": "https://github.com/nim-lang/Nim/commit/15c6249f2c541d3d8fe5dbcd7a655a1b424420fa",
+          "date": "2026-02-20T15:41:06Z",
+          "subject": "replace benign with gcsafe (#25527)"
+        },
+        {
+          "sha": "a6c7989c7f6f0ae41e36ac60bfd10cae818088ea",
+          "url": "https://github.com/nim-lang/Nim/commit/a6c7989c7f6f0ae41e36ac60bfd10cae818088ea",
+          "date": "2026-01-05T14:14:36Z",
+          "subject": "remove duplicated module imports (#25411)"
+        }
+      ]
+    },
+    {
+      "name": "reopen",
+      "url": "https://api.github.com/search/issues?q=repo%3Anim-lang%2FNim+channel+reopen",
+      "result": {
+        "total_count": 10,
+        "incomplete_results": false,
+        "items": [
+          {
+            "number": 6369,
+            "url": "https://github.com/nim-lang/Nim/issues/6369",
+            "title": "Re-opening a channel results in a segfault when sending data to it",
+            "state": "open",
+            "updated_at": "2020-05-18T22:30:28Z"
+          },
+          {
+            "number": 26230,
+            "url": "https://github.com/nim-lang/Nim/pull/26230",
+            "title": "channels: fix MPMC deadlock and reopen-after-close crash",
+            "state": "closed",
+            "updated_at": "2026-09-15T14:48:49Z"
+          },
+          {
+            "number": 14075,
+            "url": "https://github.com/nim-lang/Nim/issues/14075",
+            "title": "Disabled tests for FreeBSD",
+            "state": "open",
+            "updated_at": "2021-06-04T21:40:55Z"
+          },
+          {
+            "number": 9419,
+            "url": "https://github.com/nim-lang/Nim/issues/9419",
+            "title": "httpclient -d:ssl and db_postgres incompatible and cause SIGSEGV! (MacOSX)",
+            "state": "open",
+            "updated_at": "2021-09-27T06:02:24Z"
+          },
+          {
+            "number": 24693,
+            "url": "https://github.com/nim-lang/Nim/issues/24693",
+            "title": "Memory Leak in Nim v2.x with Mummy Webserver (Reopen #22510)",
+            "state": "closed",
+            "updated_at": "2025-02-20T21:35:06Z"
+          },
+          {
+            "number": 5626,
+            "url": "https://github.com/nim-lang/Nim/issues/5626",
+            "title": "occasional SIGSEGV  when using threadpool and channels",
+            "state": "closed",
+            "updated_at": "2023-08-27T21:03:21Z"
+          },
+          {
+            "number": 18368,
+            "url": "https://github.com/nim-lang/Nim/issues/18368",
+            "title": "Expression can't be isolated, when passing a ref object between threads",
+            "state": "closed",
+            "updated_at": "2021-06-27T20:03:31Z"
+          },
+          {
+            "number": 15726,
+            "url": "https://github.com/nim-lang/Nim/pull/15726",
+            "title": "workaround #15725 disable freebsd tblocking_channel.nim",
+            "state": "closed",
+            "updated_at": "2020-10-26T08:54:17Z"
+          },
+          {
+            "number": 9314,
+            "url": "https://github.com/nim-lang/Nim/issues/9314",
+            "title": "Declaring a Channel as a threadvar will cause the program to instantly crash.",
+            "state": "closed",
+            "updated_at": "2020-07-09T12:58:59Z"
+          },
+          {
+            "number": 9489,
+            "url": "https://github.com/nim-lang/Nim/issues/9489",
+            "title": "Strange error messages including \"andreasrumpf-mac/...\"",
+            "state": "closed",
+            "updated_at": "2019-01-30T14:23:38Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "already-open",
+      "url": "https://api.github.com/search/issues?q=repo%3Anim-lang%2FNim+%22Channel+already+open%22",
+      "result": {
+        "total_count": 1,
+        "incomplete_results": false,
+        "items": [
+          {
+            "number": 6369,
+            "url": "https://github.com/nim-lang/Nim/issues/6369",
+            "title": "Re-opening a channel results in a segfault when sending data to it",
+            "state": "open",
+            "updated_at": "2020-05-18T22:30:28Z"
+          }
+        ]
+      }
+    }
+  ]
+}

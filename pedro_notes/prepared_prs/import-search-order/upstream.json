@@ -1,0 +1,122 @@
+{
+  "retrieved_at": "2026-11-10T19:49:12.164681+00:00",
+  "head": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "head_url": "https://api.github.com/repos/nim-lang/Nim/commits/devel",
+  "searches": {
+    "subset_prs": {
+      "url": "https://api.github.com/search/issues?q=repo%3Anim-lang/Nim%20is%3Apr%20is%3Aopen%20subset%20concept",
+      "retrieved_at": "2026-11-10T19:49:12.073783+00:00",
+      "data": {
+        "total_count": 0,
+        "incomplete_results": false,
+        "items": [],
+        "search_type": "lexical"
+      }
+    },
+    "search_prs": {
+      "url": "https://api.github.com/search/issues?q=repo%3Anim-lang/Nim%20is%3Apr%20is%3Aopen%20%22search%20path%22",
+      "retrieved_at": "2026-11-10T19:49:12.198711+00:00",
+      "data": {
+        "total_count": 1,
+        "incomplete_results": false,
+        "items": [
+          {
+            "url": "https://api.github.com/repos/nim-lang/Nim/issues/26667",
+            "repository_url": "https://api.github.com/repos/nim-lang/Nim",
+            "labels_url": "https://api.github.com/repos/nim-lang/Nim/issues/26667/labels{/name}",
+            "comments_url": "https://api.github.com/repos/nim-lang/Nim/issues/26667/comments",
+            "events_url": "https://api.github.com/repos/nim-lang/Nim/issues/26667/events",
+            "html_url": "https://github.com/nim-lang/Nim/pull/26667",
+            "id": 6272567359,
+            "node_id": "PR_kwDOAAzZNc8AAAABNrKLmA",
+            "number": 26667,
+            "title": "IC: share the stdlib's semantic artifacts across builds (stdcache)",
+            "user": {
+              "login": "Araq",
+              "id": 287816,
+              "node_id": "MDQ6VXNlcjI4NzgxNg==",
+              "avatar_url": "https://avatars.githubusercontent.com/u/287816?v=4",
+              "gravatar_id": "",
+              "url": "https://api.github.com/users/Araq",
+              "html_url": "https://github.com/Araq",
+              "followers_url": "https://api.github.com/users/Araq/followers",
+              "following_url": "https://api.github.com/users/Araq/following{/other_user}",
+              "gists_url": "https://api.github.com/users/Araq/gists{/gist_id}",
+              "starred_url": "https://api.github.com/users/Araq/starred{/owner}{/repo}",
+              "subscriptions_url": "https://api.github.com/users/Araq/subscriptions",
+              "organizations_url": "https://api.github.com/users/Araq/orgs",
+              "repos_url": "https://api.github.com/users/Araq/repos",
+              "events_url": "https://api.github.com/users/Araq/events{/privacy}",
+              "received_events_url": "https://api.github.com/users/Araq/received_events",
+              "type": "User",
+              "user_view_type": "public",
+              "site_admin": false
+            },
+            "labels": [
+              {
+                "id": 757947136,
+                "node_id": "MDU6TGFiZWw3NTc5NDcxMzY=",
+                "url": "https://api.github.com/repos/nim-lang/Nim/labels/Next%20Release%20(2.x)",
+                "name": "Next Release (2.x)",
+                "color": "7f0f00",
+                "default": false,
+                "description": "",
+                "archived_at": null,
+                "archived_by": null
+              }
+            ],
+            "state": "open",
+            "locked": false,
+            "assignees": [],
+            "milestone": null,
+            "comments": 3,
+            "created_at": "2026-11-08T15:38:20Z",
+            "updated_at": "2026-11-09T19:09:04Z",
+            "closed_at": null,
+            "assignee": null,
+            "author_association": "MEMBER",
+            "issue_field_values": [],
+            "type": null,
+            "active_lock_reason": null,
+            "draft": false,
+            "pull_request": {
+              "url": "https://api.github.com/repos/nim-lang/Nim/pulls/26667",
+              "html_url": "https://github.com/nim-lang/Nim/pull/26667",
+              "diff_url": "https://github.com/nim-lang/Nim/pull/26667.diff",
+              "patch_url": "https://github.com/nim-lang/Nim/pull/26667.patch",
+              "merged_at": null
+            },
+            "body": "Port of Nimony's shared stdlib cache (nim-lang/nimony#2922) to `nim ic`.\n\nThe frontend artifacts of the standard library (`.s.bif` and its sidecars) no longer go into each project's nimcache. They go into a cache every build with the same settings shares, wherever it was started from and whatever its main module:\n\n```\n~/.cache/nim/stdcache/<compiler>/<settings>/\n  <s>.s.bif, <s>.iface.bif, ...   as in a nimcache, stdlib modules only\n  ic_build_args.txt                the settings, an input of every rule\n  lock                             held while a build runs the rules\n```\n\n`<compiler>` hashes the compiler's path, its `lib` directory and `icFormatVersion`. `<settings>` hashes the config signature minus the search paths.\n\n### Design\n- **What gets shared:** a module is shared when all of its files (includes too) are under `lib/`, it is not the main module and everything it imports is shared (`deps.selectStdModules`). This keeps out anything that depends on one build's sources, e.g. the `$projectpath/panicoverride` include under `--os:standalone` (which also disables the cache).\n- **How children find it:** the driver passes `--icStdSemDir` and `--icStdModules:<file>`, and `options.semanticFile` routes each suffix to the shared or the project directory.\n- **Build order:** each frontend round first runs the shared modules' rules from a build file of their own, under the cache's lock (`runStdPhase`). Then it runs the build's own rules without the lock. The shared rules take the `.nim` sources (not a project's `.p.nif`) and the nim binary as inputs, so a rebuilt compiler re-sems the stdlib once and the iface cookies stop the cascade there.\n- **Atomic writes:** `storeBif` now writes via a per-process temp file plus rename. Readers map the files without the lock, so they must never see a half-written one.\n- **Off switch:** `-d:icNoStdCache`.\n\n### A race this surfaced\nI ran 6 cold builds at once, over 6 rounds. Some failed with `NIF file not found ... osdirs`. Another build had already semmed `std/os` and confirmed its import of `std/private/osdirs`, while this build still deferred `osdirs` (it is behind an undecidable `when` until sem confirms it). So this build found `os` current and loaded it, and `os` names a module this build routed to its own nimcache. Fix: under the lock, re-derive the graph from the shared sidecars before writing the std build file. 12 racing cold rounds were clean after that.\n\n### Testing\n- `koch ic` passes in full: icSuite plus `bootic` and `bootic -d:release`, both at a fixed point.\n- `testament cat ic`: 76/84. The other 8 (tsinkcachedparams, tsemdepswarmchain, tdead_when_import, tconfignimsdefine, tconfig_invalidation, tgenericclosureownership, tdead_when_existing_import, tsemdepsstale) fail the same way with a devel compiler.\n- Speed, 8 cold `tests/stdlib` programs in a row (stdcache empty at the start): 18.2 s \u2192 12.7 s. A new project with a filled cache: 1.75 s \u2192 0.83 s.\n\n### Second commit: the backend's `lower`/`cg` too\nA shared module's `lower` and `cg` load only its own import closure, so their artifacts (`.t.bif`, `.c.nif`, `.cflags`, `.bodydeps`) go into `<stdcache>/backend/` (`options.cgArtifactDir`). They run from a build file of their own under the same lock, each module in a batch of its own (what a `cg` emits depends on its batch). `merge` decides ownership and liveness over the whole program, so `emit`, the C compiler and the link stay per program. `emit`/`link` read a shared module's artifacts from the cache. A `{.compile.}` object (coro, linenoise) is compiled into the program's nimcache. `-d:icNoStdBackend` shares the frontend only.\n\nThis exposed an older bug: the C file name (`mangleModuleName`) and C symbol suffix (`uniqueModuleName`) of a module loaded from its NIF depended on the working directory. Building from `/` named system's C file `@n@d@s@d@s@d@ssystdjeur1.nim.c`, and a shared system module carried the first project's path in `framePtr`'s C name, so the next program failed to link. A suffix is used as is now, which is what building from the project directory produced anyway. `icFormatVersion` 53.\n\n| 8 cold `tests/stdlib` programs | |\n|---|---|\n| no stdcache | 17.1 s |\n| frontend shared | 12.0 s |\n| frontend + `lower`/`cg` shared | 11.25 s |\n\nA new program with a filled cache (`ttables`): 2.46 s \u2192 1.32 s user. `koch ic` passes again (suite + both bootics). `tests/ic` is still 76/84 with the same 8 pre-existing failures. 12 rounds of 6 concurrent cold builds were clean.\n\n### Not in this PR\n`emit` output and object files are still per program: the merge decision (ownership + DCE) is whole-program, so a stdlib module's `.c` differs between programs. Sharing objects would need ownership decided per definition, independent of which modules are in the program. Also, unlike Nimony's `nifmake --lock`, the lock is taken every round. When nothing is stale it is held only for a no-op nifmake run.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\n",
+            "reactions": {
+              "url": "https://api.github.com/repos/nim-lang/Nim/issues/26667/reactions",
+              "total_count": 0,
+              "+1": 0,
+              "-1": 0,
+              "laugh": 0,
+              "hooray": 0,
+              "confused": 0,
+              "heart": 0,
+              "rocket": 0,
+              "eyes": 0
+            },
+            "timeline_url": "https://api.github.com/repos/nim-lang/Nim/issues/26667/timeline",
+            "performed_via_github_app": null,
+            "state_reason": null,
+            "score": 1.0
+          }
+        ],
+        "search_type": "lexical"
+      }
+    }
+  },
+  "sections": {
+    "manual": {
+      "url": "https://raw.githubusercontent.com/nim-lang/Nim/devel/doc/manual.md",
+      "text": "Concept subset matching\n-------------------------\n\nThis type of matching is simple. When comparing concepts `C1` and `C2`, if all valid implementations of `C1`\nare also valid implementations of `C2` but not vice versa then `C1` is a subset of `C2`. This means that\n`C1` will match to `C2` and therefore the disambiguation process will prefer `C2` as it is more specific.\nIf neither of them are subsets of one another, then the disambiguation proceeds to complexity analysis\nand the concept with the most definitions wins, if any. No definite winner is an ambiguity error at\ncompile time.\n\n"
+    },
+    "nimc": {
+      "url": "https://raw.githubusercontent.com/nim-lang/Nim/devel/doc/nimc.md",
+      "text": "Search path handling\n--------------------\n\nNim has the concept of a global search path (PATH) that is queried to\ndetermine where to find imported modules or include files. If multiple files are\nfound an ambiguity error is produced.\n\n`nim dump`:cmd: shows the contents of the PATH.\n\nHowever before the PATH is used the current directory is checked for the\nfile's existence. So if PATH contains ``$lib`` and ``$lib/bar`` and the\ndirectory structure looks like this:\n\n    $lib/x.nim\n    $lib/bar/x.nim\n    foo/x.nim\n    foo/main.nim\n    other.nim\n\nAnd `main` imports `x`, `foo/x` is imported. If `other` imports `x`\nthen both ``$lib/x.nim`` and ``$lib/bar/x.nim`` match but ``$lib/x.nim`` is used\nas it is the first match.\n\n\n"
+    }
+  }
+}

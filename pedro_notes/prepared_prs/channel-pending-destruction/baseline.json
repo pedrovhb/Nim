@@ -1,0 +1,48 @@
+[
+  {
+    "label": "baseline-arc",
+    "argv": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "--threads:on",
+      "--mm:arc",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/.build/baseline-arc-cache",
+      "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/.build/baseline-arc",
+      "-r",
+      "/bprojs/nim_pr_worktrees/channel-pending-destruction/tests/parallel/tchannelclose.nim"
+    ],
+    "cwd": "/bprojs/nim_pr_worktrees/channel-pending-destruction",
+    "returncode": 1,
+    "stdout": "",
+    "stderr": "/ext/bulk/compress/projs/nim_pr_worktrees/channel-pending-destruction/tests/parallel/tchannelclose.nim(35) tchannelclose\n/ext/bulk/compress/projs/nim_pr_worktrees/channel-pending-destruction/tests/parallel/tchannelclose.nim(21) expectDestroyed\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(45) failedAssertImpl\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(40) raiseAssert\n/ext/bulk/compress/projs/nim_repo/lib/system/fatal.nim(62) sysFatal\nError: unhandled exception: /ext/bulk/compress/projs/nim_pr_worktrees/channel-pending-destruction/tests/parallel/tchannelclose.nim(21, 3) `destroyed == expected`  [AssertionDefect]\nError: execution of an external program failed: '/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/.build/baseline-arc'\n",
+    "seconds": 0.7128092739985732
+  },
+  {
+    "label": "baseline-orc",
+    "argv": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "--threads:on",
+      "--mm:orc",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/.build/baseline-orc-cache",
+      "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/.build/baseline-orc",
+      "-r",
+      "/bprojs/nim_pr_worktrees/channel-pending-destruction/tests/parallel/tchannelclose.nim"
+    ],
+    "cwd": "/bprojs/nim_pr_worktrees/channel-pending-destruction",
+    "returncode": 1,
+    "stdout": "",
+    "stderr": "/ext/bulk/compress/projs/nim_pr_worktrees/channel-pending-destruction/tests/parallel/tchannelclose.nim(35) tchannelclose\n/ext/bulk/compress/projs/nim_pr_worktrees/channel-pending-destruction/tests/parallel/tchannelclose.nim(21) expectDestroyed\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(45) failedAssertImpl\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(40) raiseAssert\n/ext/bulk/compress/projs/nim_repo/lib/system/fatal.nim(62) sysFatal\nError: unhandled exception: /ext/bulk/compress/projs/nim_pr_worktrees/channel-pending-destruction/tests/parallel/tchannelclose.nim(21, 3) `destroyed == expected`  [AssertionDefect]\nError: execution of an external program failed: '/bprojs/nim_repo/pedro_notes/prepared_prs/channel-pending-destruction/.build/baseline-orc'\n",
+    "seconds": 0.7735761740004818
+  }
+]

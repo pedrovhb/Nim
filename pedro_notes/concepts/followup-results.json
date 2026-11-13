@@ -1,0 +1,460 @@
+[
+  {
+    "file": "layout_wrapper_cache.nim",
+    "flags": [],
+    "toolchain": "baseline",
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/layout_wrapper_cache.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "true / true\n",
+    "stderr": ""
+  },
+  {
+    "file": "layout_wrapper_cache.nim",
+    "flags": [
+      "-d:largeFirst"
+    ],
+    "toolchain": "baseline",
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline.out",
+      "-d:largeFirst",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/layout_wrapper_cache.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "false / false\n",
+    "stderr": ""
+  },
+  {
+    "file": "layout_wrapper_cache.nim",
+    "flags": [
+      "-d:typeWrapper"
+    ],
+    "toolchain": "baseline",
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline.out",
+      "-d:typeWrapper",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/layout_wrapper_cache.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "true / true\n",
+    "stderr": ""
+  },
+  {
+    "file": "layout_wrapper_cache.nim",
+    "flags": [
+      "-d:typeWrapper",
+      "-d:largeFirst"
+    ],
+    "toolchain": "baseline",
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline.out",
+      "-d:typeWrapper",
+      "-d:largeFirst",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/layout_wrapper_cache.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "false / false\n",
+    "stderr": ""
+  },
+  {
+    "file": "layout_wrapper_cache.nim",
+    "flags": [
+      "-d:tupleWrapper"
+    ],
+    "toolchain": "baseline",
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline.out",
+      "-d:tupleWrapper",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/layout_wrapper_cache.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "true / true\n",
+    "stderr": ""
+  },
+  {
+    "file": "layout_wrapper_cache.nim",
+    "flags": [
+      "-d:tupleWrapper",
+      "-d:largeFirst"
+    ],
+    "toolchain": "baseline",
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline.out",
+      "-d:tupleWrapper",
+      "-d:largeFirst",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/layout_wrapper_cache.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "false / false\n",
+    "stderr": ""
+  },
+  {
+    "file": "refinement_forms.nim",
+    "flags": [],
+    "toolchain": "baseline",
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/refinement_forms.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "matches: true / true / true\ndispatch compiles: false\n",
+    "stderr": ""
+  },
+  {
+    "file": "refinement_forms.nim",
+    "flags": [
+      "-d:inherited"
+    ],
+    "toolchain": "baseline",
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline.out",
+      "-d:inherited",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/refinement_forms.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "matches: true / true / true\ndispatch compiles: false\n",
+    "stderr": ""
+  },
+  {
+    "file": "receiver_forms.nim",
+    "flags": [],
+    "toolchain": "baseline",
+    "command": [
+      "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_baseline.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/receiver_forms.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "var object->value: false\nvar int->value: false\nvar object->generic: true\nvar int->generic: true\n",
+    "stderr": ""
+  },
+  {
+    "file": "layout_wrapper_cache.nim",
+    "flags": [],
+    "toolchain": "current",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/layout_wrapper_cache.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "true / true\n",
+    "stderr": ""
+  },
+  {
+    "file": "layout_wrapper_cache.nim",
+    "flags": [
+      "-d:largeFirst"
+    ],
+    "toolchain": "current",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current.out",
+      "-d:largeFirst",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/layout_wrapper_cache.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "false / false\n",
+    "stderr": ""
+  },
+  {
+    "file": "layout_wrapper_cache.nim",
+    "flags": [
+      "-d:typeWrapper"
+    ],
+    "toolchain": "current",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current.out",
+      "-d:typeWrapper",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/layout_wrapper_cache.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "true / true\n",
+    "stderr": ""
+  },
+  {
+    "file": "layout_wrapper_cache.nim",
+    "flags": [
+      "-d:typeWrapper",
+      "-d:largeFirst"
+    ],
+    "toolchain": "current",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current.out",
+      "-d:typeWrapper",
+      "-d:largeFirst",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/layout_wrapper_cache.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "false / false\n",
+    "stderr": ""
+  },
+  {
+    "file": "layout_wrapper_cache.nim",
+    "flags": [
+      "-d:tupleWrapper"
+    ],
+    "toolchain": "current",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current.out",
+      "-d:tupleWrapper",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/layout_wrapper_cache.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "true / true\n",
+    "stderr": ""
+  },
+  {
+    "file": "layout_wrapper_cache.nim",
+    "flags": [
+      "-d:tupleWrapper",
+      "-d:largeFirst"
+    ],
+    "toolchain": "current",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current.out",
+      "-d:tupleWrapper",
+      "-d:largeFirst",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/layout_wrapper_cache.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "false / false\n",
+    "stderr": ""
+  },
+  {
+    "file": "refinement_forms.nim",
+    "flags": [],
+    "toolchain": "current",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/refinement_forms.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "matches: true / true / true\ndispatch compiles: false\n",
+    "stderr": ""
+  },
+  {
+    "file": "refinement_forms.nim",
+    "flags": [
+      "-d:inherited"
+    ],
+    "toolchain": "current",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current.out",
+      "-d:inherited",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/refinement_forms.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "matches: true / true / true\ndispatch compiles: false\n",
+    "stderr": ""
+  },
+  {
+    "file": "receiver_forms.nim",
+    "flags": [],
+    "toolchain": "current",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--mm:orc",
+      "--threads:on",
+      "--lib:/bprojs/nim_repo/lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current",
+      "--out:/bprojs/nim_repo/pedro_notes/concepts/.build/followup_current.out",
+      "/bprojs/nim_repo/pedro_notes/concepts/repros/investigation/receiver_forms.nim"
+    ],
+    "exit_code": 0,
+    "stdout": "var object->value: false\nvar int->value: false\nvar object->generic: true\nvar int->generic: true\n",
+    "stderr": ""
+  }
+]

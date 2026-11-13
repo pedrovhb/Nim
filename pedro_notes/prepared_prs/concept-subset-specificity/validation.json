@@ -1,0 +1,73 @@
+{
+  "base": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "compiler": "/bprojs/nim_repo/bin/nim",
+  "checks": [
+    {
+      "name": "subset",
+      "area": "concept-subset-specificity",
+      "cwd": "/bprojs/nim_repo",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim",
+        "c",
+        "-r",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_repo/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/prepared_prs/concept-subset-specificity/.build/subset/nimcache",
+        "--out:/bprojs/nim_repo/pedro_notes/prepared_prs/concept-subset-specificity/.build/subset/program",
+        "/bprojs/nim_repo/pedro_notes/concepts/repros/subset_order.nim"
+      ],
+      "expected_stdout": "SizedReadable\n",
+      "returncode": 0,
+      "stdout": "SizedReadable\n",
+      "stderr": "",
+      "passed": true
+    }
+  ],
+  "compiler_version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-10\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac\nactive boot switches: -d:release\n",
+  "compiler_sha256": "8c302d617d4ba816324d39463ff48d6567d6a381b5e2a2273c0caef93618bd37",
+  "source_library": "/bprojs/nim_repo/lib",
+  "review": {
+    "reviewer": "coordinator",
+    "status": "no blockers",
+    "scope": "documentation diff and source/evidence alignment"
+  },
+  "git_checks": {
+    "diff_check": {
+      "argv": [
+        "git",
+        "diff",
+        "HEAD^",
+        "HEAD",
+        "--check"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "status": {
+      "argv": [
+        "git",
+        "status",
+        "--short"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "name_status": {
+      "argv": [
+        "git",
+        "diff",
+        "HEAD^",
+        "HEAD",
+        "--name-status"
+      ],
+      "exit": 0,
+      "stdout": "M\tdoc/manual.md\n",
+      "stderr": ""
+    }
+  }
+}

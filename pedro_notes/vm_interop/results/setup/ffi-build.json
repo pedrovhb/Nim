@@ -1,0 +1,33 @@
+{
+  "command": [
+    "/bprojs/nim_repo/pedro_notes/.build/nim-a6e1c7df",
+    "c",
+    "-d:release",
+    "-d:nimHasLibFFI",
+    "--dynlibOverride:ffi",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--parallelBuild:3",
+    "--lib:/bprojs/nim_repo/lib",
+    "--path:/bprojs/nim_agent_guides/resources",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/vm_interop/.build/compiler-ffi/cache",
+    "--out:/bprojs/nim_repo/pedro_notes/vm_interop/.build/nim-a6e1c7df-ffi",
+    "--passL:/nix/store/hf8a95j1jr8bjmxb93np94xlqwqr492x-libffi-3.8.0/lib/libffi.so.8.5.0",
+    "--passL:-Wl,-rpath,/nix/store/hf8a95j1jr8bjmxb93np94xlqwqr492x-libffi-3.8.0/lib",
+    "/bprojs/nim_repo/compiler/nim.nim"
+  ],
+  "cwd": "/bprojs/nim_repo",
+  "pid": 432899,
+  "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "bootstrap_compiler": "/bprojs/nim_repo/pedro_notes/.build/nim-a6e1c7df",
+  "libffi": {
+    "path": "/nix/store/hf8a95j1jr8bjmxb93np94xlqwqr492x-libffi-3.8.0/lib/libffi.so.8.5.0",
+    "sha256": "0c5007a42196b72d6c34f1c416f5711ff23f97bdcda7ff5422ece65b0cbdafd1"
+  },
+  "binding_revision": "240db71d0e7f3da74958ac120f47fcc6f1b65b24",
+  "validation": "single direct compile of FFI variant, not koch boot fixed-point validation",
+  "exit_code": 1,
+  "stderr": "/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/checksums/src/checksums/sha1.nim(41, 8) Error: cannot open file: strutils\n"
+}

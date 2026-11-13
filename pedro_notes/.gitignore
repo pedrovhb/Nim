@@ -1,0 +1,6 @@
+!*.json
+!**/*.json
+.build/
+**/.build/
+nimcache/
+**/nimcache/

@@ -1,0 +1,102 @@
+From 52af97631ff2308944153523a363d14bc0d9f513 Mon Sep 17 00:00:00 2001
+From: Pedro Batista <pedrovhb@gmail.com>
+Date: Tue, 10 Nov 2026 16:53:33 -0300
+Subject: [PATCH] Guard zero divisors during static parameter inference
+
+---
+ compiler/sigmatch.nim                         |  6 +--
+ .../tstaticinferencearithmetic.nim            | 37 +++++++++++++++++++
+ tests/statictypes/tstaticinferencezero.nim    | 14 +++++++
+ 3 files changed, 54 insertions(+), 3 deletions(-)
+ create mode 100644 tests/statictypes/tstaticinferencearithmetic.nim
+ create mode 100644 tests/statictypes/tstaticinferencezero.nim
+
+diff --git a/compiler/sigmatch.nim b/compiler/sigmatch.nim
+index 9ec38ad..46b289b 100644
+--- a/compiler/sigmatch.nim
++++ b/compiler/sigmatch.nim
+@@ -1052,15 +1052,15 @@ proc inferStaticParam*(c: var TCandidate, lhs: PNode, rhs: BiggestInt): bool =
+ 
+     of mMulI, mMulU:
+       if lhs[1].kind == nkIntLit:
+-        if rhs mod lhs[1].intVal == 0:
++        if lhs[1].intVal != 0 and rhs mod lhs[1].intVal == 0:
+           return inferStaticParam(c, lhs[2], rhs div lhs[1].intVal)
+       elif lhs[2].kind == nkIntLit:
+-        if rhs mod lhs[2].intVal == 0:
++        if lhs[2].intVal != 0 and rhs mod lhs[2].intVal == 0:
+           return inferStaticParam(c, lhs[1], rhs div lhs[2].intVal)
+ 
+     of mDivI, mDivU:
+       if lhs[1].kind == nkIntLit:
+-        if lhs[1].intVal mod rhs == 0:
++        if rhs != 0 and lhs[1].intVal mod rhs == 0:
+           return inferStaticParam(c, lhs[2], lhs[1].intVal div rhs)
+       elif lhs[2].kind == nkIntLit:
+         return inferStaticParam(c, lhs[1], lhs[2].intVal * rhs)
+diff --git a/tests/statictypes/tstaticinferencearithmetic.nim b/tests/statictypes/tstaticinferencearithmetic.nim
+new file mode 100644
+index 0000000..29e7400
+--- /dev/null
++++ b/tests/statictypes/tstaticinferencearithmetic.nim
+@@ -0,0 +1,37 @@
++discard """
++  action: run
++"""
++
++block:
++  proc leftZero[Count: static[int]](data: array[0 * Count + 1, byte]): int = Count
++  proc rightZero[Count: static[int]](data: array[Count * 0 + 1, byte]): int = Count
++  proc zeroQuotient[Count: static[int]](data: array[5 div Count + 1, byte]): int = Count
++
++  static:
++    doAssert not compiles(leftZero([1'u8]))
++    doAssert not compiles(rightZero([1'u8]))
++    doAssert not compiles(zeroQuotient([1'u8]))
++
++  # Explicit parameters do not need to invert these expressions.
++  doAssert leftZero[7]([1'u8]) == 7
++  doAssert rightZero[7]([1'u8]) == 7
++  doAssert zeroQuotient[7]([1'u8]) == 7
++
++block:
++  proc leftFactor[Count: static[int]](data: array[2 * Count + 1, byte]): int = Count
++  proc rightFactor[Count: static[int]](data: array[Count * 2 + 1, byte]): int = Count
++
++  static:
++    doAssert not compiles(leftFactor([1'u8, 2, 3, 4]))
++    doAssert not compiles(rightFactor([1'u8, 2, 3, 4]))
++
++  doAssert leftFactor([1'u8, 2, 3, 4, 5, 6, 7]) == 3
++  doAssert rightFactor([1'u8, 2, 3, 4, 5, 6, 7]) == 3
++
++block:
++  proc numerator[Count: static[int]](data: array[6 div Count + 1, byte]): int = Count
++  proc denominator[Count: static[int]](data: array[Count div 2 + 1, byte]): int = Count
++
++  doAssert numerator([1'u8, 2, 3]) == 3
++  # Preserve the existing choice for a non-unique integer-division solution.
++  doAssert denominator([1'u8, 2, 3]) == 4
+diff --git a/tests/statictypes/tstaticinferencezero.nim b/tests/statictypes/tstaticinferencezero.nim
+new file mode 100644
+index 0000000..2edb9c8
+--- /dev/null
++++ b/tests/statictypes/tstaticinferencezero.nim
+@@ -0,0 +1,14 @@
++discard """
++  action: reject
++  errormsg: "cannot infer the value of the static param 'Count'"
++  matrix: "-d:leftZero; -d:rightZero; -d:zeroQuotient"
++"""
++
++when defined(leftZero):
++  proc inferred[Count: static[int]](data: array[0..0 * Count, byte]): int = Count
++elif defined(rightZero):
++  proc inferred[Count: static[int]](data: array[0..Count * 0, byte]): int = Count
++elif defined(zeroQuotient):
++  proc inferred[Count: static[int]](data: array[0..5 div Count, byte]): int = Count
++
++discard inferred([1'u8])
+-- 
+2.54.0
+

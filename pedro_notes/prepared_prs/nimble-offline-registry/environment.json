@@ -1,0 +1,27 @@
+{
+  "base": "3907117d3e27a94428c316616629547416b95b53",
+  "commit": "b999dc5694c548eafae47d2a43b9379285680d76",
+  "compiler": "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+  "compiler_source": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04",
+  "compiler_sha256": "536d018b5fe65974fd595774e5c0dc1f3484e37828c6c606f6429b217cd39aea",
+  "baseline_binary": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/nimble-baseline",
+  "baseline_binary_sha256": "4323dab4c384ff6fa11732aae89cf9ab624742f6622f68174ff03098c79d6c93",
+  "fixed_binary": "/bprojs/nim_repo/pedro_notes/prepared_prs/nimble-offline-registry/.build/nimble-fixed",
+  "fixed_binary_sha256": "5e318981561ebaa0e9d6a15c46341964330904ae60d73fb9f6e9d8afc4783565",
+  "fixed_version_output": "nimble v0.26.2 compiled at 2026-11-10 19:58:01\ngit hash: b999dc5694c548eafae47d2a43b9379285680d76\n",
+  "source_sha256": "64c45998d0abb3ed2958e6edefb71f1c17cfe8847d83a3c3bfd480e22c2dbf95",
+  "canonical_nimble_head": "d891721ba3a81ef2fa398b6dcf0a21924f7b0c85",
+  "canonical_status": "?? tests/issue1609/bin/calls.log\n?? tests/issue1757/bin/calls.log\n",
+  "worktree_status": "",
+  "dependency_search_paths": [
+    "/bprojs/nim_agent_guides/resources/nimble/vendor/chronos",
+    "/bprojs/nim_agent_guides/resources/nimble/vendor/results",
+    "/bprojs/nim_agent_guides/resources/nimble/vendor/stew",
+    "/bprojs/nim_agent_guides/resources/nimble/vendor/httputils",
+    "/bprojs/nim_agent_guides/resources/nimble/vendor/bearssl",
+    "/bprojs/nim_agent_guides/resources/nimble/vendor/zippy/src",
+    "/bprojs/nim_agent_guides/resources/nimble/vendor/sat/src",
+    "/bprojs/nim_agent_guides/resources/nimble/vendor/checksums/src"
+  ],
+  "cli_matrix_binary_note": "CLI matrix used the release binary after behavioral guards; final release rebuild incorporates test-only proxy/mixed-list refinements and formatting and embeds the final commit."
+}

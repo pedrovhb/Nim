@@ -1,0 +1,30 @@
+{
+  "label": "baseline-callback-bootstrap-control",
+  "command": [
+    "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+    "check",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--colors:off",
+    "--mm:orc",
+    "--threads:on",
+    "--parallelBuild:3",
+    "--lib:/bprojs/nim_agent_guides/resources/nim/lib",
+    "--path:/bprojs/nim_agent_guides/resources/nim",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/vm_interop/.build/baseline-callback-bootstrap-control/cache",
+    "--out:/bprojs/nim_repo/pedro_notes/vm_interop/.build/baseline-callback-bootstrap-control/probe",
+    "-d:nimKochBootstrap",
+    "/bprojs/nim_repo/pedro_notes/vm_interop/repros/vm_callback_gcsafe.nim"
+  ],
+  "cwd": "/bprojs/nim_repo",
+  "compiler": "/bprojs/nim_agent_guides/resources/nim/bin/nim",
+  "compiler_version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-03\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: 6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04\nactive boot switches: -d:release\n",
+  "source_root": "/bprojs/nim_agent_guides/resources/nim",
+  "source_revision": "6c76449e4f47cdc546fee6bbbaf4d7e3c9313e04",
+  "exit_code": 0,
+  "stdout": "",
+  "stderr": "/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifreader.nim(9, 15) Warning: imported and not used: 'memfiles' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifbuilder.nim(15, 27) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(7, 15) Warning: imported and not used: 'formatfloat' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(9, 16) Warning: imported and not used: 'nifreader' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifindexes.nim(9, 43) Warning: imported and not used: 'syncio' [UnusedImport]\n",
+  "elapsed_seconds": 7.888937612999143
+}

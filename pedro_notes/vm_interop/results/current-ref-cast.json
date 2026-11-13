@@ -1,0 +1,30 @@
+{
+  "label": "current-ref-cast",
+  "command": [
+    "/bprojs/nim_repo/bin/nim",
+    "c",
+    "-r",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--colors:off",
+    "--mm:orc",
+    "--threads:on",
+    "--parallelBuild:3",
+    "--lib:/bprojs/nim_repo/lib",
+    "--path:/bprojs/nim_repo",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/vm_interop/.build/current-ref-cast/cache",
+    "--out:/bprojs/nim_repo/pedro_notes/vm_interop/.build/current-ref-cast/probe",
+    "/bprojs/nim_repo/pedro_notes/vm_interop/repros/vm_reference_and_cast.nim"
+  ],
+  "cwd": "/bprojs/nim_repo",
+  "compiler": "/bprojs/nim_repo/bin/nim",
+  "compiler_version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-10\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac\nactive boot switches: -d:release\n",
+  "source_root": "/bprojs/nim_repo",
+  "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "exit_code": 0,
+  "stdout": "compile-time ref object = 42\ncompile-time float cast = 1065353216\n",
+  "stderr": "",
+  "elapsed_seconds": 0.7805709280000883
+}

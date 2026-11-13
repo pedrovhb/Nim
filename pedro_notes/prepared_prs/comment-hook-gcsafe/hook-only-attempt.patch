@@ -1,0 +1,85 @@
+diff --git a/compiler/astdef.nim b/compiler/astdef.nim
+index 9287b02..c0b682a 100644
+--- a/compiler/astdef.nim
++++ b/compiler/astdef.nim
+@@ -1440,8 +1440,8 @@ proc strTableGet*(t: TStrTable, name: PIdent): PSym =
+ # accessor and its `gconfig.comments` side table live) because `ast` imports
+ # `ast2nif`. These hooks are assigned by `ast` and let the serializer carry a
+ # decl's `##` doc comment across a NIF round-trip.
+-var nodeCommentReader*: proc(n: PNode): string {.nimcall.}
+-var nodeCommentWriter*: proc(n: PNode; s: string) {.nimcall.}
++var nodeCommentReader*: proc(n: PNode): string {.nimcall, gcsafe.}
++var nodeCommentWriter*: proc(n: PNode; s: string) {.nimcall, gcsafe.}
+ 
+ const closureEnvParamName* = ":envP"
+   ## the hidden environment parameter that lambda lifting adds to a closure
+
+diff --git a/tests/compilerapi/tcallbackeffects.nim b/tests/compilerapi/tcallbackeffects.nim
+new file mode 100644
+index 0000000..e48ba2a
+--- /dev/null
++++ b/tests/compilerapi/tcallbackeffects.nim
+@@ -0,0 +1,38 @@
++discard """
++  cmd: "nim c --threads:on $options $file"
++  joinable: false
++"""
++
++import std/os
++import "../../compiler" / [nimeval, vm, vmdef]
++
++var callbackState: string
++
++proc unsafeCallback(args: VmArgs) =
++  callbackState = getString(args, 0)
++
++proc main() =
++  let std = findNimStdLibCompileTime()
++  let interpreter = createInterpreter("mcallbackeffects.nim",
++    [std, parentDir(currentSourcePath), std / "pure", std / "core"])
++  defer: destroyInterpreter(interpreter)
++
++  interpreter.implementRoutine("nim", "mcallbackeffects", "combine",
++    proc(args: VmArgs) {.gcsafe.} =
++      setResult(args, getString(args, 0) & getString(args, 1)))
++  interpreter.implementRoutine("nim", "mcallbackeffects", "takeCString",
++    proc(args: VmArgs) {.gcsafe.} =
++      setResult(args, getString(args, 0)))
++  interpreter.implementRoutine("nim", "mcallbackeffects", "takeSinkString",
++    proc(args: VmArgs) {.gcsafe.} =
++      setResult(args, getString(args, 0)))
++  interpreter.implementRoutine("nim", "mcallbackeffects", "increment",
++    proc(args: VmArgs) {.gcsafe.} =
++      setResult(args, getInt(args, 0) + 1))
++
++  # The public callback contract still rejects access to a GC-managed global.
++  doAssert not compiles(interpreter.implementRoutine(
++    "nim", "mcallbackeffects", "unsafeCallback", unsafeCallback))
++  interpreter.evalScript()
++
++main()
+
+diff --git a/tests/compilerapi/mcallbackeffects.nim b/tests/compilerapi/mcallbackeffects.nim
+new file mode 100644
+index 0000000..3009976
+--- /dev/null
++++ b/tests/compilerapi/mcallbackeffects.nim
+@@ -0,0 +1,18 @@
++proc combine*(first, second: string): string =
++  discard "implemented by the host"
++
++proc takeCString*(value: cstring): string =
++  discard "implemented by the host"
++
++proc takeSinkString*(value: sink string): string =
++  discard "implemented by the host"
++
++proc increment*(value: int): int =
++  discard "implemented by the host"
++
++doAssert combine("first", " second") == "first second"
++doAssert combine("", "") == ""
++doAssert takeCString(cstring"cstring") == "cstring"
++doAssert takeCString(cstring"") == ""
++doAssert takeSinkString("sink") == "sink"
++doAssert increment(41) == 42

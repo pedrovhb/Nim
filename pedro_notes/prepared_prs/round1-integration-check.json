@@ -1,0 +1,97 @@
+{
+  "checked_at": "2026-11-10T20:01:39.399729+00:00",
+  "json_files_checked": 90,
+  "markdown_files_checked": 34,
+  "local_links_checked": 251,
+  "durable_prepared_files": 48,
+  "branches": [
+    {
+      "id": "static-inference-zero",
+      "head": "52af97631ff2308944153523a363d14bc0d9f513",
+      "branch": "fix/static-inference-zero-divisor",
+      "clean": true,
+      "base": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+      "commit_count": 1,
+      "changed_files": [
+        "compiler/sigmatch.nim",
+        "tests/statictypes/tstaticinferencearithmetic.nim",
+        "tests/statictypes/tstaticinferencezero.nim"
+      ],
+      "patch_matches": true,
+      "metadata_matches": true
+    },
+    {
+      "id": "nimble-offline-registry",
+      "head": "b999dc5694c548eafae47d2a43b9379285680d76",
+      "branch": "fix/offline-package-list-fetch",
+      "clean": true,
+      "base": "3907117d3e27a94428c316616629547416b95b53",
+      "commit_count": 1,
+      "changed_files": [
+        "src/nimblepkg/packageinfo.nim"
+      ],
+      "patch_matches": true,
+      "metadata_matches": true
+    },
+    {
+      "id": "concept-subset-specificity",
+      "head": "2bf03a20018dd0ff601683621f95cbe30b063b24",
+      "branch": "docs/concept-subset-specificity",
+      "clean": true,
+      "base": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+      "commit_count": 1,
+      "changed_files": [
+        "doc/manual.md"
+      ],
+      "patch_matches": true,
+      "metadata_matches": true
+    },
+    {
+      "id": "import-search-order",
+      "head": "3414be8ae1c4b00bed88f0401152fa77126c4722",
+      "branch": "docs/import-search-order",
+      "clean": true,
+      "base": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+      "commit_count": 1,
+      "changed_files": [
+        "doc/nimc.md"
+      ],
+      "patch_matches": true,
+      "metadata_matches": true
+    },
+    {
+      "id": "complete-struct-abi",
+      "head": "497b2ef5d4147d0e4d69aefee6fb5274f49723b0",
+      "branch": "docs/complete-struct-abi",
+      "clean": true,
+      "base": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+      "commit_count": 1,
+      "changed_files": [
+        "doc/manual.md"
+      ],
+      "patch_matches": true,
+      "metadata_matches": true
+    }
+  ],
+  "canonical_repositories": [
+    {
+      "head": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+      "branch": "devel",
+      "tracked_diff": "",
+      "staged_diff": "",
+      "status": "?? pedro_notes/",
+      "path": "/bprojs/nim_repo",
+      "unchanged": true
+    },
+    {
+      "head": "d891721ba3a81ef2fa398b6dcf0a21924f7b0c85",
+      "branch": "master",
+      "tracked_diff": "",
+      "staged_diff": "",
+      "status": "?? tests/issue1609/bin/calls.log\n?? tests/issue1757/bin/calls.log",
+      "path": "/bprojs/nim_agent_guides/resources/nimble",
+      "unchanged": true
+    }
+  ],
+  "errors": []
+}

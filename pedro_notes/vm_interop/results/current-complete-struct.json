@@ -1,0 +1,31 @@
+{
+  "label": "current-complete-struct",
+  "command": [
+    "/bprojs/nim_repo/bin/nim",
+    "c",
+    "-r",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--colors:off",
+    "--mm:orc",
+    "--threads:on",
+    "--parallelBuild:3",
+    "--lib:/bprojs/nim_repo/lib",
+    "--path:/bprojs/nim_repo",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/vm_interop/.build/current-complete-struct/cache",
+    "--out:/bprojs/nim_repo/pedro_notes/vm_interop/.build/current-complete-struct/probe",
+    "-d:checkAbi",
+    "/bprojs/nim_repo/pedro_notes/vm_interop/repros/complete_struct_layout.nim"
+  ],
+  "cwd": "/bprojs/nim_repo",
+  "compiler": "/bprojs/nim_repo/bin/nim",
+  "compiler_version": "Nim Compiler Version 2.4.1 [Linux: amd64]\nCompiled at 2026-11-10\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac\nactive boot switches: -d:release\n",
+  "source_root": "/bprojs/nim_repo",
+  "source_revision": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+  "exit_code": 0,
+  "stdout": "field access works: 7\nNim compile-time offset: 2\nC layout offset: 0\n",
+  "stderr": "",
+  "elapsed_seconds": 1.2189495179991354
+}

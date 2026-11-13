@@ -1,0 +1,37 @@
+{
+  "at": "2026-11-10T20:30:10.680241+00:00",
+  "results": [
+    {
+      "name": "devel",
+      "url": "https://api.github.com/repos/nim-lang/Nim/commits/devel",
+      "data": {
+        "sha": "a6e1c7df17ff3b853f64fbf33a51bb39c5ff63ac",
+        "subject": "fixes #26541; strutils.find: clamp `last` to `s.high` instead of raising IndexDefect (#26674)"
+      }
+    },
+    {
+      "name": "hooks",
+      "url": "https://raw.githubusercontent.com/nim-lang/Nim/devel/compiler/astdef.nim",
+      "data": [
+        "var nodeCommentReader*: proc(n: PNode): string {.nimcall.}",
+        "var nodeCommentWriter*: proc(n: PNode; s: string) {.nimcall.}"
+      ]
+    },
+    {
+      "name": "related",
+      "url": "https://api.github.com/search/issues?q=repo%3Anim-lang%2FNim+is%3Apr+is%3Aopen+gcsafe+callback",
+      "data": {
+        "total_count": 0,
+        "items": []
+      }
+    },
+    {
+      "name": "comment-hooks",
+      "url": "https://api.github.com/search/issues?q=repo%3Anim-lang%2FNim+nodeCommentWriter",
+      "data": {
+        "total_count": 0,
+        "items": []
+      }
+    }
+  ]
+}
