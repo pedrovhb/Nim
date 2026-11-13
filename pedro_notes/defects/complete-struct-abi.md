@@ -30,12 +30,14 @@ changed paragraph was inspected. Evidence retains an initial unsuccessful
 `rst2html` parser choice and unrelated existing render warnings. Independent
 source review and diff checks passed; no full compiler suite was claimed.
 
-Current integration target: upstream `b27dcb4f7` (Nim 2.4.2), inspected on
-**2026-11-13**. Latest ABI controls and integrated manual render are
-**pending**.
+Fresh validation on **2026-11-13** with upstream `b27dcb4f7` (Nim 2.4.2)
+confirmed the successful good-layout compilation and the expected bad-layout
+size-assertion rejection. The integrated manual rendered successfully with
+`nim md2html`. These three checks matched their expected outcomes.
 
 ## Evidence
 
 - [Original proposed correction and boundaries](../prepared_prs/complete-struct-abi.md)
 - [Exact historic commands and results](../prepared_prs/complete-struct-abi/validation.json)
 - [ABI documentation investigation](../vm_interop/documentation_contracts.md)
+- [Fresh ABI checks and manual render](../validation/2026-11-13/prepared-fixes-current.json)

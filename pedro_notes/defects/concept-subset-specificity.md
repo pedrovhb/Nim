@@ -24,12 +24,13 @@ wording. Diff checks and independent review passed. No documentation render
 or full suite was necessary or claimed for this prose-only correction.
 
 The correction is separate from unresolved expression-concept refinement
-behavior documented in the investigation. Current integration target:
-upstream `b27dcb4f7` (Nim 2.4.2), inspected on **2026-11-13**. Re-running the
-probe on the new compiler and checking the integrated wording is **pending**.
+behavior documented in the investigation. Fresh validation on **2026-11-13**
+with upstream `b27dcb4f7` (Nim 2.4.2) again printed `SizedReadable`. The
+integrated manual, including this correction, rendered with `nim md2html`.
 
 ## Evidence
 
 - [Original proposed correction](../prepared_prs/concept-subset-specificity.md)
 - [Exact historic command and result](../prepared_prs/concept-subset-specificity/validation.json)
 - [Concept semantics investigation](../concepts/semantics-and-docs.md)
+- [Fresh compiler probe and manual render](../validation/2026-11-13/prepared-fixes-current.json)

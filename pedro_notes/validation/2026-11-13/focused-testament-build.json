@@ -1,0 +1,22 @@
+{
+  "argv": [
+    "/bprojs/nim_repo/bin/nim-upstream",
+    "c",
+    "-d:release",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--parallelBuild:2",
+    "--lib:/bprojs/nim_repo/lib",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/validation/2026-11-13/.build/testament-current-cache",
+    "--out:/bprojs/nim_repo/pedro_notes/validation/2026-11-13/.build/testament-current",
+    "testament/testament.nim"
+  ],
+  "cwd": "/bprojs/nim_repo",
+  "started_at": "2026-11-13T15:43:18.660481+00:00",
+  "finished_at": "2026-11-13T15:43:47.910053+00:00",
+  "returncode": 0,
+  "stdout": "",
+  "stderr": "/ext/bulk/compress/projs/nim_repo/testament/categories.nim(18, 9) Warning: use command `nimble install checksums` and import `checksums/sha1` instead; sha1 is deprecated [Deprecated]\n"
+}

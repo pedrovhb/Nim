@@ -35,9 +35,13 @@ confirmed rejection with the feature disabled and the native error behavior
 for an invalid working directory. This was Linux validation with a direct
 compiler build, not a full bootstrap or cross-platform suite.
 
-Current integration target: upstream `b27dcb4f7` (Nim 2.4.2), inspected on
-**2026-11-13**. Latest baseline and integrated-fork validation is **pending**;
-the earlier successful runs apply to the original prepared change.
+Fresh validation on **2026-11-13** compared upstream `b27dcb4f7` (Nim 2.4.2)
+with the integrated `bin/nim-pedro` candidate. All three upstream argument
+modes failed their expected static assertions; all three passed with the
+integrated compiler. The existing `tvmopsDanger` test, missing-directory VM
+error, native missing-directory control and disabled-feature rejection also
+matched expectations: **7/7 integrated checks**. The fresh evidence records
+the candidate's SHA-256 and its exact build-state caveat.
 
 ## Evidence
 
@@ -46,3 +50,5 @@ the earlier successful runs apply to the original prepared change.
 - [Testament validation](../prepared_prs/vm-execcmdex-strings/testament.json)
 - [Feature and error controls](../prepared_prs/vm-execcmdex-strings/controls.json)
 - [Independent review](../prepared_prs/vm-execcmdex-strings/review.md)
+- [Fresh upstream failures](../validation/2026-11-13/prepared-fixes-upstream.json)
+- [Fresh integrated-compiler checks](../validation/2026-11-13/prepared-fixes-fork.json)

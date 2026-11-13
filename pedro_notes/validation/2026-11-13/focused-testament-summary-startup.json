@@ -1,0 +1,107 @@
+{
+  "recorded_at": "2026-11-13T15:47:23.186713+00:00",
+  "compiler": "/bprojs/nim_repo/bin/nim-pedro",
+  "compiler_sha256": "66ea98bfdea649b2a12840444d59817d3716da36d661b666a5b4196c97fac43f",
+  "results": [
+    {
+      "category": "compilerapi",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/.build/testament-current",
+        "--nim:/bprojs/nim_repo/bin/nim-pedro",
+        "--colors:off",
+        "--backendLogging:off",
+        "--megatest:off",
+        "category",
+        "compilerapi"
+      ],
+      "cwd": "/bprojs/nim_repo",
+      "compiler_sha256": "66ea98bfdea649b2a12840444d59817d3716da36d661b666a5b4196c97fac43f",
+      "returncode": 1,
+      "seconds": 0.002,
+      "finished_at": "2026-11-13T15:47:23.183521+00:00",
+      "pass_lines": 0,
+      "fail_lines": 0,
+      "skip_lines": 0
+    },
+    {
+      "category": "statictypes",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/.build/testament-current",
+        "--nim:/bprojs/nim_repo/bin/nim-pedro",
+        "--colors:off",
+        "--backendLogging:off",
+        "--megatest:off",
+        "category",
+        "statictypes"
+      ],
+      "cwd": "/bprojs/nim_repo",
+      "compiler_sha256": "66ea98bfdea649b2a12840444d59817d3716da36d661b666a5b4196c97fac43f",
+      "returncode": 1,
+      "seconds": 0.001,
+      "finished_at": "2026-11-13T15:47:23.183215+00:00",
+      "pass_lines": 0,
+      "fail_lines": 0,
+      "skip_lines": 0
+    },
+    {
+      "category": "concepts",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/.build/testament-current",
+        "--nim:/bprojs/nim_repo/bin/nim-pedro",
+        "--colors:off",
+        "--backendLogging:off",
+        "--megatest:off",
+        "category",
+        "concepts"
+      ],
+      "cwd": "/bprojs/nim_repo",
+      "compiler_sha256": "66ea98bfdea649b2a12840444d59817d3716da36d661b666a5b4196c97fac43f",
+      "returncode": 1,
+      "seconds": 0.001,
+      "finished_at": "2026-11-13T15:47:23.184990+00:00",
+      "pass_lines": 0,
+      "fail_lines": 0,
+      "skip_lines": 0
+    },
+    {
+      "category": "macros",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/.build/testament-current",
+        "--nim:/bprojs/nim_repo/bin/nim-pedro",
+        "--colors:off",
+        "--backendLogging:off",
+        "--megatest:off",
+        "category",
+        "macros"
+      ],
+      "cwd": "/bprojs/nim_repo",
+      "compiler_sha256": "66ea98bfdea649b2a12840444d59817d3716da36d661b666a5b4196c97fac43f",
+      "returncode": 1,
+      "seconds": 0.001,
+      "finished_at": "2026-11-13T15:47:23.185117+00:00",
+      "pass_lines": 0,
+      "fail_lines": 0,
+      "skip_lines": 0
+    },
+    {
+      "category": "vm",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/.build/testament-current",
+        "--nim:/bprojs/nim_repo/bin/nim-pedro",
+        "--colors:off",
+        "--backendLogging:off",
+        "--megatest:off",
+        "category",
+        "vm"
+      ],
+      "cwd": "/bprojs/nim_repo",
+      "compiler_sha256": "66ea98bfdea649b2a12840444d59817d3716da36d661b666a5b4196c97fac43f",
+      "returncode": 1,
+      "seconds": 0.001,
+      "finished_at": "2026-11-13T15:47:23.186473+00:00",
+      "pass_lines": 0,
+      "fail_lines": 0,
+      "skip_lines": 0
+    }
+  ]
+}

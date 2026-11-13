@@ -41,9 +41,18 @@ intended diagnostic. Arithmetic controls passed. The complete `statictypes`
 category passed **26/26** and `concepts` passed **56/56**. The compiler was built
 directly from source; a bootstrap or full suite was not run.
 
-Current integration target: upstream `b27dcb4f7` (Nim 2.4.2), inspected on
-**2026-11-13**. Latest baseline and integrated-fork validation is **pending**;
-the historical counts above are not results for this newer revision.
+Fresh validation on **2026-11-13** compared upstream `b27dcb4f7` (Nim 2.4.2)
+with the integrated `bin/nim-pedro` candidate. All three upstream rejection
+cases still raised `DivByZeroDefect`; the integrated compiler instead emitted
+the intended inference diagnostic. The complete arithmetic control passed on
+the integrated compiler. Its initial `compiles` checks exercise the zero
+cases too, so the complete control file also crashes on the upstream baseline.
+
+These **4/4 focused checks** matched expectations. Fresh Testament category
+runs also passed **26 statictypes checks** and **56 concept checks**, with one
+declared concept-test skip. The candidate compiler's SHA-256 and build-state
+caveat are recorded in the fresh evidence; these are new runs, separate from
+the historic category results above.
 
 ## Evidence
 
@@ -51,3 +60,6 @@ the historical counts above are not results for this newer revision.
 - [Exact historic commands and results](../prepared_prs/static-inference-zero/validation-final.json)
 - [Compiler build provenance](../prepared_prs/static-inference-zero/build.json)
 - [Initial arithmetic investigation](../runtime_generics/static-equations.md)
+- [Fresh upstream failures](../validation/2026-11-13/prepared-fixes-upstream.json)
+- [Fresh integrated-compiler checks](../validation/2026-11-13/prepared-fixes-fork.json)
+- [Fresh focused category summary](../validation/2026-11-13/focused-testament-summary.json)

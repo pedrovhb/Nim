@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/.build/testament-current",
+    "--help"
+  ],
+  "returncode": 1,
+  "stdout": "",
+  "stderr": "Usage:\n  testament [options] command [arguments]\n\nCommand:\n  p|pat|pattern <glob>        run all the tests matching the given pattern\n  all                         run all tests in category folders\n  c|cat|category <category>   run all the tests of a certain category\n  r|run <test>                run single test file\n  html                        generate testresults.html from the database\nArguments:\n  arguments are passed to the compiler\nOptions:\n  --print                   print results to the console\n  --verbose                 print commands (compiling and running tests)\n  --ic                      compile C-target tests with `nim ic` (incremental)\n  --simulate                see what tests would be run but don't run them (for debugging)\n  --failing                 only show failing/ignored tests\n  --targets:\"c cpp js objc\" run tests for specified targets (default: c)\n  --nim:path                use a particular nim executable (default: $PATH/nim)\n  --directory:dir           Change to directory dir before reading the tests or doing anything else.\n  --colors:on|off           Turn messages coloring on|off.\n  --backendLogging:on|off   Disable or enable backend logging. By default turned on.\n  --megatest:on|off         Enable or disable megatest. Default is on.\n  --valgrind:on|off         Enable or disable valgrind support. Default is on.\n  --skipFrom:file           Read tests to skip from `file` - one test per line, # comments ignored\n\nOn Azure Pipelines, testament will also publish test results via Azure Pipelines' Test Management API\nprovided that System.AccessToken is made available via the environment variable SYSTEM_ACCESSTOKEN.\n\nExperimental: using environment variable `NIM_TESTAMENT_REMOTE_NETWORKING=1` enables\ntests with remote networking (as in CI).\n\n",
+  "note": "Testament prints help and exits 1 by design; this confirms dynamic loader startup succeeded."
+}

@@ -1,0 +1,37 @@
+{
+  "sourceCommit": "385e8c5734bbc1bf8e15f7792e37d7dc4340f864",
+  "upstreamCommit": "b27dcb4f70883978e984e427cc24b64eeb7c875f",
+  "startedUtc": "2026-11-13T16:15:56.786932+00:00",
+  "finishedUtc": "2026-11-13T16:16:09.734853+00:00",
+  "command": [
+    "bin/nim",
+    "c",
+    "-d:release",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--hints:off",
+    "--parallelBuild:8",
+    "--lib:/bprojs/nim_repo/lib",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/.build/fork/patched-cache",
+    "--out:/bprojs/nim_repo/bin/nim-next",
+    "compiler/nim.nim"
+  ],
+  "exit": 0,
+  "compiler": "/bprojs/nim_repo/bin/nim",
+  "version": "Nim Compiler Version 2.4.2 [Linux: amd64]\nCompiled at 2026-11-13\nCopyright (c) 2006-2026 by Andreas Rumpf\n\ngit hash: 385e8c5734bbc1bf8e15f7792e37d7dc4340f864\nactive boot switches: -d:release\n",
+  "sha256": "f847827ab602dad18e6ac9f7c187600aafa819151a57e963856f06aadbd396f6",
+  "sourceHashes": {
+    "compiler/nimeval.nim": "132627099087f8d146657c926683e5dca0bbf79862b31b5c3a64146bf6c3bce8",
+    "compiler/vm.nim": "e616b54ab9e26f5cb8cf4ac37c6d34476f8cec898f98cd634da6baec1c9aa335",
+    "compiler/vmmem.nim": "d787ee6ead2cd1611ad36a262997a01677a7e3bf6327bd8cffa69c82c9563b12",
+    "compiler/vmgen.nim": "2631a1dd66a2b0d4a5ec857a60c3e707c9971423129c551fdd932a25e048ec6e",
+    "compiler/vmops.nim": "4b8726942e3da52298cdf378ec7e008dab5c0ac2377ede99d3b4f2153e02a939",
+    "compiler/sigmatch.nim": "0471d574d0e85f6fa87df035cd9f8c05653e2f54fd3bcf743201fc4c0411a7bd",
+    "lib/system/channels_builtin.nim": "62aca02f72aa10fcd0441cc55b9af22ce5bee84fa716145dabafa53114ef571f",
+    "compiler/astdef.nim": "f27ff29de34cedd86d0209b12924c40365d79a324b5e338b042804aa4747039b"
+  },
+  "bootstrapCompiler": "bin/nim at previous stage",
+  "bootstrapSha256": "5c80a26c5b8771c3ed547e60208b1d8c8645068be90d19a92cffaa5860b9151d",
+  "scope": "self-hosted direct release build; default compiler annotations; not a koch fixed-point or full-platform validation"
+}

@@ -1,0 +1,1070 @@
+{
+  "recorded_at": "2026-11-13T16:01:36.234196+00:00",
+  "compiler": "/bprojs/nim_repo/bin/nim-upstream",
+  "compiler_sha256": "7ba391fc67db32f63bb213a3b42c298f5d56b51879b8ade46bfd0c8d8908f4b1",
+  "canonical_revision": "80461a807ef17b27dd7ad4fc126056b5e86980e9",
+  "canonical_source_sha256": {
+    "compiler/ast.nim": "f7bc639605eeabf67a71d76ffce66f12961cc9a57cf78b1b161b692dce2a0d30",
+    "compiler/astdef.nim": "7ec2e21a9dff3b3465267ec8f282f864889288c811761cc24626920fd64b615f",
+    "compiler/nimeval.nim": "132627099087f8d146657c926683e5dca0bbf79862b31b5c3a64146bf6c3bce8",
+    "compiler/vm.nim": "e616b54ab9e26f5cb8cf4ac37c6d34476f8cec898f98cd634da6baec1c9aa335",
+    "compiler/vmmem.nim": "d787ee6ead2cd1611ad36a262997a01677a7e3bf6327bd8cffa69c82c9563b12"
+  },
+  "builds": [
+    {
+      "mm": "refc",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim-upstream",
+        "c",
+        "-d:release",
+        "--mm:refc",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_repo/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/.build/refc-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/.build/refc",
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/lifetimes.nim"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifreader.nim(9, 15) Warning: imported and not used: 'memfiles' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifbuilder.nim(15, 27) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(7, 15) Warning: imported and not used: 'formatfloat' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(9, 16) Warning: imported and not used: 'nifreader' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifindexes.nim(9, 43) Warning: imported and not used: 'syncio' [UnusedImport]\n",
+      "seconds": 52.365
+    },
+    {
+      "mm": "orc",
+      "variant": "orc",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim-upstream",
+        "c",
+        "-d:release",
+        "--mm:orc",
+        "--parallelBuild:2",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_repo/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/.build/orc-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/.build/orc",
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/lifetimes.nim"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifreader.nim(9, 15) Warning: imported and not used: 'memfiles' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifbuilder.nim(15, 27) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(7, 15) Warning: imported and not used: 'formatfloat' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(9, 16) Warning: imported and not used: 'nifreader' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifindexes.nim(9, 43) Warning: imported and not used: 'syncio' [UnusedImport]\n",
+      "seconds": 136.423,
+      "config_sha256": "ad4311d7f578a6a6d7b5ae096ef52cfb58024b5066f8effe77f5e54541eb5a35"
+    },
+    {
+      "mm": "orc",
+      "variant": "orc-ast4",
+      "argv": [
+        "/bprojs/nim_repo/bin/nim-upstream",
+        "c",
+        "-d:release",
+        "--mm:orc",
+        "--parallelBuild:2",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--lib:/bprojs/nim_repo/lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/.build/orc-ast4-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/.build/orc-ast4",
+        "-d:commentTraceAst",
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/lifetimes.nim"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifreader.nim(9, 15) Warning: imported and not used: 'memfiles' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifbuilder.nim(15, 27) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(7, 15) Warning: imported and not used: 'formatfloat' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(9, 16) Warning: imported and not used: 'nifreader' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifindexes.nim(9, 43) Warning: imported and not used: 'syncio' [UnusedImport]\n",
+      "seconds": 157.561,
+      "config_sha256": "ad4311d7f578a6a6d7b5ae096ef52cfb58024b5066f8effe77f5e54541eb5a35"
+    }
+  ],
+  "runs": [
+    {
+      "mm": "refc",
+      "mode": "retain",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/.build/refc",
+        "retain"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention",
+      "returncode": 0,
+      "stdout": "{\"experiment\":\"comment-retention-lifetimes\",\"mode\":\"retain\",\"samples\":[{\"sessions\":0,\"rssKiB\":7488,\"nativeOccupiedBytes\":118224,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":1,\"rssKiB\":22424,\"nativeOccupiedBytes\":879536,\"commentEntriesBeforeReset\":1467,\"commentBytesBeforeReset\":187568,\"commentEntries\":1467,\"commentBytes\":187568},{\"sessions\":2,\"rssKiB\":22912,\"nativeOccupiedBytes\":1246128,\"commentEntriesBeforeReset\":2916,\"commentBytesBeforeReset\":372410,\"commentEntries\":2916,\"commentBytes\":372410},{\"sessions\":3,\"rssKiB\":23156,\"nativeOccupiedBytes\":1527440,\"commentEntriesBeforeReset\":4341,\"commentBytesBeforeReset\":554763,\"commentEntries\":4341,\"commentBytes\":554763},{\"sessions\":4,\"rssKiB\":23788,\"nativeOccupiedBytes\":1994848,\"commentEntriesBeforeReset\":5746,\"commentBytesBeforeReset\":734529,\"commentEntries\":5746,\"commentBytes\":734529},{\"sessions\":5,\"rssKiB\":23924,\"nativeOccupiedBytes\":2239360,\"commentEntriesBeforeReset\":7148,\"commentBytesBeforeReset\":914601,\"commentEntries\":7148,\"commentBytes\":914601},{\"sessions\":6,\"rssKiB\":24168,\"nativeOccupiedBytes\":2506368,\"commentEntriesBeforeReset\":8525,\"commentBytesBeforeReset\":1090224,\"commentEntries\":8525,\"commentBytes\":1090224},{\"sessions\":7,\"rssKiB\":24432,\"nativeOccupiedBytes\":2734384,\"commentEntriesBeforeReset\":9861,\"commentBytesBeforeReset\":1258305,\"commentEntries\":9861,\"commentBytes\":1258305},{\"sessions\":8,\"rssKiB\":25492,\"nativeOccupiedBytes\":3368944,\"commentEntriesBeforeReset\":11187,\"commentBytesBeforeReset\":1427409,\"commentEntries\":11187,\"commentBytes\":1427409},{\"sessions\":9,\"rssKiB\":25804,\"nativeOccupiedBytes\":3643216,\"commentEntriesBeforeReset\":12481,\"commentBytesBeforeReset\":1594290,\"commentEntries\":12481,\"commentBytes\":1594290},{\"sessions\":10,\"rssKiB\":25808,\"nativeOccupiedBytes\":3862560,\"commentEntriesBeforeReset\":13780,\"commentBytesBeforeReset\":1756689,\"commentEntries\":13780,\"commentBytes\":1756689},{\"sessions\":11,\"rssKiB\":25812,\"nativeOccupiedBytes\":4081248,\"commentEntriesBeforeReset\":15055,\"commentBytesBeforeReset\":1918496,\"commentEntries\":15055,\"commentBytes\":1918496},{\"sessions\":12,\"rssKiB\":26012,\"nativeOccupiedBytes\":4302288,\"commentEntriesBeforeReset\":16329,\"commentBytesBeforeReset\":2081165,\"commentEntries\":16329,\"commentBytes\":2081165}],\"note\":\"fresh process; create/eval/call/destroy; optional probe-only global comment reset; local references dropped and GC_fullCollect after every lifetime\"}\n",
+      "stderr": "",
+      "seconds": 0.977,
+      "data": {
+        "experiment": "comment-retention-lifetimes",
+        "mode": "retain",
+        "samples": [
+          {
+            "sessions": 0,
+            "rssKiB": 7488,
+            "nativeOccupiedBytes": 118224,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 1,
+            "rssKiB": 22424,
+            "nativeOccupiedBytes": 879536,
+            "commentEntriesBeforeReset": 1467,
+            "commentBytesBeforeReset": 187568,
+            "commentEntries": 1467,
+            "commentBytes": 187568
+          },
+          {
+            "sessions": 2,
+            "rssKiB": 22912,
+            "nativeOccupiedBytes": 1246128,
+            "commentEntriesBeforeReset": 2916,
+            "commentBytesBeforeReset": 372410,
+            "commentEntries": 2916,
+            "commentBytes": 372410
+          },
+          {
+            "sessions": 3,
+            "rssKiB": 23156,
+            "nativeOccupiedBytes": 1527440,
+            "commentEntriesBeforeReset": 4341,
+            "commentBytesBeforeReset": 554763,
+            "commentEntries": 4341,
+            "commentBytes": 554763
+          },
+          {
+            "sessions": 4,
+            "rssKiB": 23788,
+            "nativeOccupiedBytes": 1994848,
+            "commentEntriesBeforeReset": 5746,
+            "commentBytesBeforeReset": 734529,
+            "commentEntries": 5746,
+            "commentBytes": 734529
+          },
+          {
+            "sessions": 5,
+            "rssKiB": 23924,
+            "nativeOccupiedBytes": 2239360,
+            "commentEntriesBeforeReset": 7148,
+            "commentBytesBeforeReset": 914601,
+            "commentEntries": 7148,
+            "commentBytes": 914601
+          },
+          {
+            "sessions": 6,
+            "rssKiB": 24168,
+            "nativeOccupiedBytes": 2506368,
+            "commentEntriesBeforeReset": 8525,
+            "commentBytesBeforeReset": 1090224,
+            "commentEntries": 8525,
+            "commentBytes": 1090224
+          },
+          {
+            "sessions": 7,
+            "rssKiB": 24432,
+            "nativeOccupiedBytes": 2734384,
+            "commentEntriesBeforeReset": 9861,
+            "commentBytesBeforeReset": 1258305,
+            "commentEntries": 9861,
+            "commentBytes": 1258305
+          },
+          {
+            "sessions": 8,
+            "rssKiB": 25492,
+            "nativeOccupiedBytes": 3368944,
+            "commentEntriesBeforeReset": 11187,
+            "commentBytesBeforeReset": 1427409,
+            "commentEntries": 11187,
+            "commentBytes": 1427409
+          },
+          {
+            "sessions": 9,
+            "rssKiB": 25804,
+            "nativeOccupiedBytes": 3643216,
+            "commentEntriesBeforeReset": 12481,
+            "commentBytesBeforeReset": 1594290,
+            "commentEntries": 12481,
+            "commentBytes": 1594290
+          },
+          {
+            "sessions": 10,
+            "rssKiB": 25808,
+            "nativeOccupiedBytes": 3862560,
+            "commentEntriesBeforeReset": 13780,
+            "commentBytesBeforeReset": 1756689,
+            "commentEntries": 13780,
+            "commentBytes": 1756689
+          },
+          {
+            "sessions": 11,
+            "rssKiB": 25812,
+            "nativeOccupiedBytes": 4081248,
+            "commentEntriesBeforeReset": 15055,
+            "commentBytesBeforeReset": 1918496,
+            "commentEntries": 15055,
+            "commentBytes": 1918496
+          },
+          {
+            "sessions": 12,
+            "rssKiB": 26012,
+            "nativeOccupiedBytes": 4302288,
+            "commentEntriesBeforeReset": 16329,
+            "commentBytesBeforeReset": 2081165,
+            "commentEntries": 16329,
+            "commentBytes": 2081165
+          }
+        ],
+        "note": "fresh process; create/eval/call/destroy; optional probe-only global comment reset; local references dropped and GC_fullCollect after every lifetime"
+      }
+    },
+    {
+      "mm": "refc",
+      "mode": "reset",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/.build/refc",
+        "reset"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention",
+      "returncode": 0,
+      "stdout": "{\"experiment\":\"comment-retention-lifetimes\",\"mode\":\"reset\",\"samples\":[{\"sessions\":0,\"rssKiB\":6360,\"nativeOccupiedBytes\":118224,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":1,\"rssKiB\":22072,\"nativeOccupiedBytes\":521824,\"commentEntriesBeforeReset\":1467,\"commentBytesBeforeReset\":187568,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":2,\"rssKiB\":22212,\"nativeOccupiedBytes\":532160,\"commentEntriesBeforeReset\":1471,\"commentBytesBeforeReset\":187833,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":3,\"rssKiB\":22328,\"nativeOccupiedBytes\":536304,\"commentEntriesBeforeReset\":1469,\"commentBytesBeforeReset\":187854,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":4,\"rssKiB\":22368,\"nativeOccupiedBytes\":541712,\"commentEntriesBeforeReset\":1468,\"commentBytesBeforeReset\":187728,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":5,\"rssKiB\":22368,\"nativeOccupiedBytes\":543504,\"commentEntriesBeforeReset\":1470,\"commentBytesBeforeReset\":187654,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":6,\"rssKiB\":22368,\"nativeOccupiedBytes\":547632,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187674,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":7,\"rssKiB\":22388,\"nativeOccupiedBytes\":548432,\"commentEntriesBeforeReset\":1468,\"commentBytesBeforeReset\":186840,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":8,\"rssKiB\":22388,\"nativeOccupiedBytes\":550000,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187678,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":9,\"rssKiB\":22388,\"nativeOccupiedBytes\":552016,\"commentEntriesBeforeReset\":1469,\"commentBytesBeforeReset\":187982,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":10,\"rssKiB\":22388,\"nativeOccupiedBytes\":553328,\"commentEntriesBeforeReset\":1469,\"commentBytesBeforeReset\":187726,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":11,\"rssKiB\":22388,\"nativeOccupiedBytes\":557904,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187157,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":12,\"rssKiB\":22388,\"nativeOccupiedBytes\":558704,\"commentEntriesBeforeReset\":1467,\"commentBytesBeforeReset\":187533,\"commentEntries\":0,\"commentBytes\":0}],\"note\":\"fresh process; create/eval/call/destroy; optional probe-only global comment reset; local references dropped and GC_fullCollect after every lifetime\"}\n",
+      "stderr": "",
+      "seconds": 0.953,
+      "data": {
+        "experiment": "comment-retention-lifetimes",
+        "mode": "reset",
+        "samples": [
+          {
+            "sessions": 0,
+            "rssKiB": 6360,
+            "nativeOccupiedBytes": 118224,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 1,
+            "rssKiB": 22072,
+            "nativeOccupiedBytes": 521824,
+            "commentEntriesBeforeReset": 1467,
+            "commentBytesBeforeReset": 187568,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 2,
+            "rssKiB": 22212,
+            "nativeOccupiedBytes": 532160,
+            "commentEntriesBeforeReset": 1471,
+            "commentBytesBeforeReset": 187833,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 3,
+            "rssKiB": 22328,
+            "nativeOccupiedBytes": 536304,
+            "commentEntriesBeforeReset": 1469,
+            "commentBytesBeforeReset": 187854,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 4,
+            "rssKiB": 22368,
+            "nativeOccupiedBytes": 541712,
+            "commentEntriesBeforeReset": 1468,
+            "commentBytesBeforeReset": 187728,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 5,
+            "rssKiB": 22368,
+            "nativeOccupiedBytes": 543504,
+            "commentEntriesBeforeReset": 1470,
+            "commentBytesBeforeReset": 187654,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 6,
+            "rssKiB": 22368,
+            "nativeOccupiedBytes": 547632,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187674,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 7,
+            "rssKiB": 22388,
+            "nativeOccupiedBytes": 548432,
+            "commentEntriesBeforeReset": 1468,
+            "commentBytesBeforeReset": 186840,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 8,
+            "rssKiB": 22388,
+            "nativeOccupiedBytes": 550000,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187678,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 9,
+            "rssKiB": 22388,
+            "nativeOccupiedBytes": 552016,
+            "commentEntriesBeforeReset": 1469,
+            "commentBytesBeforeReset": 187982,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 10,
+            "rssKiB": 22388,
+            "nativeOccupiedBytes": 553328,
+            "commentEntriesBeforeReset": 1469,
+            "commentBytesBeforeReset": 187726,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 11,
+            "rssKiB": 22388,
+            "nativeOccupiedBytes": 557904,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187157,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 12,
+            "rssKiB": 22388,
+            "nativeOccupiedBytes": 558704,
+            "commentEntriesBeforeReset": 1467,
+            "commentBytesBeforeReset": 187533,
+            "commentEntries": 0,
+            "commentBytes": 0
+          }
+        ],
+        "note": "fresh process; create/eval/call/destroy; optional probe-only global comment reset; local references dropped and GC_fullCollect after every lifetime"
+      }
+    },
+    {
+      "mm": "refc",
+      "mode": "retained-node",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/.build/refc",
+        "retained-node"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention",
+      "returncode": 0,
+      "stdout": "{\"experiment\":\"retained-node-comment\",\"before\":\"comment on a still-live caller-owned node\",\"after\":\"\",\"meaning\":\"global clearing also removes comments belonging to live nodes\"}\n",
+      "stderr": "",
+      "seconds": 0.002,
+      "data": {
+        "experiment": "retained-node-comment",
+        "before": "comment on a still-live caller-owned node",
+        "after": "",
+        "meaning": "global clearing also removes comments belonging to live nodes"
+      }
+    },
+    {
+      "mm": "orc",
+      "variant": "orc",
+      "mode": "retain",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/.build/orc",
+        "retain"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention",
+      "returncode": 0,
+      "stdout": "{\"experiment\":\"comment-retention-lifetimes\",\"mode\":\"retain\",\"samples\":[{\"sessions\":0,\"rssKiB\":3876,\"nativeOccupiedBytes\":28240,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":1,\"rssKiB\":22292,\"nativeOccupiedBytes\":7465696,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":1466,\"commentBytes\":187370},{\"sessions\":2,\"rssKiB\":29496,\"nativeOccupiedBytes\":14704448,\"commentEntriesBeforeReset\":2922,\"commentBytesBeforeReset\":373427,\"commentEntries\":2922,\"commentBytes\":373427},{\"sessions\":3,\"rssKiB\":36548,\"nativeOccupiedBytes\":21808032,\"commentEntriesBeforeReset\":4378,\"commentBytesBeforeReset\":559484,\"commentEntries\":4378,\"commentBytes\":559484},{\"sessions\":4,\"rssKiB\":43872,\"nativeOccupiedBytes\":29181936,\"commentEntriesBeforeReset\":5834,\"commentBytesBeforeReset\":745541,\"commentEntries\":5834,\"commentBytes\":745541},{\"sessions\":5,\"rssKiB\":50928,\"nativeOccupiedBytes\":36285536,\"commentEntriesBeforeReset\":7290,\"commentBytesBeforeReset\":931598,\"commentEntries\":7290,\"commentBytes\":931598},{\"sessions\":6,\"rssKiB\":57996,\"nativeOccupiedBytes\":43389104,\"commentEntriesBeforeReset\":8746,\"commentBytesBeforeReset\":1117655,\"commentEntries\":8746,\"commentBytes\":1117655},{\"sessions\":7,\"rssKiB\":65052,\"nativeOccupiedBytes\":50492672,\"commentEntriesBeforeReset\":10202,\"commentBytesBeforeReset\":1303712,\"commentEntries\":10202,\"commentBytes\":1303712},{\"sessions\":8,\"rssKiB\":72620,\"nativeOccupiedBytes\":58136912,\"commentEntriesBeforeReset\":11658,\"commentBytesBeforeReset\":1489769,\"commentEntries\":11658,\"commentBytes\":1489769},{\"sessions\":9,\"rssKiB\":79676,\"nativeOccupiedBytes\":65240544,\"commentEntriesBeforeReset\":13114,\"commentBytesBeforeReset\":1675826,\"commentEntries\":13114,\"commentBytes\":1675826},{\"sessions\":10,\"rssKiB\":86748,\"nativeOccupiedBytes\":72344112,\"commentEntriesBeforeReset\":14570,\"commentBytesBeforeReset\":1861883,\"commentEntries\":14570,\"commentBytes\":1861883},{\"sessions\":11,\"rssKiB\":93788,\"nativeOccupiedBytes\":79447680,\"commentEntriesBeforeReset\":16026,\"commentBytesBeforeReset\":2047940,\"commentEntries\":16026,\"commentBytes\":2047940},{\"sessions\":12,\"rssKiB\":100860,\"nativeOccupiedBytes\":86551248,\"commentEntriesBeforeReset\":17482,\"commentBytesBeforeReset\":2233997,\"commentEntries\":17482,\"commentBytes\":2233997}],\"note\":\"fresh process; create/eval/call/destroy; optional probe-only global comment reset; local references dropped and GC_fullCollect after every lifetime\"}\n",
+      "stderr": "",
+      "seconds": 1.129,
+      "data": {
+        "experiment": "comment-retention-lifetimes",
+        "mode": "retain",
+        "samples": [
+          {
+            "sessions": 0,
+            "rssKiB": 3876,
+            "nativeOccupiedBytes": 28240,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 1,
+            "rssKiB": 22292,
+            "nativeOccupiedBytes": 7465696,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 1466,
+            "commentBytes": 187370
+          },
+          {
+            "sessions": 2,
+            "rssKiB": 29496,
+            "nativeOccupiedBytes": 14704448,
+            "commentEntriesBeforeReset": 2922,
+            "commentBytesBeforeReset": 373427,
+            "commentEntries": 2922,
+            "commentBytes": 373427
+          },
+          {
+            "sessions": 3,
+            "rssKiB": 36548,
+            "nativeOccupiedBytes": 21808032,
+            "commentEntriesBeforeReset": 4378,
+            "commentBytesBeforeReset": 559484,
+            "commentEntries": 4378,
+            "commentBytes": 559484
+          },
+          {
+            "sessions": 4,
+            "rssKiB": 43872,
+            "nativeOccupiedBytes": 29181936,
+            "commentEntriesBeforeReset": 5834,
+            "commentBytesBeforeReset": 745541,
+            "commentEntries": 5834,
+            "commentBytes": 745541
+          },
+          {
+            "sessions": 5,
+            "rssKiB": 50928,
+            "nativeOccupiedBytes": 36285536,
+            "commentEntriesBeforeReset": 7290,
+            "commentBytesBeforeReset": 931598,
+            "commentEntries": 7290,
+            "commentBytes": 931598
+          },
+          {
+            "sessions": 6,
+            "rssKiB": 57996,
+            "nativeOccupiedBytes": 43389104,
+            "commentEntriesBeforeReset": 8746,
+            "commentBytesBeforeReset": 1117655,
+            "commentEntries": 8746,
+            "commentBytes": 1117655
+          },
+          {
+            "sessions": 7,
+            "rssKiB": 65052,
+            "nativeOccupiedBytes": 50492672,
+            "commentEntriesBeforeReset": 10202,
+            "commentBytesBeforeReset": 1303712,
+            "commentEntries": 10202,
+            "commentBytes": 1303712
+          },
+          {
+            "sessions": 8,
+            "rssKiB": 72620,
+            "nativeOccupiedBytes": 58136912,
+            "commentEntriesBeforeReset": 11658,
+            "commentBytesBeforeReset": 1489769,
+            "commentEntries": 11658,
+            "commentBytes": 1489769
+          },
+          {
+            "sessions": 9,
+            "rssKiB": 79676,
+            "nativeOccupiedBytes": 65240544,
+            "commentEntriesBeforeReset": 13114,
+            "commentBytesBeforeReset": 1675826,
+            "commentEntries": 13114,
+            "commentBytes": 1675826
+          },
+          {
+            "sessions": 10,
+            "rssKiB": 86748,
+            "nativeOccupiedBytes": 72344112,
+            "commentEntriesBeforeReset": 14570,
+            "commentBytesBeforeReset": 1861883,
+            "commentEntries": 14570,
+            "commentBytes": 1861883
+          },
+          {
+            "sessions": 11,
+            "rssKiB": 93788,
+            "nativeOccupiedBytes": 79447680,
+            "commentEntriesBeforeReset": 16026,
+            "commentBytesBeforeReset": 2047940,
+            "commentEntries": 16026,
+            "commentBytes": 2047940
+          },
+          {
+            "sessions": 12,
+            "rssKiB": 100860,
+            "nativeOccupiedBytes": 86551248,
+            "commentEntriesBeforeReset": 17482,
+            "commentBytesBeforeReset": 2233997,
+            "commentEntries": 17482,
+            "commentBytes": 2233997
+          }
+        ],
+        "note": "fresh process; create/eval/call/destroy; optional probe-only global comment reset; local references dropped and GC_fullCollect after every lifetime"
+      }
+    },
+    {
+      "mm": "orc",
+      "variant": "orc",
+      "mode": "reset",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/.build/orc",
+        "reset"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention",
+      "returncode": 0,
+      "stdout": "{\"experiment\":\"comment-retention-lifetimes\",\"mode\":\"reset\",\"samples\":[{\"sessions\":0,\"rssKiB\":3904,\"nativeOccupiedBytes\":28240,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":1,\"rssKiB\":22268,\"nativeOccupiedBytes\":7118832,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":2,\"rssKiB\":29140,\"nativeOccupiedBytes\":14012224,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":3,\"rssKiB\":35984,\"nativeOccupiedBytes\":20905616,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":4,\"rssKiB\":42820,\"nativeOccupiedBytes\":27798992,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":5,\"rssKiB\":49652,\"nativeOccupiedBytes\":34692400,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":6,\"rssKiB\":56504,\"nativeOccupiedBytes\":41585776,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":7,\"rssKiB\":63352,\"nativeOccupiedBytes\":48479152,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":8,\"rssKiB\":70188,\"nativeOccupiedBytes\":55372528,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":9,\"rssKiB\":77036,\"nativeOccupiedBytes\":62265968,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":10,\"rssKiB\":83876,\"nativeOccupiedBytes\":69159344,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":11,\"rssKiB\":90716,\"nativeOccupiedBytes\":76052720,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":12,\"rssKiB\":97564,\"nativeOccupiedBytes\":82946096,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0}],\"note\":\"fresh process; create/eval/call/destroy; optional probe-only global comment reset; local references dropped and GC_fullCollect after every lifetime\"}\n",
+      "stderr": "",
+      "seconds": 1.095,
+      "data": {
+        "experiment": "comment-retention-lifetimes",
+        "mode": "reset",
+        "samples": [
+          {
+            "sessions": 0,
+            "rssKiB": 3904,
+            "nativeOccupiedBytes": 28240,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 1,
+            "rssKiB": 22268,
+            "nativeOccupiedBytes": 7118832,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 2,
+            "rssKiB": 29140,
+            "nativeOccupiedBytes": 14012224,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 3,
+            "rssKiB": 35984,
+            "nativeOccupiedBytes": 20905616,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 4,
+            "rssKiB": 42820,
+            "nativeOccupiedBytes": 27798992,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 5,
+            "rssKiB": 49652,
+            "nativeOccupiedBytes": 34692400,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 6,
+            "rssKiB": 56504,
+            "nativeOccupiedBytes": 41585776,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 7,
+            "rssKiB": 63352,
+            "nativeOccupiedBytes": 48479152,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 8,
+            "rssKiB": 70188,
+            "nativeOccupiedBytes": 55372528,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 9,
+            "rssKiB": 77036,
+            "nativeOccupiedBytes": 62265968,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 10,
+            "rssKiB": 83876,
+            "nativeOccupiedBytes": 69159344,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 11,
+            "rssKiB": 90716,
+            "nativeOccupiedBytes": 76052720,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 12,
+            "rssKiB": 97564,
+            "nativeOccupiedBytes": 82946096,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          }
+        ],
+        "note": "fresh process; create/eval/call/destroy; optional probe-only global comment reset; local references dropped and GC_fullCollect after every lifetime"
+      }
+    },
+    {
+      "mm": "orc",
+      "variant": "orc",
+      "mode": "retained-node",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/.build/orc",
+        "retained-node"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention",
+      "returncode": 0,
+      "stdout": "{\"experiment\":\"retained-node-comment\",\"before\":\"comment on a still-live caller-owned node\",\"after\":\"\",\"meaning\":\"global clearing also removes comments belonging to live nodes\"}\n",
+      "stderr": "",
+      "seconds": 0.002,
+      "data": {
+        "experiment": "retained-node-comment",
+        "before": "comment on a still-live caller-owned node",
+        "after": "",
+        "meaning": "global clearing also removes comments belonging to live nodes"
+      }
+    },
+    {
+      "mm": "orc",
+      "variant": "orc-ast4",
+      "mode": "retain",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/.build/orc-ast4",
+        "retain"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention",
+      "returncode": 0,
+      "stdout": "{\"experiment\":\"comment-retention-lifetimes\",\"mode\":\"retain\",\"samples\":[{\"sessions\":0,\"rssKiB\":3932,\"nativeOccupiedBytes\":28240,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":1,\"rssKiB\":22960,\"nativeOccupiedBytes\":3999424,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":1466,\"commentBytes\":187370},{\"sessions\":2,\"rssKiB\":26264,\"nativeOccupiedBytes\":7724608,\"commentEntriesBeforeReset\":2921,\"commentBytesBeforeReset\":372528,\"commentEntries\":2921,\"commentBytes\":372528},{\"sessions\":3,\"rssKiB\":30652,\"nativeOccupiedBytes\":11314416,\"commentEntriesBeforeReset\":4368,\"commentBytesBeforeReset\":557631,\"commentEntries\":4368,\"commentBytes\":557631},{\"sessions\":4,\"rssKiB\":35424,\"nativeOccupiedBytes\":15174224,\"commentEntriesBeforeReset\":5818,\"commentBytesBeforeReset\":742357,\"commentEntries\":5818,\"commentBytes\":742357},{\"sessions\":5,\"rssKiB\":38856,\"nativeOccupiedBytes\":18760352,\"commentEntriesBeforeReset\":7253,\"commentBytesBeforeReset\":923942,\"commentEntries\":7253,\"commentBytes\":923942},{\"sessions\":6,\"rssKiB\":43484,\"nativeOccupiedBytes\":22347776,\"commentEntriesBeforeReset\":8694,\"commentBytesBeforeReset\":1106760,\"commentEntries\":8694,\"commentBytes\":1106760},{\"sessions\":7,\"rssKiB\":45200,\"nativeOccupiedBytes\":25934224,\"commentEntriesBeforeReset\":10132,\"commentBytesBeforeReset\":1288649,\"commentEntries\":10132,\"commentBytes\":1288649},{\"sessions\":8,\"rssKiB\":49296,\"nativeOccupiedBytes\":30062688,\"commentEntriesBeforeReset\":11575,\"commentBytesBeforeReset\":1471777,\"commentEntries\":11575,\"commentBytes\":1471777},{\"sessions\":9,\"rssKiB\":53220,\"nativeOccupiedBytes\":33650800,\"commentEntriesBeforeReset\":13008,\"commentBytesBeforeReset\":1655347,\"commentEntries\":13008,\"commentBytes\":1655347},{\"sessions\":10,\"rssKiB\":56436,\"nativeOccupiedBytes\":37238400,\"commentEntriesBeforeReset\":14445,\"commentBytesBeforeReset\":1838435,\"commentEntries\":14445,\"commentBytes\":1838435},{\"sessions\":11,\"rssKiB\":61784,\"nativeOccupiedBytes\":40824352,\"commentEntriesBeforeReset\":15879,\"commentBytesBeforeReset\":2019905,\"commentEntries\":15879,\"commentBytes\":2019905},{\"sessions\":12,\"rssKiB\":63580,\"nativeOccupiedBytes\":44411920,\"commentEntriesBeforeReset\":17323,\"commentBytesBeforeReset\":2202796,\"commentEntries\":17323,\"commentBytes\":2202796}],\"note\":\"fresh process; create/eval/call/destroy; optional probe-only global comment reset; local references dropped and GC_fullCollect after every lifetime\"}\n",
+      "stderr": "",
+      "seconds": 1.198,
+      "data": {
+        "experiment": "comment-retention-lifetimes",
+        "mode": "retain",
+        "samples": [
+          {
+            "sessions": 0,
+            "rssKiB": 3932,
+            "nativeOccupiedBytes": 28240,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 1,
+            "rssKiB": 22960,
+            "nativeOccupiedBytes": 3999424,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 1466,
+            "commentBytes": 187370
+          },
+          {
+            "sessions": 2,
+            "rssKiB": 26264,
+            "nativeOccupiedBytes": 7724608,
+            "commentEntriesBeforeReset": 2921,
+            "commentBytesBeforeReset": 372528,
+            "commentEntries": 2921,
+            "commentBytes": 372528
+          },
+          {
+            "sessions": 3,
+            "rssKiB": 30652,
+            "nativeOccupiedBytes": 11314416,
+            "commentEntriesBeforeReset": 4368,
+            "commentBytesBeforeReset": 557631,
+            "commentEntries": 4368,
+            "commentBytes": 557631
+          },
+          {
+            "sessions": 4,
+            "rssKiB": 35424,
+            "nativeOccupiedBytes": 15174224,
+            "commentEntriesBeforeReset": 5818,
+            "commentBytesBeforeReset": 742357,
+            "commentEntries": 5818,
+            "commentBytes": 742357
+          },
+          {
+            "sessions": 5,
+            "rssKiB": 38856,
+            "nativeOccupiedBytes": 18760352,
+            "commentEntriesBeforeReset": 7253,
+            "commentBytesBeforeReset": 923942,
+            "commentEntries": 7253,
+            "commentBytes": 923942
+          },
+          {
+            "sessions": 6,
+            "rssKiB": 43484,
+            "nativeOccupiedBytes": 22347776,
+            "commentEntriesBeforeReset": 8694,
+            "commentBytesBeforeReset": 1106760,
+            "commentEntries": 8694,
+            "commentBytes": 1106760
+          },
+          {
+            "sessions": 7,
+            "rssKiB": 45200,
+            "nativeOccupiedBytes": 25934224,
+            "commentEntriesBeforeReset": 10132,
+            "commentBytesBeforeReset": 1288649,
+            "commentEntries": 10132,
+            "commentBytes": 1288649
+          },
+          {
+            "sessions": 8,
+            "rssKiB": 49296,
+            "nativeOccupiedBytes": 30062688,
+            "commentEntriesBeforeReset": 11575,
+            "commentBytesBeforeReset": 1471777,
+            "commentEntries": 11575,
+            "commentBytes": 1471777
+          },
+          {
+            "sessions": 9,
+            "rssKiB": 53220,
+            "nativeOccupiedBytes": 33650800,
+            "commentEntriesBeforeReset": 13008,
+            "commentBytesBeforeReset": 1655347,
+            "commentEntries": 13008,
+            "commentBytes": 1655347
+          },
+          {
+            "sessions": 10,
+            "rssKiB": 56436,
+            "nativeOccupiedBytes": 37238400,
+            "commentEntriesBeforeReset": 14445,
+            "commentBytesBeforeReset": 1838435,
+            "commentEntries": 14445,
+            "commentBytes": 1838435
+          },
+          {
+            "sessions": 11,
+            "rssKiB": 61784,
+            "nativeOccupiedBytes": 40824352,
+            "commentEntriesBeforeReset": 15879,
+            "commentBytesBeforeReset": 2019905,
+            "commentEntries": 15879,
+            "commentBytes": 2019905
+          },
+          {
+            "sessions": 12,
+            "rssKiB": 63580,
+            "nativeOccupiedBytes": 44411920,
+            "commentEntriesBeforeReset": 17323,
+            "commentBytesBeforeReset": 2202796,
+            "commentEntries": 17323,
+            "commentBytes": 2202796
+          }
+        ],
+        "note": "fresh process; create/eval/call/destroy; optional probe-only global comment reset; local references dropped and GC_fullCollect after every lifetime"
+      }
+    },
+    {
+      "mm": "orc",
+      "variant": "orc-ast4",
+      "mode": "reset",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/.build/orc-ast4",
+        "reset"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention",
+      "returncode": 0,
+      "stdout": "{\"experiment\":\"comment-retention-lifetimes\",\"mode\":\"reset\",\"samples\":[{\"sessions\":0,\"rssKiB\":3932,\"nativeOccupiedBytes\":28240,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":1,\"rssKiB\":22800,\"nativeOccupiedBytes\":3652560,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":2,\"rssKiB\":25780,\"nativeOccupiedBytes\":7033264,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":3,\"rssKiB\":29984,\"nativeOccupiedBytes\":10413968,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":4,\"rssKiB\":34724,\"nativeOccupiedBytes\":13794656,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":5,\"rssKiB\":38084,\"nativeOccupiedBytes\":17175376,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":6,\"rssKiB\":40008,\"nativeOccupiedBytes\":20556064,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":7,\"rssKiB\":44732,\"nativeOccupiedBytes\":23936752,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":8,\"rssKiB\":46732,\"nativeOccupiedBytes\":27317440,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":9,\"rssKiB\":50180,\"nativeOccupiedBytes\":30698192,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":10,\"rssKiB\":53460,\"nativeOccupiedBytes\":34078880,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":11,\"rssKiB\":56936,\"nativeOccupiedBytes\":37459568,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0},{\"sessions\":12,\"rssKiB\":61580,\"nativeOccupiedBytes\":40840256,\"commentEntriesBeforeReset\":1466,\"commentBytesBeforeReset\":187370,\"commentEntries\":0,\"commentBytes\":0}],\"note\":\"fresh process; create/eval/call/destroy; optional probe-only global comment reset; local references dropped and GC_fullCollect after every lifetime\"}\n",
+      "stderr": "",
+      "seconds": 1.087,
+      "data": {
+        "experiment": "comment-retention-lifetimes",
+        "mode": "reset",
+        "samples": [
+          {
+            "sessions": 0,
+            "rssKiB": 3932,
+            "nativeOccupiedBytes": 28240,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 1,
+            "rssKiB": 22800,
+            "nativeOccupiedBytes": 3652560,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 2,
+            "rssKiB": 25780,
+            "nativeOccupiedBytes": 7033264,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 3,
+            "rssKiB": 29984,
+            "nativeOccupiedBytes": 10413968,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 4,
+            "rssKiB": 34724,
+            "nativeOccupiedBytes": 13794656,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 5,
+            "rssKiB": 38084,
+            "nativeOccupiedBytes": 17175376,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 6,
+            "rssKiB": 40008,
+            "nativeOccupiedBytes": 20556064,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 7,
+            "rssKiB": 44732,
+            "nativeOccupiedBytes": 23936752,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 8,
+            "rssKiB": 46732,
+            "nativeOccupiedBytes": 27317440,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 9,
+            "rssKiB": 50180,
+            "nativeOccupiedBytes": 30698192,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 10,
+            "rssKiB": 53460,
+            "nativeOccupiedBytes": 34078880,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 11,
+            "rssKiB": 56936,
+            "nativeOccupiedBytes": 37459568,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          },
+          {
+            "sessions": 12,
+            "rssKiB": 61580,
+            "nativeOccupiedBytes": 40840256,
+            "commentEntriesBeforeReset": 1466,
+            "commentBytesBeforeReset": 187370,
+            "commentEntries": 0,
+            "commentBytes": 0
+          }
+        ],
+        "note": "fresh process; create/eval/call/destroy; optional probe-only global comment reset; local references dropped and GC_fullCollect after every lifetime"
+      }
+    },
+    {
+      "mm": "orc",
+      "variant": "orc-ast4",
+      "mode": "retained-node",
+      "argv": [
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/.build/orc-ast4",
+        "retained-node"
+      ],
+      "cwd": "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention",
+      "returncode": 0,
+      "stdout": "{\"experiment\":\"retained-node-comment\",\"before\":\"comment on a still-live caller-owned node\",\"after\":\"\",\"meaning\":\"global clearing also removes comments belonging to live nodes\"}\n",
+      "stderr": "",
+      "seconds": 0.001,
+      "data": {
+        "experiment": "retained-node-comment",
+        "before": "comment on a still-live caller-owned node",
+        "after": "",
+        "meaning": "global clearing also removes comments belonging to live nodes"
+      }
+    }
+  ],
+  "initial_probe_config": "import std/os\n\n# Probe-only AST overlay. The canonical compiler source is never changed.\nlet original = readFile(\"/bprojs/nim_repo/compiler/ast.nim\")\nlet instrumentation = \"\"\"\n\nproc commentRetentionProbeStats*(): tuple[entries, bytes: int] =\n  result.entries = gconfig.comments.len\n  for unusedKey, value in gconfig.comments:\n    result.bytes += value.len\n\nproc discardAllCommentsForRetentionProbe*() =\n  gconfig.comments = default(typeof(gconfig.comments))\n\"\"\"\nmkDir(\".build\")\nwriteFile(\".build/ast.nim\", original & instrumentation)\npatchFile(\"compiler\", \"ast\", \".build/ast.nim\")\nswitch(\"path\", \"/bprojs/nim_repo/compiler\")\nswitch(\"path\", \"/bprojs/nim_repo\")\n",
+  "interruption": {
+    "job": "j45088",
+    "time": "2026-11-13T16:03:48.658Z",
+    "reason": "Host restarted during the ORC compiler build; refc build and three runtime modes completed and were checkpointed. No ORC executable was present afterward."
+  },
+  "resume_time": "2026-11-13T16:08:39.398838+00:00",
+  "expanded_probe_config": "import std/[os, strutils]\n\n# Probe-only AST overlay. The canonical compiler source is never changed.\nlet original = readFile(\"/bprojs/nim_repo/compiler/ast.nim\")\nlet instrumentation = \"\"\"\n\nproc commentRetentionProbeStats*(): tuple[entries, bytes: int] =\n  result.entries = gconfig.comments.len\n  for unusedKey, value in gconfig.comments:\n    result.bytes += value.len\n\nproc discardAllCommentsForRetentionProbe*() =\n  gconfig.comments = default(typeof(gconfig.comments))\n\"\"\"\nmkDir(\".build\")\nconst overlayDir =\n  when defined(commentTraceAst): \".build/ast4-overlay\"\n  else: \".build/normal-overlay\"\nmkDir(overlayDir)\nwriteFile(overlayDir / \"ast.nim\", original & instrumentation)\npatchFile(\"compiler\", \"ast\", overlayDir / \"ast.nim\")\nwhen defined(commentTraceAst):\n  let definitions = readFile(\"/bprojs/nim_repo/compiler/astdef.nim\")\n  let traced = definitions\n    .replace(\"TSym* {.acyclic.} = object\", \"TSym* = object\")\n    .replace(\"TType* {.acyclic.} = object\", \"TType* = object\")\n    .replace(\"TNode*{.final, acyclic.} = object\", \"TNode*{.final.} = object\")\n    .replace(\"TScope* {.acyclic.} = object\", \"TScope* = object\")\n  doAssert traced != definitions\n  writeFile(overlayDir / \"astdef.nim\", traced)\n  patchFile(\"compiler\", \"astdef\", overlayDir / \"astdef.nim\")\nswitch(\"path\", \"/bprojs/nim_repo/compiler\")\nswitch(\"path\", \"/bprojs/nim_repo\")\n",
+  "note": "Comment reset and AST4 changes occur only in probe-generated overlay modules; canonical ast.nim and astdef.nim remain unchanged.",
+  "completed_at": "2026-11-13T16:11:19.250697+00:00",
+  "canonical_ast_unchanged": true,
+  "canonical_astdef_unchanged": true,
+  "summary": [
+    {
+      "variant": "refc",
+      "mode": "retain",
+      "initialOccupied": 118224,
+      "firstOccupied": 879536,
+      "lastOccupied": 4302288,
+      "growthAfterFirst": 3422752,
+      "meanGrowthPerAdditionalLifetime": 311159.3,
+      "lastCommentEntries": 16329,
+      "lastCommentBytes": 2081165,
+      "lastRssKiB": 26012
+    },
+    {
+      "variant": "refc",
+      "mode": "reset",
+      "initialOccupied": 118224,
+      "firstOccupied": 521824,
+      "lastOccupied": 558704,
+      "growthAfterFirst": 36880,
+      "meanGrowthPerAdditionalLifetime": 3352.7,
+      "lastCommentEntries": 0,
+      "lastCommentBytes": 0,
+      "lastRssKiB": 22388
+    },
+    {
+      "variant": "orc",
+      "mode": "retain",
+      "initialOccupied": 28240,
+      "firstOccupied": 7465696,
+      "lastOccupied": 86551248,
+      "growthAfterFirst": 79085552,
+      "meanGrowthPerAdditionalLifetime": 7189595.6,
+      "lastCommentEntries": 17482,
+      "lastCommentBytes": 2233997,
+      "lastRssKiB": 100860
+    },
+    {
+      "variant": "orc",
+      "mode": "reset",
+      "initialOccupied": 28240,
+      "firstOccupied": 7118832,
+      "lastOccupied": 82946096,
+      "growthAfterFirst": 75827264,
+      "meanGrowthPerAdditionalLifetime": 6893387.6,
+      "lastCommentEntries": 0,
+      "lastCommentBytes": 0,
+      "lastRssKiB": 97564
+    },
+    {
+      "variant": "orc-ast4",
+      "mode": "retain",
+      "initialOccupied": 28240,
+      "firstOccupied": 3999424,
+      "lastOccupied": 44411920,
+      "growthAfterFirst": 40412496,
+      "meanGrowthPerAdditionalLifetime": 3673863.3,
+      "lastCommentEntries": 17323,
+      "lastCommentBytes": 2202796,
+      "lastRssKiB": 63580
+    },
+    {
+      "variant": "orc-ast4",
+      "mode": "reset",
+      "initialOccupied": 28240,
+      "firstOccupied": 3652560,
+      "lastOccupied": 40840256,
+      "growthAfterFirst": 37187696,
+      "meanGrowthPerAdditionalLifetime": 3380699.6,
+      "lastCommentEntries": 0,
+      "lastCommentBytes": 0,
+      "lastRssKiB": 61580
+    }
+  ],
+  "scope_note": "The reset comparison removes comments belonging to live as well as dead nodes and is a diagnostic isolation experiment, not a safe disposal implementation. It is an upper bound on savings from reclaiming only dead-node entries.",
+  "reproduction_config_check": {
+    "argv": [
+      "/bprojs/nim_repo/bin/nim-upstream",
+      "dump",
+      "--hints:off",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "-d:commentTraceAst",
+      "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention/lifetimes.nim"
+    ],
+    "cwd": "/bprojs/nim_repo/pedro_notes/validation/2026-11-13/comment-retention",
+    "returncode": 0,
+    "cycle_flag_present": true,
+    "passed": true,
+    "stdout": "-- list of currently defined symbols --\nnimHasWarningAmbiguousLink\nnimHasGenericsOpenSym3\nnimHasHintAll\nnimHasstrictFuncs\nnimHasWarningFileChanged\nnimHasWarningIndexCheck\nnimHasWarningProveIndex\nnimUseStrictDefs\nnimHasWarningHoleEnumConv\nnimHasWarningResultShadowed\nnimHasSystemRaisesDefect\nnimHastypeBoundOps\nnimHascaseStmtMacros\nnimHasHintLink\nnimlocks\nnimHascompiletimeFFI\nnimNewDot\nnimHasWarningLockLevel\nnimHasDeclaredLocs\nnimHasHintExpandMacro\nnimHasWarningFieldXNotSupported\nnimHasJsBigIntBackend\nnimHasHintPattern\nnimHasWarningEffect\nnimHasparallel\nnimHasEffectsOf\nnimHasWarningProveField\nnimHasHintQuitCalled\nnimHasHintSuccess\nnimNewRuntime\nnimHasviews\nnimHasWarningGlobalVarConstructorTemporary\nnimHasWarningCannotOpenFile\nnimNoNilSeqs2\nnimHasEnsureMove\nnimCompilerCycleTracking\nnimIncrSeqV3\nnimHasHintAsError\nnimNoNil\nnimHasWarningAnyEnumConv\nnimHasWarningImplicitDefaultValue\nnimHasQuirky\nnimHasHintDuplicateModuleImport\nnimcomputedgoto\nnimHasvtables\nnimHasWarningUnnamedBreak\nnimHasNilChecks\nnimDoesntTrackDefects\nnimHasDefaultFloatRoundtrip\nnimHasPreviewDuplicateModuleError\nnimHasWarningOctalEscape\nnimHasSpellSuggest\nnimHasinferGenericTypes\nnimHasWarningUnsafeCode\nnimHasStacktracesModule\nnimHasWarningEnumConv\nnimHasHintMsgOrigin\nnimHasExceptionsQuery\nnimHasHintXCannotRaiseY\nnimToOpenArrayCString\nniminheritable\nnimHasWarningCommentXIgnored\nnimHasWarningUnsafeSetLen\nnimHasCppDefine\nnimHasWarningLongLiterals\nnimHasHintName\nnimNoNilSeqs\nnimbabel\nnimHasHintExec\nnimHasDeclaredMagic\nnimHasGenericsOpenSym2\nnimAllowNonVarDestructor\nnimAshr\nnimKnowsNimvm\nnimSymKind\nnimHasWarningEachIdentIsTuple\nnimErrorProcCanHaveBody\nnimHascallOperator\nnimGenericInOutFlags\nnimHasWarningCycleCreated\nnimVmEqIdent\nnimHasNoReturnError\nnimHasIsNamedTuple\nnimNewShiftOps\nnimHasWarningUnknownNotes\nnimHasDefineAliases\nnimHasDefault\nnimHasWarningGcUnsafe\nnimHasHintDependency\nnimHasUnifiedTuple\nnimHasInstantiationOfInMacro\nnimHasstrictDefs\nnimHasWarningLanguageXNotSupported\nnimHasHintProcessing\nnimHasCastPragmaBlocks\nnimAlignPragma\nnimHasHintSource\nnimHasgenericsOpenSym\nnimHasHintCC\nnimHasCallsitePragma\nnimHasLentIterators\nnimHasWarningUnreachableCode\nnimHascodeReordering\nnimHasGenericDefine\nnimrequiresnimframe\nnimUncheckedArrayTyp\nnimHasHintExtendedContext\nnimHasDragonBox\nnimHasJsNoLambdaLifting\nnimHasHintConvFromXtoItselfNotNeeded\nnimHasWarningImplicitCyclicImport\nnimHasOutParams\nnimHasNolineTooLong\nnimHasRunnableExamples\nnimHasopenSym\nnimHasWarningCannotOpen\nnimHasWarningBrokenLink\nnimHasWarningUser\nnimHasHintConvToBaseNotNeeded\nnimHasCastExtendedVm\nnimparsebiggestfloatmagic\nnimnewshared\nnimHasWarnCastSizes\ncommentTraceAst\nnimHasWarningIgnoredSymbolInjection\nnimHasWarningInvalidCmpOp\nnimHasWarningwarnRstStyle\nnimHasHintProcessingStmt\nnimHasHintExprAlwaysX\nnimHasSymOwnerInMacro\nnimArrIdx\nnimFixedForwardGeneric\nnimHasunicodeOperators\nnimHasWarningCaseTransition\nnimHasHintUnknownRaises\nnimHasCursor\nnimHasIterable\nnimHasEnforceNoRaises\nnimHasWarningObservableStores\nnimHasdynamicBindSym\nnimHasInvariant\nnimHasWarningDotLikeOps\nnimHasnotnil\nnimHasHintGCStats\nnimHasCstringCase\nnimHasWarningGcUnsafe2\nnimHasWarningUnusedImport\nnimHasSetLengthSeqUninitMagic\nnimunion\nnimHasWarnUnnamedBreak\nnimHasWarnBareExcept\nnimHasWarningInheritFromException\nnimHashOrdinalFixed\nnimNewIntegerOps\nnimHasownedRefs\nnimHasHotCodeReloading\nnimHasWarningXIsNeverRead\nnimHasWarningUnknownMagic\nnimHasFieldCustomPragmas\nnimHasHintSuccessX\nnimHasdestructor\nnimHasstrictEffects\nnimHasWarningStmtListLambda\nnimHasHintUser\nnimDistros\nnimNotNil\nnimHasWarningXmightNotBeenInit\nnimHasDup\nnimHasImplicitRangeConversion\nnim_compiler\nnimHasWarningDeprecated\nnimNoArrayToCstringConversion\nnimnode\nnimHasHintStackTrace\nnimHasUserErrors\nnimHasWarningAboveMaxSizeSet\nnimHasHintDeclaredLoc\nnimHasWarnStdPrefix\nnimeffects\nnimHasWarningWriteToForeignHeap\nnimHasvmopsDanger\nnimHasflexibleOptionalParams\nnimHasWarningProveInit\nnimHasCustomLiterals\nnimVersion\nnimNoZeroExtendMagic\nc\nnimHasNilSeqs\nnimHasNonZeroDefaultTrait\nnimHasWarningTypelessParam\nnimHasSendable\nnimFixedOwned\nnimHasWarningUseBase\nnimNewTypedesc\nnimHasWarningSystemRangeConversion\nnimHasWarningGcMem\nnimHasHintCondTrue\nnimHasHintGlobalVar\nnimHasWarningPtrToCstringConv\nnimHasWarningSmallLshouldNotBeUsed\ngcc\nnimHasoverloadableEnums\nnimHasHintCodeBegin\nnimHasWarningConfigDeprecated\nnimHasTypeof\nnimHasWarningStdPrefix\nnimHasWarningResultUsed\nnimHasWarningDestructor\nnimtypedescfixed\nnimHasTopDownInference\nnimHasHintCondFalse\nnimHasChecksums\nnimmixin\nnimHasHintUserRaw\nnimHasWarningUninit\nnimNoZeroTerminator\nnimHasHintCodeEnd\nnimHasWarningCastSizes\nnimHasStacktraceMsgs\nnimMacrosSizealignof\nnimHasWarningUnknownSubstitutionX\nnimHasUsed\nnimHasalignOf\nnimHasTrace\nnimnomagic64\nnimHasTemplateRedefinitionPragma\nnimHasWarningCStringConv\nnimHasHintXDeclaredButNotUsed\nnimHasstrictCaseObjects\nnimHasHintPerformance\nnimHasStyleChecks\nnimHasSignatureHashInMacro\nnimVmExportFixed\nnimMacrosGetNodeId\nnimHasWarningImplicitTemplateRedefinition\nnimHasWarningBareExcept\nnimHasEffectTraitsModule\nnimHasWarningUnsafeDefault\nnimHasforLoopMacros\nnimHasWarningUnreachableElse\nnimHasWarningImplicitRangeConversion\nnimHasWarningRedefinitionOfLabel\nnimvarargstyped\nnimHasWarningSpacing\nnimHasstrictNotNil\nnimHasHintConf\nnimhygiene\nnimHasWarningUnusedImportdoc\nnimHasdotOperators\nnimHasHintPath\nnimHasWarningAsError\nnimHasTypeofVoid\nnimHasXorSet\nnimHasWarningStrictNotNil\nnimHasSinkInference\n-- end of list --\n",
+    "stderr": "/bprojs/nim_repo\n/bprojs/nim_repo/compiler\n/ext/bulk/compress/projs/nim_repo/lib/pure\n/ext/bulk/compress/projs/nim_repo/lib/core\n/ext/bulk/compress/projs/nim_repo/lib/arch\n/ext/bulk/compress/projs/nim_repo/lib/pure/unidecode\n/ext/bulk/compress/projs/nim_repo/lib/js\n/ext/bulk/compress/projs/nim_repo/lib/posix\n/ext/bulk/compress/projs/nim_repo/lib/windows\n/ext/bulk/compress/projs/nim_repo/lib/wrappers/linenoise\n/ext/bulk/compress/projs/nim_repo/lib/wrappers\n/ext/bulk/compress/projs/nim_repo/lib/impure\n/ext/bulk/compress/projs/nim_repo/lib/pure/concurrency\n/ext/bulk/compress/projs/nim_repo/lib/pure/collections\n/ext/bulk/compress/projs/nim_repo/lib/deprecated/pure\n/ext/bulk/compress/projs/nim_repo/lib/deprecated/core\n/ext/bulk/compress/projs/nim_repo/lib\n/ext/bulk/compress/projs/nim_repo/lib\n/ext/bulk/compress/projs/nim_repo/lib\n",
+    "config_sha256": "a5e352f445f800e0d9e284a4ab1d3f2ea3bab0bff8f23d1c856f3e8f5e4d4c0b",
+    "note": "Configuration-only check after the fork gained its explicit cycle-tracking opt-in; no new runtime measurement."
+  }
+}

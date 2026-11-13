@@ -33,9 +33,10 @@ ambiguity error. The reverse CLI order is an observed insertion behavior,
 not a new universal path-order promise. Diff checks and independent review
 passed. No full suite or documentation render was claimed.
 
-Current integration target: upstream `b27dcb4f7` (Nim 2.4.2), inspected on
-**2026-11-13**. Re-running the four controls and checking the integrated
-wording is **pending**.
+Fresh validation on **2026-11-13** with upstream `b27dcb4f7` (Nim 2.4.2)
+re-ran all four controls successfully. Their outputs exactly matched the
+table above. The integrated guide contains the corrected first-match and
+source-file wording; no resolver implementation changed.
 
 ## Evidence
 
@@ -44,3 +45,4 @@ wording is **pending**.
 - [PATH fixtures](../tooling/repros/search_path/)
 - [Source-local fixtures](../prepared_prs/import-search-order/local_source/)
 - [Original path investigation](../tooling/nimscript_paths.md)
+- [Fresh four-control validation](../validation/2026-11-13/prepared-fixes-current.json)

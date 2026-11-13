@@ -45,9 +45,13 @@ controls passed with ARC/ORC/refc. Generated C showed one destructor call per
 live queue entry. These tests used the same Nim 2.4.1 compiler with explicit
 baseline/patched `--lib` paths; no compiler bootstrap was claimed.
 
-Current integration target: upstream `b27dcb4f7` (Nim 2.4.2), inspected on
-**2026-11-13**. Latest baseline and integrated-fork validation is **pending**;
-the historical matrix is retained separately from the new results.
+Fresh validation on **2026-11-13**, using the pristine `b27dcb4f7` Nim 2.4.2
+compiler: the upstream library failed the ownership and effect regressions
+under both ARC and ORC (four expected baseline failures). The integrated
+library then passed ownership under C/C++ × ARC/ORC, the two effect checks,
+MPMC under ORC/refc, and `ttryrecv` under refc: **9/9 current checks** matched
+their expected outcomes. Explicit `--lib` paths selected the library under
+test; the compiler executable was the same in both comparisons.
 
 ## Evidence
 
@@ -55,3 +59,5 @@ the historical matrix is retained separately from the new results.
 - [Exact historic validation](../prepared_prs/channel-pending-destruction/validation-final.json)
 - [Generated-code check](../prepared_prs/channel-pending-destruction/codegen.json)
 - [Independent ownership/effect review](../prepared_prs/channel-pending-destruction/review.md)
+- [Fresh upstream failures](../validation/2026-11-13/prepared-fixes-upstream.json)
+- [Fresh integrated-library checks](../validation/2026-11-13/prepared-fixes-current.json)

@@ -1,0 +1,131 @@
+{
+  "recorded_at": "2026-11-13T16:16:13.617420+00:00",
+  "owner": "/root/capabilities",
+  "scope": "Six imported-fix notes and fresh validation; independent unwind review; bounded AST comment-retention probe and open-defect note. No staging/commit or canonical compiler source edit by this lane.",
+  "files": [
+    {
+      "path": "pedro_notes/defects/static-inference-zero-divisor.md",
+      "sha256": "f07d7ab50744d9266c51ae4308dac3a28caec021b623b3ce6fc84054443f6774"
+    },
+    {
+      "path": "pedro_notes/defects/vm-execcmdex-strings.md",
+      "sha256": "887e02d2ee21cd3c99901d1abd7ac67c87152d0f13b848d4b1d2f8f2a91b02fa"
+    },
+    {
+      "path": "pedro_notes/defects/channel-pending-destruction.md",
+      "sha256": "e514041b3183cc77a8e62b0ba5829636066ebe31e6df774857dc56d1ab0adea9"
+    },
+    {
+      "path": "pedro_notes/defects/concept-subset-specificity.md",
+      "sha256": "6fc279e40be0110271217f522600e60acf14c43cda92da51a7566b177f2cb909"
+    },
+    {
+      "path": "pedro_notes/defects/import-search-order.md",
+      "sha256": "da61d39ea6a3bb4cf1cd568f146a4722a4dbd1b70cc9797c2af1d6a46d5fb9ab"
+    },
+    {
+      "path": "pedro_notes/defects/complete-struct-abi.md",
+      "sha256": "2ff9b10c5b5cef9dff8015ae5fbc32d81664280ad3fc6f4c9426a41c0b569e2d"
+    },
+    {
+      "path": "pedro_notes/defects/ast-comment-retention.md",
+      "sha256": "eb8f83838cf366b9ebdc1733cfff6ea838a802b17e8433190ceb05c8c28ac3c8"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/prepared-fixes-upstream.json",
+      "sha256": "a87ce5f8375cbd291574c793677bef784daf3a7bd1bcda96274eb343c744fbca"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/prepared-fixes-current.json",
+      "sha256": "c5c0dd9a90f233407bab72123cf3dc31fe316b89f5d335894261002f03d383c0"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/prepared-fixes-fork.json",
+      "sha256": "ed99fafd5a4160c7247775eae668653c613148f9285b64eff368df38c5b3755f"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/prepared-fixes.md",
+      "sha256": "8aeee3ba58a5f3e54f48658d0b22a6bc8facd87704b44d746f8ed6945e2b44d8"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/focused-testament-build.json",
+      "sha256": "646317aa972d00ab1eaab833ca6ccbe423c031062520544b200258dcaaeb6e1d"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/focused-testament-startup-failure.json",
+      "sha256": "ffa82d6d58a9fb2d4b0858d6fe804783aa74ad02fb658d829ca6a4108ca1f036"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/focused-testament-summary-startup.json",
+      "sha256": "b9c18cd3394bd6ce65e462d29d0436fb8dadefe03508e322d2fcb0bae2f9734e"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/focused-testament-preflight.json",
+      "sha256": "761b9c4b3ae275aebdc4fb4132f81ccbb0b5b7ff2ece142df4847ba0cf395ee2"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/focused-testament-summary.json",
+      "sha256": "a03c29c671be0e7dca1263cc88db023c334fa4c5325afc274540ef2ec0f57dd0"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/vm-unwind-review.md",
+      "sha256": "8ef0d3b6f6f2ad1d0720d4e158b2e2892205a8a1b21cab84192c77d8bad1de0a"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/vm-comment-retention.json",
+      "sha256": "1105dff031e545328990bf91a0ff42e42450cd4369af0d8a046e1feb80a367d6"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/comment-retention/config.nims",
+      "sha256": "a5e352f445f800e0d9e284a4ab1d3f2ea3bab0bff8f23d1c856f3e8f5e4d4c0b"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/comment-retention/lifetimes.nim",
+      "sha256": "4f7e77a9876a539cff9444f37a82f4db722eb78fb7a1bf3cf570abdfa83f7a04"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/comment-retention/README.md",
+      "sha256": "4441cc93b20b94e0de235ce47ce6520eb4d45a3cb6cf2f1627e32aa251329ffd"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/testament-compilerapi.json",
+      "sha256": "f66f873669d371e8ff377b15df9eee1ab0d63af2993f3b99fc297421c26f8e38"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/testament-compilerapi-startup.json",
+      "sha256": "a617a5380ebe671d6f25bc5cabaa6ebe1d5aa12661fb88a5203be53674ac5710"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/testament-statictypes.json",
+      "sha256": "939685bc9a3b3911b68a019ce3facbde40c47af71c26b52633dd02b9f7e905ed"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/testament-statictypes-startup.json",
+      "sha256": "0493541036085f09f50295f660144ef5078353cbccfdab8d86c342ef969e9a5a"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/testament-concepts.json",
+      "sha256": "fb467c5bda82095fd0dfc6abf81ce0ee0ab7ee01a8bb9efbc255006fbb15e32b"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/testament-concepts-startup.json",
+      "sha256": "051144fb702daefcd8e7b19790fb849e5892561fc41c5107f04e3431a594f386"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/testament-macros.json",
+      "sha256": "29d7f493352f5532533a4f53a60e4bb2e9824fba0d8c56e27d6bea18b58e9b1e"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/testament-macros-startup.json",
+      "sha256": "8aaf30d446db75e5c66645b261ef8390392ac01dc24efd64e4bdf41a0201a087"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/testament-vm.json",
+      "sha256": "ed1f873d3ca45874df07149f91e36b30ec35bb573312d80d5c99698577fd53fd"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-13/testament-vm-startup.json",
+      "sha256": "d089011aec4b96928f56f8833111e75a4425cab91067d9ec13245b92c938eb3a"
+    }
+  ]
+}
