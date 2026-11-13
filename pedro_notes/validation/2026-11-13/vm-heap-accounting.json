@@ -1,0 +1,25 @@
+{
+  "upstream": "b27dcb4f70883978e984e427cc24b64eeb7c875f",
+  "beforeSourceCommit": "5d1461bd69079f76d04af0c594ba8ced7f673b2b",
+  "command": [
+    "bin/nim-upstream",
+    "c",
+    "-r",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--hints:off",
+    "--warnings:off",
+    "--nimcache:pedro_notes/.build/fork/accounting-cache",
+    "--out:pedro_notes/.build/fork/accounting-test",
+    "tests/compilerapi/tvmheapaccounting.nim"
+  ],
+  "before": {
+    "exit": 1,
+    "output": "/ext/bulk/compress/projs/nim_repo/tests/compilerapi/tvmheapaccounting.nim(14) tvmheapaccounting\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(45) failedAssertImpl\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(40) raiseAssert\n/ext/bulk/compress/projs/nim_repo/lib/system/fatal.nim(62) sysFatal\nError: unhandled exception: /ext/bulk/compress/projs/nim_repo/tests/compilerapi/tvmheapaccounting.nim(14, 3) `memory.bytesInUse == before + allocated` size=32769 accounted=32769 allocated=32784 [AssertionDefect]\nError: execution of an external program failed: '/ext/bulk/compress/projs/nim_repo/pedro_notes/.build/fork/accounting-test'\n"
+  },
+  "after": {
+    "exit": 0,
+    "output": "VM heap accounting passed\n"
+  },
+  "patchedSourceSha256": "d787ee6ead2cd1611ad36a262997a01677a7e3bf6327bd8cffa69c82c9563b12"
+}

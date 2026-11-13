@@ -235,7 +235,7 @@ proc rawHeapAlloc(m: var VmMemory; size: int): Address =
     addRegion(m, b, total, rgBigBlock)
     st[uint64](b, uint64(alignUp(size, BlockAlign)))
     st[uint64](b +! 8, StateAllocated)
-    m.bytesInUse += size
+    m.bytesInUse += alignUp(size, BlockAlign)
     return b +! BlockHeaderSize
   let (cls, bs) = sizeClass(size)
   var b = m.freeLists[cls]
