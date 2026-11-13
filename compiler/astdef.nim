@@ -17,6 +17,13 @@ when defined(nimPreviewSlimSystem):
 
 export int128
 
+when defined(nimCompilerCycleTracking):
+  # Embedders can release cyclic AST metadata with the host's cycle collector.
+  # Keep the compiler's existing allocation behavior unless explicitly enabled.
+  {.pragma: compilerAcyclic.}
+else:
+  {.pragma: compilerAcyclic, acyclic.}
+
 var nifcBackendActive* = false
   ## Set only while the per-module NIF backend codegen stage runs
   ## (`nifbackend.generateCgStage`, `cmd == cmdNifC`). It gates `newSymNode`'s
@@ -623,7 +630,7 @@ type
   TNodeSeq* = seq[PNode]
   PType* = ref TType
   PSym* = ref TSym
-  TNode*{.final, acyclic.} = object # on a 32bit machine, this takes 32 bytes
+  TNode*{.final, compilerAcyclic.} = object # on a 32bit machine, this takes 32 bytes
     when defined(useNodeIds):
       id*: int
     typField*: PType
@@ -742,7 +749,7 @@ type
 
   PInstantiation* = ref TInstantiation
 
-  TScope* {.acyclic.} = object
+  TScope* {.compilerAcyclic.} = object
     depthLevel*: int
     symbols*: TStrTable
     parent*: PScope
@@ -757,7 +764,7 @@ type
     Sealed   # complete in memory, already written to NIF file, so further mutations are not allowed
 
   PLib* = ref TLib
-  TSym* {.acyclic.} = object # Keep in sync with ast2nif.nim
+  TSym* {.compilerAcyclic.} = object # Keep in sync with ast2nif.nim
                              # Check `transitionSymKindCommon` in ast.nim when add a new field.
     itemId*: ItemId
     # proc and type instantiations are cached in the generic symbol
@@ -832,7 +839,7 @@ type
     attachedTrace,
     attachedDeepCopy
 
-  TType* {.acyclic.} = object # \
+  TType* {.compilerAcyclic.} = object # \
                               # types are identical iff they have the
                               # same id; there may be multiple copies of a type
                               # in memory!

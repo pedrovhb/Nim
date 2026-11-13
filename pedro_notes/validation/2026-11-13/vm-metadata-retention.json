@@ -1,0 +1,36 @@
+{
+  "upstreamBaseline": "b27dcb4f7",
+  "prerequisiteFix": "5d1461bd69079f76d04af0c594ba8ced7f673b2b",
+  "compiler": "bin/nim-upstream, Nim 2.4.2",
+  "fix": "Opt-in -d:nimCompilerCycleTracking removes the four AST acyclic annotations when compiling the native host; defaults and TNode.final are preserved.",
+  "actualOptInValidation": {
+    "regression": "tests/compilerapi/tvmmetadatacycles.nim",
+    "regressionCommand": "bin/nim-upstream c -r --mm:orc -d:nimCompilerCycleTracking --hints:off --skipParentCfg --skipUserCfg --nimcache:.build/cache-metadata-regression --out:.build/metadata-regression tests/compilerapi/tvmmetadatacycles.nim",
+    "regressionExitCode": 0,
+    "regressionOutput": "Compiler metadata cycles and retained values passed",
+    "defaultControl": {"command":"bin/nim-upstream c -r --mm:orc --hints:off --skipParentCfg --skipUserCfg --nimcache:.build/cache-metadata-regression-default --out:.build/metadata-regression-default tests/compilerapi/tvmmetadatacycles.nim","exitCode":1,"expectedFailure":"getOccupiedMem() <= before + 64 * 1024 assertion"},
+    "lifetimeCommand": "/bprojs/nim_repo/bin/nim-upstream c -r --mm:orc -d:nimCompilerCycleTracking --hints:off --skipParentCfg --skipUserCfg --path:/bprojs/nim_repo --nimcache:/bprojs/nim_repo/.build/cache-metadata-lifetimes --out:/bprojs/nim_repo/.build/metadata-lifetimes /bprojs/nim_repo/pedro_notes/validation/2026-11-13/vm_disposal_lifetimes.nim",
+    "lifetimeExitCode": 0,
+    "nativeOccupiedBytes": [28224,3999264,7725600,11315760,15174608,18763424,22351104,25938768,30067600,33655280,37243280,40831424,44419504],
+    "rssKiB": [5136,29476,32820,37188,41956,45388,50012,51728,55836,59700,62980,67944,70120]
+  },
+  "combinedCommentControl": {"ast4RetainAfter12":44411920,"ast4ResetAfter12":40840256,"source":"vm-comment-retention.json","note":"Comment reset is an isolation experiment that invalidates comments on retained nodes; no global reset is part of the fix."},
+  "note": "Historical lifetimeControls used scratch module overlays without changing the checkout's AST annotations. actualOptInValidation separately records the implemented canonical flag. Native-byte arrays are indexed by completed lifetimes 0 through 12; every sample follows dropping local references and GC_fullCollect.",
+  "minimalSymbolTypeCycles": {
+    "count": 10000,
+    "baselineOrc": {"before":0,"after":3360128,"exitCode":0},
+    "twoTypeTracingOrc": {"before":0,"after":128,"exitCode":0}
+  },
+  "lifetimeControls": [
+    {"name":"ORC disposal only", "switches":["--mm:orc"], "nativeOccupiedBytes":[28224,7465552,14704208,21807312,29180736,36283856,43386944,50490032,58133792,65236944,72340032,79443120,86546208]},
+    {"name":"ORC reset process-global decoder", "switches":["--mm:orc","-d:vmResetProgram"], "nativeOccupiedBytes":[28224,7268640,14507360,21610800,28984560,36088016,43191440,50294864,57938960,65042448,72145872,79249296,86352720]},
+    {"name":"ORC trace TSym and TType", "switches":["--mm:orc","-d:vmCycleProbe","-d:vmCycleTypesOnly"], "nativeOccupiedBytes":[28224,7463328,14698304,21798064,29168064,36267760,43367424,50467088,58107424,65207152,72306816,79406480,86506144]},
+    {"name":"ORC trace four astdef types", "switches":["--mm:orc","-d:vmCycleProbe"], "nativeOccupiedBytes":[28224,3999280,7725920,11315264,15173232,18760640,22347168,25934576,30061984,33650880,37237264,40823792,44411024]},
+    {"name":"ORC four astdef types and nine GC passes", "switches":["--mm:orc","-d:vmCycleProbe","-d:vmRepeatedCollection"], "nativeOccupiedBytes":[28224,3999280,7725920,11315264,15173232,18760640,22347168,25934576,30061984,33650880,37237264,40823792,44411024]},
+    {"name":"ORC four astdef types and native setjmp exceptions", "switches":["--mm:orc","-d:vmCycleProbe","--exceptions:setjmp"], "nativeOccupiedBytes":[28224,3999280,7725920,11315264,15173232,18760640,22347168,25934576,30061984,33650880,37237264,40823792,44411024]},
+    {"name":"ORC add semantic contexts", "switches":["--mm:orc","-d:vmCycleProbe","-d:vmCycleContexts"], "nativeOccupiedBytes":[28224,3999280,7725968,11313792,15172880,18761248,22351216,25938816,30066688,33655184,37243744,40832240,44420512]},
+    {"name":"ORC remove all compiler acyclic annotations", "switches":["--mm:orc","-d:vmCycleProbe","-d:vmCycleContexts","-d:vmAllCycles"], "nativeOccupiedBytes":[28224,3999280,7722464,11312064,15170976,18758256,22346016,25933168,30061360,33648576,37235792,40822944,44410160]},
+    {"name":"refc trace four astdef types", "switches":["--mm:refc","-d:vmCycleProbe"], "nativeOccupiedBytes":[118160,885456,1270128,1536000,2001776,2244192,2513120,2747920,3385552,3662784,3883152,4105552,4318784]}
+  ],
+  "interpretation": "The acyclic annotations suppress collection of actual AST metadata cycles under ORC. Tracing the four astdef types cuts this workload's retained native memory by about 42 MB after 12 lifetimes, but about 44 MB remains. More annotations, more collection passes, or resetting the global decoder do not explain the remaining bulk. This is a confirmed partial cause, not a complete constant-memory lifecycle fix."
+}
