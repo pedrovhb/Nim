@@ -326,6 +326,8 @@ proc deepAliases(dest, ri: PNode): bool =
   else:
     return aliases(dest, ri) != no
 
+proc genWasMoved(c: var Con, n: PNode): PNode
+
 proc genSink(c: var Con; s: var Scope; dest, ri: PNode; flags: set[MoveOrCopyFlag] = {}): PNode =
   if (c.inLoopCond == 0 and (isFullyUnpackedTuple(dest) or IsDecl in flags or
       (isAnalysableFieldAccess(dest, c.owner) and isFirstWrite(dest, c)))) or
@@ -347,13 +349,25 @@ proc genSink(c: var Con; s: var Scope; dest, ri: PNode; flags: set[MoveOrCopyFla
       # reads of `dest` and all exceptions happen before the destruction.
       result = newNodeI(nkStmtList, dest.info)
       var constr = copyNode(ri)
+      var stagedOwnedFields: seq[PNode] = @[]
       constr.add ri[0]
       for i in 1..<ri.len:
         let it = ri[i]
         # an inert value like `default(T)` is constructed in place: a
         # temporary for a huge field overflows the stack (bug #26707)
         if it.kind == nkExprColonExpr and not isInertValue(it[1]):
-          let tmp = c.getTemp(s, it[1].typ, it[1].info, needsInit = false)
+          let ownsField = hasDestructor(c, it[1].typ)
+          let tmp = c.getTemp(s, it[1].typ, it[1].info, needsInit = ownsField)
+          if ownsField:
+            # These owners are created after sempass2's volatility analysis.
+            if c.graph.config.exc == excSetjmp:
+              tmp.sym.incl sfVolatile
+            # A later field can raise before ownership reaches the destination.
+            # Initialize every staged owner so the scope cleanup is safe even
+            # when evaluation stops before this particular field is reached.
+            s.final.add c.genDestroy(tmp)
+            s.needsTry = true
+            stagedOwnedFields.add tmp
           result.add newTree(nkFastAsgn, tmp, it[1])
           let field = shallowCopy(it)
           for j in 0..<it.len: field[j] = it[j]
@@ -363,6 +377,8 @@ proc genSink(c: var Con; s: var Scope; dest, ri: PNode; flags: set[MoveOrCopyFla
           constr.add it
       result.add c.genDestroy(dest)
       result.add newTree(nkFastAsgn, dest, constr)
+      for tmp in stagedOwnedFields:
+        result.add c.genWasMoved(tmp)
     elif op != nil:
       result = c.genOp(t, attachedSink, dest, ri)
       result.add ri

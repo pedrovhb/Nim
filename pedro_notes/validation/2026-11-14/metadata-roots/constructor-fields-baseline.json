@@ -1,0 +1,44 @@
+[
+  {
+    "compiler": "upstream",
+    "command": [
+      "/bprojs/nim_repo/bin/nim-upstream",
+      "c",
+      "-d:release",
+      "--lib:/bprojs/nim_repo/lib",
+      "--mm:orc",
+      "--skipParentCfg",
+      "--skipUserCfg",
+      "--hints:off",
+      "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-constructor-upstream",
+      "--out:/bprojs/nim_repo/.build/metadata-roots/constructor-upstream",
+      "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/metadata-roots/constructor_fields.nim"
+    ],
+    "compileExit": 0,
+    "compileStderr": "",
+    "runExit": 1,
+    "stdout": "{\"destroyedOld\":1,\"destroyedStaged\":0}\n",
+    "stderr": "fatal.nim(62)            sysFatal\nError: unhandled exception: constructor_fields.nim(25, 1) `destroyed[1] == 1 and destroyed[2] == 1`  [AssertionDefect]\n"
+  },
+  {
+    "compiler": "return-fix",
+    "command": [
+      "/bprojs/nim_repo/.build/metadata-roots/nim-return-fix",
+      "c",
+      "-d:release",
+      "--lib:/bprojs/nim_repo/lib",
+      "--mm:orc",
+      "--skipParentCfg",
+      "--skipUserCfg",
+      "--hints:off",
+      "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-constructor-return-fix",
+      "--out:/bprojs/nim_repo/.build/metadata-roots/constructor-return-fix",
+      "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/metadata-roots/constructor_fields.nim"
+    ],
+    "compileExit": 0,
+    "compileStderr": "/bprojs/nim_repo/.build/metadata-roots/cache-constructor-return-fix/@plib@ssystem@sexceptions.nim.c:184:303: warning: initialization discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  184 | N_LIB_PRIVATE TNimTypeV2 NTIv2__eRxAAnGpyqjQX0CZ31wXQA_ = {.destructor = ((void*) rttiDestroy_u0__OOZOOZOOZOOZlibZsystemZexceptions), .size = sizeof(tyObject_OverflowDefect__eRxAAnGpyqjQX0CZ31wXQA), .align = ((NI16) NIM_ALIGNOF(tyObject_OverflowDefect__eRxAAnGpyqjQX0CZ31wXQA)), .depth = 4, .display = TM__TzI3paKQY09cLjc9cmCvur3A_2, .traceImpl = ((void*) rttiTrace_u0__OOZOOZOOZOOZlibZsystemZexceptions), .flags = 0};\n      |                                                                                                                                                                                                                                                                                                               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-constructor-return-fix/@plib@ssystem@sexceptions.nim.c:186:303: warning: initialization discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  186 | N_LIB_PRIVATE TNimTypeV2 NTIv2__Ioc1jY9aG9cfcV6aUzXQyouQ_ = {.destructor = ((void*) rttiDestroy_u1__OOZOOZOOZOOZlibZsystemZexceptions), .size = sizeof(tyObject_RangeDefect__Ioc1jY9aG9cfcV6aUzXQyouQ), .align = ((NI16) NIM_ALIGNOF(tyObject_RangeDefect__Ioc1jY9aG9cfcV6aUzXQyouQ)), .depth = 3, .display = TM__TzI3paKQY09cLjc9cmCvur3A_3, .traceImpl = ((void*) rttiTrace_u1__OOZOOZOOZOOZlibZsystemZexceptions), .flags = 0};\n      |                                                                                                                                                                                                                                                                                                               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-constructor-return-fix/@plib@ssystem@sexceptions.nim.c:188:306: warning: initialization discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  188 | N_LIB_PRIVATE TNimTypeV2 NTIv2__9cCaoavhh9asD7lv9aV7T7QXw_ = {.destructor = ((void*) rttiDestroy_u2__OOZOOZOOZOOZlibZsystemZexceptions), .size = sizeof(tyObject_IndexDefect__9cCaoavhh9asD7lv9aV7T7QXw), .align = ((NI16) NIM_ALIGNOF(tyObject_IndexDefect__9cCaoavhh9asD7lv9aV7T7QXw)), .depth = 3, .display = TM__TzI3paKQY09cLjc9cmCvur3A_4, .traceImpl = ((void*) rttiTrace_u2__OOZOOZOOZOOZlibZsystemZexceptions), .flags = 0};\n      |                                                                                                                                                                                                                                                                                                                  ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-constructor-return-fix/@plib@ssystem@sexceptions.nim.c:190:305: warning: initialization discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  190 | N_LIB_PRIVATE TNimTypeV2 NTIv2__tCForxSPVATLcULDCyKDuw_ = {.destructor = ((void*) rttiDestroy_u3__OOZOOZOOZOOZlibZsystemZexceptions), .size = sizeof(tyObject_AssertionDefect__tCForxSPVATLcULDCyKDuw), .align = ((NI16) NIM_ALIGNOF(tyObject_AssertionDefect__tCForxSPVATLcULDCyKDuw)), .depth = 3, .display = TM__TzI3paKQY09cLjc9cmCvur3A_5, .traceImpl = ((void*) rttiTrace_u3__OOZOOZOOZOOZlibZsystemZexceptions), .flags = 0};\n      |                                                                                                                                                                                                                                                                                                                 ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-constructor-return-fix/@plib@ssystem@sexceptions.nim.c:192:298: warning: initialization discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  192 | N_LIB_PRIVATE TNimTypeV2 NTIv2__xeJ9aeb3mSXplKwQleaE6qg_ = {.destructor = ((void*) rttiDestroy_u4__OOZOOZOOZOOZlibZsystemZexceptions), .size = sizeof(tyObject_ValueError__xeJ9aeb3mSXplKwQleaE6qg), .align = ((NI16) NIM_ALIGNOF(tyObject_ValueError__xeJ9aeb3mSXplKwQleaE6qg)), .depth = 3, .display = TM__TzI3paKQY09cLjc9cmCvur3A_6, .traceImpl = ((void*) rttiTrace_u4__OOZOOZOOZOOZlibZsystemZexceptions), .flags = 0};\n      |                                                                                                                                                                                                                                                                                                          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-constructor-return-fix/@plib@ssystem@sexceptions.nim.c:194:300: warning: initialization discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  194 | N_LIB_PRIVATE TNimTypeV2 NTIv2__Vi9boPY7jHEMq07moQRrQ3A_ = {.destructor = ((void*) rttiDestroy_u5__OOZOOZOOZOOZlibZsystemZexceptions), .size = sizeof(tyObject_FieldDefect__Vi9boPY7jHEMq07moQRrQ3A), .align = ((NI16) NIM_ALIGNOF(tyObject_FieldDefect__Vi9boPY7jHEMq07moQRrQ3A)), .depth = 3, .display = TM__TzI3paKQY09cLjc9cmCvur3A_7, .traceImpl = ((void*) rttiTrace_u5__OOZOOZOOZOOZlibZsystemZexceptions), .flags = 0};\n      |                                                                                                                                                                                                                                                                                                            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n",
+    "runExit": 1,
+    "stdout": "{\"destroyedOld\":1,\"destroyedStaged\":0}\n",
+    "stderr": "fatal.nim(62)            sysFatal\nError: unhandled exception: constructor_fields.nim(25, 1) `destroyed[1] == 1 and destroyed[2] == 1`  [AssertionDefect]\n"
+  }
+]
