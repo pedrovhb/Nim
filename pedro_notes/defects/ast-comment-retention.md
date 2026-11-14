@@ -1,8 +1,10 @@
 # AST comment storage outlives collected nodes
 
-**Status: confirmed retention; no production comment-storage fix in this
-change set.** The isolated reset below is a diagnostic experiment and is not
-an implementation of interpreter disposal.
+**Status: confirmed retention in the default side-table representation.**
+The later [node-owned comment option](ast-comment-ownership.md) provides a
+production ownership correction for embedding hosts. The historical reset
+measurements below remain diagnostic experiments, not an implementation of
+interpreter disposal.
 
 ## Source ownership
 

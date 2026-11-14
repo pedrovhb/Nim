@@ -1,0 +1,50 @@
+{
+  "recordedUtc": "2026-11-14T01:09:40.968256+00:00",
+  "status": "code and evidence frozen; no staging or commits by this lane",
+  "files": [
+    {
+      "path": "compiler/ast.nim",
+      "sha256": "7da5f070cde63e6e9af5e88486d1083dfa5458d0fb61b8520357aabaaebf7cdc"
+    },
+    {
+      "path": "compiler/astdef.nim",
+      "sha256": "883d1a6744646e147ac7d488553ec4f84590c6cb5ae80615fa6193029f43a5a9"
+    },
+    {
+      "path": "tests/compilerapi/tvmcommentownership.nim",
+      "sha256": "f4e4195c3e8456f4eac9006b1e0e01fefb0cd1422d0fae575028dac5042dce60"
+    },
+    {
+      "path": "pedro_notes/defects/ast-comment-ownership.md",
+      "sha256": "e34600d13dc8a344514917001db2513859ac65f30acb3e2e52f73d3ca3e6b292"
+    },
+    {
+      "path": "pedro_notes/defects/ast-comment-retention.md",
+      "sha256": "accd2ae06710a9f4d8c3a5a96da936138054fe9d93238cc2b6b11fecfd509f03"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/comment-ownership/config.nims",
+      "sha256": "51858d3529f1fc5fe860e9d34b24d9279a50fc9af303ad29321abf3c3dde4f88"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/comment-ownership/measure.nim",
+      "sha256": "f7bb746320fbcad6ab494f707a707561f61598ed71df3707a3ad57868a28cbfe"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/comment-ownership/README.md",
+      "sha256": "0e608020fd55149b127b81b248a5bc320f161a30a907304a389ad40e2e7a706b"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/comment-ownership/results.json",
+      "sha256": "5808bfa68231992aad9f0a99d912ad839bd29803724051e0cd797561016a8f2b"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/comment-ownership/measurements.json",
+      "sha256": "8a17879a7276c3f10d696ebad25055a35cd8342097e58a87c35da093906c114c"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/comment-ownership/default-control.json",
+      "sha256": "ed4b509e2ebb66e085a17de7f6df72cbbaddf89864c4075db5216ba5812157da"
+    }
+  ]
+}

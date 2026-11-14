@@ -1,0 +1,487 @@
+{
+  "recordedUtc": "2026-11-14T00:50:06.335502+00:00",
+  "sourceHashes": {
+    "compiler/ast.nim": "8fb3579960d24df35cc5ee18277dea8efee89f2daf7cae8c0fc57d00be8c0bc2",
+    "compiler/astdef.nim": "c5a3c242c8ccbe2dcb96d2f6e730b84b20b608ebea399d718661709c10e4162b",
+    "pedro_notes/validation/2026-11-14/comment-ownership/measure.nim": "d1f6fef983a2b28a70a9c10c7909d6908b1626826774360e63da810ab8391ed8"
+  },
+  "variants": [
+    {
+      "variant": "orc-table",
+      "command": [
+        "bin/nim",
+        "c",
+        "-d:release",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--warnings:off",
+        "--parallelBuild:2",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-orc-table-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-orc-table",
+        "--mm:orc",
+        "pedro_notes/validation/2026-11-14/comment-ownership/measure.nim"
+      ],
+      "startedUtc": "2026-11-14T00:50:06.335843+00:00",
+      "buildExit": 0,
+      "buildOutput": "",
+      "runExit": 0,
+      "output": "{\"experiment\":\"nodes\",\"ownedComments\":false,\"cycleTracking\":false,\"memoryManager\":\"orc\",\"nodeSizeBytes\":40,\"samples\":[{\"completed\":0,\"nativeOccupiedBytes\":20848},{\"completed\":1,\"nativeOccupiedBytes\":4751728},{\"completed\":2,\"nativeOccupiedBytes\":4751728},{\"completed\":3,\"nativeOccupiedBytes\":4751728},{\"completed\":4,\"nativeOccupiedBytes\":4751728},{\"completed\":5,\"nativeOccupiedBytes\":4751728},{\"completed\":6,\"nativeOccupiedBytes\":4751728},{\"completed\":7,\"nativeOccupiedBytes\":4751728},{\"completed\":8,\"nativeOccupiedBytes\":4751728},{\"completed\":9,\"nativeOccupiedBytes\":4751728},{\"completed\":10,\"nativeOccupiedBytes\":4751728},{\"completed\":11,\"nativeOccupiedBytes\":4751728},{\"completed\":12,\"nativeOccupiedBytes\":4751728}],\"note\":\"fresh process, fixed-size sample array, GC_fullCollect after local references leave scope; native occupied bytes, not RSS\"}\n",
+      "result": {
+        "experiment": "nodes",
+        "ownedComments": false,
+        "cycleTracking": false,
+        "memoryManager": "orc",
+        "nodeSizeBytes": 40,
+        "samples": [
+          {
+            "completed": 0,
+            "nativeOccupiedBytes": 20848
+          },
+          {
+            "completed": 1,
+            "nativeOccupiedBytes": 4751728
+          },
+          {
+            "completed": 2,
+            "nativeOccupiedBytes": 4751728
+          },
+          {
+            "completed": 3,
+            "nativeOccupiedBytes": 4751728
+          },
+          {
+            "completed": 4,
+            "nativeOccupiedBytes": 4751728
+          },
+          {
+            "completed": 5,
+            "nativeOccupiedBytes": 4751728
+          },
+          {
+            "completed": 6,
+            "nativeOccupiedBytes": 4751728
+          },
+          {
+            "completed": 7,
+            "nativeOccupiedBytes": 4751728
+          },
+          {
+            "completed": 8,
+            "nativeOccupiedBytes": 4751728
+          },
+          {
+            "completed": 9,
+            "nativeOccupiedBytes": 4751728
+          },
+          {
+            "completed": 10,
+            "nativeOccupiedBytes": 4751728
+          },
+          {
+            "completed": 11,
+            "nativeOccupiedBytes": 4751728
+          },
+          {
+            "completed": 12,
+            "nativeOccupiedBytes": 4751728
+          }
+        ],
+        "note": "fresh process, fixed-size sample array, GC_fullCollect after local references leave scope; native occupied bytes, not RSS"
+      },
+      "finishedUtc": "2026-11-14T00:50:16.902776+00:00"
+    },
+    {
+      "variant": "orc-owned",
+      "command": [
+        "bin/nim",
+        "c",
+        "-d:release",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--warnings:off",
+        "--parallelBuild:2",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-orc-owned-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-orc-owned",
+        "--mm:orc",
+        "-d:nimCompilerOwnedComments",
+        "pedro_notes/validation/2026-11-14/comment-ownership/measure.nim"
+      ],
+      "startedUtc": "2026-11-14T00:50:16.903243+00:00",
+      "buildExit": 0,
+      "buildOutput": "",
+      "runExit": 0,
+      "output": "{\"experiment\":\"nodes\",\"ownedComments\":true,\"cycleTracking\":false,\"memoryManager\":\"orc\",\"nodeSizeBytes\":64,\"samples\":[{\"completed\":0,\"nativeOccupiedBytes\":20848},{\"completed\":1,\"nativeOccupiedBytes\":20848},{\"completed\":2,\"nativeOccupiedBytes\":20848},{\"completed\":3,\"nativeOccupiedBytes\":20848},{\"completed\":4,\"nativeOccupiedBytes\":20848},{\"completed\":5,\"nativeOccupiedBytes\":20848},{\"completed\":6,\"nativeOccupiedBytes\":20848},{\"completed\":7,\"nativeOccupiedBytes\":20848},{\"completed\":8,\"nativeOccupiedBytes\":20848},{\"completed\":9,\"nativeOccupiedBytes\":20848},{\"completed\":10,\"nativeOccupiedBytes\":20848},{\"completed\":11,\"nativeOccupiedBytes\":20848},{\"completed\":12,\"nativeOccupiedBytes\":20848}],\"note\":\"fresh process, fixed-size sample array, GC_fullCollect after local references leave scope; native occupied bytes, not RSS\"}\n",
+      "result": {
+        "experiment": "nodes",
+        "ownedComments": true,
+        "cycleTracking": false,
+        "memoryManager": "orc",
+        "nodeSizeBytes": 64,
+        "samples": [
+          {
+            "completed": 0,
+            "nativeOccupiedBytes": 20848
+          },
+          {
+            "completed": 1,
+            "nativeOccupiedBytes": 20848
+          },
+          {
+            "completed": 2,
+            "nativeOccupiedBytes": 20848
+          },
+          {
+            "completed": 3,
+            "nativeOccupiedBytes": 20848
+          },
+          {
+            "completed": 4,
+            "nativeOccupiedBytes": 20848
+          },
+          {
+            "completed": 5,
+            "nativeOccupiedBytes": 20848
+          },
+          {
+            "completed": 6,
+            "nativeOccupiedBytes": 20848
+          },
+          {
+            "completed": 7,
+            "nativeOccupiedBytes": 20848
+          },
+          {
+            "completed": 8,
+            "nativeOccupiedBytes": 20848
+          },
+          {
+            "completed": 9,
+            "nativeOccupiedBytes": 20848
+          },
+          {
+            "completed": 10,
+            "nativeOccupiedBytes": 20848
+          },
+          {
+            "completed": 11,
+            "nativeOccupiedBytes": 20848
+          },
+          {
+            "completed": 12,
+            "nativeOccupiedBytes": 20848
+          }
+        ],
+        "note": "fresh process, fixed-size sample array, GC_fullCollect after local references leave scope; native occupied bytes, not RSS"
+      },
+      "finishedUtc": "2026-11-14T00:50:27.323836+00:00"
+    },
+    {
+      "variant": "refc-table",
+      "command": [
+        "bin/nim",
+        "c",
+        "-d:release",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--warnings:off",
+        "--parallelBuild:2",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-refc-table-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-refc-table",
+        "--mm:refc",
+        "pedro_notes/validation/2026-11-14/comment-ownership/measure.nim"
+      ],
+      "startedUtc": "2026-11-14T00:50:27.325719+00:00",
+      "buildExit": 0,
+      "buildOutput": "",
+      "runExit": 0,
+      "output": "{\"experiment\":\"nodes\",\"ownedComments\":false,\"cycleTracking\":false,\"memoryManager\":\"refc\",\"nodeSizeBytes\":32,\"samples\":[{\"completed\":0,\"nativeOccupiedBytes\":97424},{\"completed\":1,\"nativeOccupiedBytes\":4876784},{\"completed\":2,\"nativeOccupiedBytes\":7359152},{\"completed\":3,\"nativeOccupiedBytes\":7359152},{\"completed\":4,\"nativeOccupiedBytes\":7359152},{\"completed\":5,\"nativeOccupiedBytes\":7359152},{\"completed\":6,\"nativeOccupiedBytes\":7359152},{\"completed\":7,\"nativeOccupiedBytes\":7359152},{\"completed\":8,\"nativeOccupiedBytes\":7359152},{\"completed\":9,\"nativeOccupiedBytes\":7359152},{\"completed\":10,\"nativeOccupiedBytes\":7359152},{\"completed\":11,\"nativeOccupiedBytes\":7359152},{\"completed\":12,\"nativeOccupiedBytes\":7359152}],\"note\":\"fresh process, fixed-size sample array, GC_fullCollect after local references leave scope; native occupied bytes, not RSS\"}\n",
+      "result": {
+        "experiment": "nodes",
+        "ownedComments": false,
+        "cycleTracking": false,
+        "memoryManager": "refc",
+        "nodeSizeBytes": 32,
+        "samples": [
+          {
+            "completed": 0,
+            "nativeOccupiedBytes": 97424
+          },
+          {
+            "completed": 1,
+            "nativeOccupiedBytes": 4876784
+          },
+          {
+            "completed": 2,
+            "nativeOccupiedBytes": 7359152
+          },
+          {
+            "completed": 3,
+            "nativeOccupiedBytes": 7359152
+          },
+          {
+            "completed": 4,
+            "nativeOccupiedBytes": 7359152
+          },
+          {
+            "completed": 5,
+            "nativeOccupiedBytes": 7359152
+          },
+          {
+            "completed": 6,
+            "nativeOccupiedBytes": 7359152
+          },
+          {
+            "completed": 7,
+            "nativeOccupiedBytes": 7359152
+          },
+          {
+            "completed": 8,
+            "nativeOccupiedBytes": 7359152
+          },
+          {
+            "completed": 9,
+            "nativeOccupiedBytes": 7359152
+          },
+          {
+            "completed": 10,
+            "nativeOccupiedBytes": 7359152
+          },
+          {
+            "completed": 11,
+            "nativeOccupiedBytes": 7359152
+          },
+          {
+            "completed": 12,
+            "nativeOccupiedBytes": 7359152
+          }
+        ],
+        "note": "fresh process, fixed-size sample array, GC_fullCollect after local references leave scope; native occupied bytes, not RSS"
+      },
+      "finishedUtc": "2026-11-14T00:50:38.915061+00:00"
+    },
+    {
+      "variant": "refc-owned",
+      "command": [
+        "bin/nim",
+        "c",
+        "-d:release",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--warnings:off",
+        "--parallelBuild:2",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-refc-owned-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-refc-owned",
+        "--mm:refc",
+        "-d:nimCompilerOwnedComments",
+        "pedro_notes/validation/2026-11-14/comment-ownership/measure.nim"
+      ],
+      "startedUtc": "2026-11-14T00:50:38.916368+00:00",
+      "buildExit": 0,
+      "buildOutput": "",
+      "runExit": 0,
+      "output": "{\"experiment\":\"nodes\",\"ownedComments\":true,\"cycleTracking\":false,\"memoryManager\":\"refc\",\"nodeSizeBytes\":48,\"samples\":[{\"completed\":0,\"nativeOccupiedBytes\":97424},{\"completed\":1,\"nativeOccupiedBytes\":4870640},{\"completed\":2,\"nativeOccupiedBytes\":4870576},{\"completed\":3,\"nativeOccupiedBytes\":4870640},{\"completed\":4,\"nativeOccupiedBytes\":4870640},{\"completed\":5,\"nativeOccupiedBytes\":4870640},{\"completed\":6,\"nativeOccupiedBytes\":4870640},{\"completed\":7,\"nativeOccupiedBytes\":4870576},{\"completed\":8,\"nativeOccupiedBytes\":4870640},{\"completed\":9,\"nativeOccupiedBytes\":4870640},{\"completed\":10,\"nativeOccupiedBytes\":4870640},{\"completed\":11,\"nativeOccupiedBytes\":4870640},{\"completed\":12,\"nativeOccupiedBytes\":4870640}],\"note\":\"fresh process, fixed-size sample array, GC_fullCollect after local references leave scope; native occupied bytes, not RSS\"}\n",
+      "result": {
+        "experiment": "nodes",
+        "ownedComments": true,
+        "cycleTracking": false,
+        "memoryManager": "refc",
+        "nodeSizeBytes": 48,
+        "samples": [
+          {
+            "completed": 0,
+            "nativeOccupiedBytes": 97424
+          },
+          {
+            "completed": 1,
+            "nativeOccupiedBytes": 4870640
+          },
+          {
+            "completed": 2,
+            "nativeOccupiedBytes": 4870576
+          },
+          {
+            "completed": 3,
+            "nativeOccupiedBytes": 4870640
+          },
+          {
+            "completed": 4,
+            "nativeOccupiedBytes": 4870640
+          },
+          {
+            "completed": 5,
+            "nativeOccupiedBytes": 4870640
+          },
+          {
+            "completed": 6,
+            "nativeOccupiedBytes": 4870640
+          },
+          {
+            "completed": 7,
+            "nativeOccupiedBytes": 4870576
+          },
+          {
+            "completed": 8,
+            "nativeOccupiedBytes": 4870640
+          },
+          {
+            "completed": 9,
+            "nativeOccupiedBytes": 4870640
+          },
+          {
+            "completed": 10,
+            "nativeOccupiedBytes": 4870640
+          },
+          {
+            "completed": 11,
+            "nativeOccupiedBytes": 4870640
+          },
+          {
+            "completed": 12,
+            "nativeOccupiedBytes": 4870640
+          }
+        ],
+        "note": "fresh process, fixed-size sample array, GC_fullCollect after local references leave scope; native occupied bytes, not RSS"
+      },
+      "finishedUtc": "2026-11-14T00:50:50.354636+00:00"
+    }
+  ],
+  "explicitDropControls": [
+    {
+      "variant": "refc-owned-explicit",
+      "command": [
+        "bin/nim",
+        "c",
+        "-d:release",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--warnings:off",
+        "--parallelBuild:2",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-refc-owned-explicit-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-refc-owned-explicit",
+        "--mm:refc",
+        "-d:nimCompilerOwnedComments",
+        "-d:commentExplicitDrop",
+        "pedro_notes/validation/2026-11-14/comment-ownership/measure.nim"
+      ],
+      "buildExit": 0,
+      "buildOutput": "",
+      "runExit": 0,
+      "output": "{\"experiment\":\"nodes\",\"ownedComments\":true,\"explicitDrop\":true,\"cycleTracking\":false,\"memoryManager\":\"refc\",\"nodeSizeBytes\":48,\"samples\":[{\"completed\":0,\"nativeOccupiedBytes\":97424},{\"completed\":1,\"nativeOccupiedBytes\":98544},{\"completed\":2,\"nativeOccupiedBytes\":98544},{\"completed\":3,\"nativeOccupiedBytes\":98544},{\"completed\":4,\"nativeOccupiedBytes\":98544},{\"completed\":5,\"nativeOccupiedBytes\":98544},{\"completed\":6,\"nativeOccupiedBytes\":98544},{\"completed\":7,\"nativeOccupiedBytes\":98544},{\"completed\":8,\"nativeOccupiedBytes\":98544},{\"completed\":9,\"nativeOccupiedBytes\":98544},{\"completed\":10,\"nativeOccupiedBytes\":98544},{\"completed\":11,\"nativeOccupiedBytes\":98544},{\"completed\":12,\"nativeOccupiedBytes\":98544}],\"note\":\"fresh process, fixed-size sample array, GC_fullCollect after local references leave scope; native occupied bytes, not RSS\"}\n"
+    },
+    {
+      "variant": "refc-table-explicit",
+      "command": [
+        "bin/nim",
+        "c",
+        "-d:release",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--warnings:off",
+        "--parallelBuild:2",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-refc-table-explicit-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-refc-table-explicit",
+        "--mm:refc",
+        "-d:commentExplicitDrop",
+        "pedro_notes/validation/2026-11-14/comment-ownership/measure.nim"
+      ],
+      "buildExit": 0,
+      "buildOutput": "",
+      "runExit": 0,
+      "output": "{\"experiment\":\"nodes\",\"ownedComments\":false,\"explicitDrop\":true,\"cycleTracking\":false,\"memoryManager\":\"refc\",\"nodeSizeBytes\":32,\"samples\":[{\"completed\":0,\"nativeOccupiedBytes\":97424},{\"completed\":1,\"nativeOccupiedBytes\":4833584},{\"completed\":2,\"nativeOccupiedBytes\":5535216},{\"completed\":3,\"nativeOccupiedBytes\":5646000},{\"completed\":4,\"nativeOccupiedBytes\":5756784},{\"completed\":5,\"nativeOccupiedBytes\":5756784},{\"completed\":6,\"nativeOccupiedBytes\":5756784},{\"completed\":7,\"nativeOccupiedBytes\":5756784},{\"completed\":8,\"nativeOccupiedBytes\":5756784},{\"completed\":9,\"nativeOccupiedBytes\":5756784},{\"completed\":10,\"nativeOccupiedBytes\":5756784},{\"completed\":11,\"nativeOccupiedBytes\":5756784},{\"completed\":12,\"nativeOccupiedBytes\":5756784}],\"note\":\"fresh process, fixed-size sample array, GC_fullCollect after local references leave scope; native occupied bytes, not RSS\"}\n"
+    }
+  ],
+  "explicitDropProbeSha256": "cf90693df8154f84d1c44a7e36a568106069957fe23d0bb40c4d4cc4bb5ea243",
+  "finalBoxControls": [
+    {
+      "variant": "orc-box",
+      "command": [
+        "bin/nim",
+        "c",
+        "-d:release",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--warnings:off",
+        "--parallelBuild:2",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-orc-box-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-orc-box",
+        "--mm:orc",
+        "-d:nimCompilerOwnedComments",
+        "-d:commentExplicitDrop",
+        "pedro_notes/validation/2026-11-14/comment-ownership/measure.nim"
+      ],
+      "buildExit": 0,
+      "buildOutput": "",
+      "runExit": 0,
+      "output": "{\"experiment\":\"nodes\",\"ownedComments\":true,\"explicitDrop\":true,\"cycleTracking\":false,\"memoryManager\":\"orc\",\"nodeSizeBytes\":48,\"samples\":[{\"completed\":0,\"nativeOccupiedBytes\":20848},{\"completed\":1,\"nativeOccupiedBytes\":20848},{\"completed\":2,\"nativeOccupiedBytes\":20848},{\"completed\":3,\"nativeOccupiedBytes\":20848},{\"completed\":4,\"nativeOccupiedBytes\":20848},{\"completed\":5,\"nativeOccupiedBytes\":20848},{\"completed\":6,\"nativeOccupiedBytes\":20848},{\"completed\":7,\"nativeOccupiedBytes\":20848},{\"completed\":8,\"nativeOccupiedBytes\":20848},{\"completed\":9,\"nativeOccupiedBytes\":20848},{\"completed\":10,\"nativeOccupiedBytes\":20848},{\"completed\":11,\"nativeOccupiedBytes\":20848},{\"completed\":12,\"nativeOccupiedBytes\":20848}],\"note\":\"fresh process, fixed-size sample array, GC_fullCollect after local references leave scope; native occupied bytes, not RSS\"}\n"
+    },
+    {
+      "variant": "refc-box",
+      "command": [
+        "bin/nim",
+        "c",
+        "-d:release",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--noNimblePath",
+        "--hints:off",
+        "--warnings:off",
+        "--parallelBuild:2",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-refc-box-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-refc-box",
+        "--mm:refc",
+        "-d:nimCompilerOwnedComments",
+        "-d:commentExplicitDrop",
+        "pedro_notes/validation/2026-11-14/comment-ownership/measure.nim"
+      ],
+      "buildExit": 0,
+      "buildOutput": "",
+      "runExit": 0,
+      "output": "{\"experiment\":\"nodes\",\"ownedComments\":true,\"explicitDrop\":true,\"cycleTracking\":false,\"memoryManager\":\"refc\",\"nodeSizeBytes\":40,\"samples\":[{\"completed\":0,\"nativeOccupiedBytes\":97424},{\"completed\":1,\"nativeOccupiedBytes\":98544},{\"completed\":2,\"nativeOccupiedBytes\":98544},{\"completed\":3,\"nativeOccupiedBytes\":98544},{\"completed\":4,\"nativeOccupiedBytes\":98544},{\"completed\":5,\"nativeOccupiedBytes\":98544},{\"completed\":6,\"nativeOccupiedBytes\":98544},{\"completed\":7,\"nativeOccupiedBytes\":98544},{\"completed\":8,\"nativeOccupiedBytes\":98544},{\"completed\":9,\"nativeOccupiedBytes\":98544},{\"completed\":10,\"nativeOccupiedBytes\":98544},{\"completed\":11,\"nativeOccupiedBytes\":98544},{\"completed\":12,\"nativeOccupiedBytes\":98544}],\"note\":\"fresh process, fixed-size sample array, GC_fullCollect after local references leave scope; native occupied bytes, not RSS\"}\n"
+    }
+  ],
+  "finalSourceHashes": {
+    "compiler/ast.nim": "7da5f070cde63e6e9af5e88486d1083dfa5458d0fb61b8520357aabaaebf7cdc",
+    "compiler/astdef.nim": "883d1a6744646e147ac7d488553ec4f84590c6cb5ae80615fa6193029f43a5a9",
+    "pedro_notes/validation/2026-11-14/comment-ownership/measure.nim": "cf90693df8154f84d1c44a7e36a568106069957fe23d0bb40c4d4cc4bb5ea243"
+  },
+  "cyclicNodeControl": {
+    "command": [
+      "bin/nim",
+      "c",
+      "--mm:orc",
+      "-d:release",
+      "-d:nimCompilerOwnedComments",
+      "-d:nimCompilerCycleTracking",
+      "-d:commentCycleProbe",
+      "-d:commentExplicitDrop",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--noNimblePath",
+      "--hints:off",
+      "--warnings:off",
+      "--parallelBuild:2",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-orc-box-cycles-cache",
+      "--out:/bprojs/nim_repo/pedro_notes/.build/comment-ownership/measure-orc-box-cycles",
+      "pedro_notes/validation/2026-11-14/comment-ownership/measure.nim"
+    ],
+    "buildExit": 0,
+    "buildOutput": "",
+    "runExit": 0,
+    "output": "{\"experiment\":\"nodes\",\"ownedComments\":true,\"explicitDrop\":true,\"cyclicNodes\":true,\"cycleTracking\":true,\"memoryManager\":\"orc\",\"nodeSizeBytes\":48,\"samples\":[{\"completed\":0,\"nativeOccupiedBytes\":20848},{\"completed\":1,\"nativeOccupiedBytes\":20848},{\"completed\":2,\"nativeOccupiedBytes\":20848},{\"completed\":3,\"nativeOccupiedBytes\":20848},{\"completed\":4,\"nativeOccupiedBytes\":20848},{\"completed\":5,\"nativeOccupiedBytes\":20848},{\"completed\":6,\"nativeOccupiedBytes\":20848},{\"completed\":7,\"nativeOccupiedBytes\":20848},{\"completed\":8,\"nativeOccupiedBytes\":20848},{\"completed\":9,\"nativeOccupiedBytes\":20848},{\"completed\":10,\"nativeOccupiedBytes\":20848},{\"completed\":11,\"nativeOccupiedBytes\":20848},{\"completed\":12,\"nativeOccupiedBytes\":20848}],\"note\":\"fresh process, fixed-size sample array, GC_fullCollect after local references leave scope; native occupied bytes, not RSS\"}\n",
+    "probeSha256": "f7bb746320fbcad6ab494f707a707561f61598ed71df3707a3ad57868a28cbfe"
+  }
+}

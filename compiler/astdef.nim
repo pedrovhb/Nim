@@ -649,6 +649,10 @@ type
       ident*: PIdent
     else:
       sons*: TNodeSeq
+    when defined(nimCompilerOwnedComments):
+      # Comments are sparse: only commented nodes allocate the string box.
+      # The accessors replace boxes, preserving value semantics across copies.
+      commentField*: ref string
     when defined(nimsuggest):
       endInfo*: TLineInfo
 
@@ -1444,7 +1448,7 @@ proc strTableGet*(t: TStrTable, name: PIdent): PSym =
 
 # --- doc-comment bridge for the NIF serializer -------------------------------
 # `ast2nif` (the NIF reader/writer) cannot import `ast` (where the comment
-# accessor and its `gconfig.comments` side table live) because `ast` imports
+# accessors live) because `ast` imports
 # `ast2nif`. These hooks are assigned by `ast` and let the serializer carry a
 # decl's `##` doc comment across a NIF round-trip.
 var nodeCommentReader*: proc(n: PNode): string {.nimcall.}

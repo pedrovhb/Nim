@@ -533,9 +533,10 @@ proc `typ=`*(n: PNode, val: sink PType) {.inline.} =
 template nodeId(n: PNode): int = cast[int](n)
 
 type Gconfig = object
-  # we put comments in a side channel to avoid increasing `sizeof(TNode)`, which
-  # reduces memory usage given that `PNode` is the most allocated type by far.
-  comments: Table[int, string] # nodeId => comment
+  when not defined(nimCompilerOwnedComments):
+    # The normal compiler keeps comments out of its most allocated type.
+    # Embedders can opt into node-owned storage to reclaim dead-node comments.
+    comments: Table[int, string] # nodeId => comment
   useIc*: bool
 
 var gconfig {.threadvar.}: Gconfig
@@ -544,31 +545,39 @@ proc setUseIc*(useIc: bool) = gconfig.useIc = useIc
 
 proc comment*(n: PNode): string =
   if nfHasComment in n.flags:
-    # NIF-based IC doesn't serialize comments, but the comment table is keyed by
-    # the node's address (`nodeId`), which is unique among live nodes; a loaded
-    # node that carries `nfHasComment` simply has no entry here (its comment was
-    # set in another process), so `getOrDefault` safely returns "" for it while
-    # in-process VM macro nodes (e.g. newCommentStmtNode) still round-trip.
-    result = gconfig.comments.getOrDefault(n.nodeId)
+    when defined(nimCompilerOwnedComments):
+      if n.commentField != nil: result = n.commentField[]
+    else:
+      # NIF-based IC doesn't serialize ordinary AST comments. A loaded node
+      # with no process-local entry safely yields an empty comment, while
+      # in-process VM macro nodes still round-trip through this accessor.
+      result = gconfig.comments.getOrDefault(n.nodeId)
   else:
     result = ""
 
 nodeCommentReader = proc(n: PNode): string {.nimcall.} = comment(n)
 
 proc `comment=`*(n: PNode, a: string) =
-  let id = n.nodeId
-  if a.len > 0:
-    # if needed, we could periodically cleanup gconfig.comments when its size increases,
-    # to ensure only live nodes (and with nfHasComment) have an entry in gconfig.comments;
-    # for compiling compiler, the waste is very small:
-    # num calls to newNodeImpl: 14984160 (num of PNode allocations)
-    # size of gconfig.comments: 33585
-    # num of nodes with comments that were deleted and hence wasted: 3081
-    n.flags.incl nfHasComment
-    gconfig.comments[id] = a
-  elif nfHasComment in n.flags:
-    n.flags.excl nfHasComment
-    gconfig.comments.del(id)
+  when defined(nimCompilerOwnedComments):
+    if a.len > 0:
+      # Replace rather than mutate: whole-node copies can share this box.
+      # Fill it before replacing the old one, including for n.comment = n.comment.
+      let owned = new(string)
+      owned[] = a
+      n.commentField = owned
+      n.flags.incl nfHasComment
+    else:
+      # Clear even when the presence flag was removed separately.
+      n.commentField = nil
+      n.flags.excl nfHasComment
+  else:
+    let id = n.nodeId
+    if a.len > 0:
+      n.flags.incl nfHasComment
+      gconfig.comments[id] = a
+    elif nfHasComment in n.flags:
+      n.flags.excl nfHasComment
+      gconfig.comments.del(id)
 
 nodeCommentWriter = proc(n: PNode; s: string) {.nimcall.} = n.comment = s
 
@@ -1430,7 +1439,8 @@ proc copyNode*(src: PNode): PNode =
 template transitionNodeKindCommon(k: TNodeKind) {.dirty.} =
   let obj {.inject.} = n[]
   n[] = TNode(kind: k, typField: n.typ, info: obj.info, flags: obj.flags)
-  # n.comment = obj.comment # shouldn't be needed, the address doesnt' change
+  when defined(nimCompilerOwnedComments):
+    n.commentField = obj.commentField
   when defined(useNodeIds):
     n.id = obj.id
 
