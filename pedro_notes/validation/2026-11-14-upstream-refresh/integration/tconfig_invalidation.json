@@ -1,0 +1,44 @@
+{
+  "argv": [
+    "/bprojs/nim_repo/pedro_notes/.build/upstream-refresh/testament/testament",
+    "--nim:/bprojs/nim_repo/bin/nim",
+    "--colors:off",
+    "--backendLogging:off",
+    "--megatest:off",
+    "r",
+    "tests/ic/tconfig_invalidation.nim",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--parallelBuild:2"
+  ],
+  "cwd": "/ext/bulk/compress/projs/nim_repo",
+  "startedUtc": "2026-11-14T18:34:09.648627+00:00",
+  "sourceCommit": "42ca97aa424151446aeb1e7b0d96fc6627613692",
+  "compilerSha256": "1d19f339f0a5116aa1dd9a5273ddac28015315024e3c7efccc6624e3b53e6f02",
+  "testamentSha256": "e311ec97e84f2c3c6b74dbbb0f043b373c4dc072a951c06d8eceade5b3371c9c",
+  "environmentOverrides": {
+    "PATH": "/bprojs/nim_repo/pedro_notes/.build/upstream-refresh/nif-tools:/bprojs/nim_repo/bin:/nix/store/bv3zcd3zj114anda3v9jb2rx12ggwbni-deno-2.9.8/bin:/nix/store/kp6p38x6zb21n7gdlnp9nsm2aagq7sg2-python3-3.13.17/bin:/nix/store/709kghqbswlhrfshjmrh9sn566gjbwdd-nodejs-24.22.1/bin:/nix/store/gy266y3ax8xvblz36m6an7h8mi485mf1-git-2.54.0/bin:/nix/store/98wv8mqanl7825ipd48djkj51pzqldp5-uv-0.11.21/bin:/nix/store/13czpvp88x852739v5xi04s871pn35b5-bash-interactive-5.3p9/bin:/nix/store/kwc34h21my8mf7xbqm9gxs1xfx07xb4i-coreutils-9.11/bin:/run/current-system/sw/bin:/etc/profiles/per-user/pedro/bin:/home/pedro/.nix-profile/bin:/nix/store/kwc34h21my8mf7xbqm9gxs1xfx07xb4i-coreutils-9.11/bin:/nix/store/1y3zm9j2w0za51ckdy6qzx4ygvvw50yv-findutils-4.10.0/bin:/nix/store/pbxald1gihb1bl9l30j764q0ibb55421-gnugrep-3.12/bin:/nix/store/rqpz5lc9g53hda7k5fyzqjvra4cck2fv-gnused-4.10/bin:/nix/store/y3fqx697649kqv1a9c0z1jsk4wy2zlqa-systemd-260.5/bin:/nix/store/bv3zcd3zj114anda3v9jb2rx12ggwbni-deno-2.9.8/sbin:/nix/store/kp6p38x6zb21n7gdlnp9nsm2aagq7sg2-python3-3.13.17/sbin:/nix/store/709kghqbswlhrfshjmrh9sn566gjbwdd-nodejs-24.22.1/sbin:/nix/store/gy266y3ax8xvblz36m6an7h8mi485mf1-git-2.54.0/sbin:/nix/store/98wv8mqanl7825ipd48djkj51pzqldp5-uv-0.11.21/sbin:/nix/store/13czpvp88x852739v5xi04s871pn35b5-bash-interactive-5.3p9/sbin:/nix/store/kwc34h21my8mf7xbqm9gxs1xfx07xb4i-coreutils-9.11/sbin:/run/current-system/sw/sbin:/etc/profiles/per-user/pedro/sbin:/home/pedro/.nix-profile/sbin:/nix/store/kwc34h21my8mf7xbqm9gxs1xfx07xb4i-coreutils-9.11/sbin:/nix/store/1y3zm9j2w0za51ckdy6qzx4ygvvw50yv-findutils-4.10.0/sbin:/nix/store/pbxald1gihb1bl9l30j764q0ibb55421-gnugrep-3.12/sbin:/nix/store/rqpz5lc9g53hda7k5fyzqjvra4cck2fv-gnused-4.10/sbin:/nix/store/y3fqx697649kqv1a9c0z1jsk4wy2zlqa-systemd-260.5/sbin",
+    "LD_LIBRARY_PATH": "/nix/store/kysvfcf8d8v26rr32xfqji8ri2lczlqk-openssl-3.6.5/lib",
+    "XDG_CONFIG_HOME": "/bprojs/nim_repo/pedro_notes/.build/upstream-refresh/config"
+  },
+  "sourceHashes": {
+    "compiler/deps.nim": "bcca54d7820eba5e151e220874de91bf2e03620f5b18394da7083511e01fdf87",
+    "testament/categories.nim": "3cb9cf47572fac74db6fca255a1f630afb47ae53746a2f6ab96692b4dad58b04",
+    "tests/ic/tconfig_invalidation.nim": "782a63ff7d4deb94805de390ea0c71e3bf7e101b2e7dbcc55ac302b82edfac0a"
+  },
+  "tools": {
+    "nifler": "73e6c3adb2ade7045849282d931a411b89f4588294872d631a1634f9e449a42f",
+    "nifmake": "9412c0a3ea8551525d8fc67eb342050da3a29cb0ebe6f3e1e52800e5490f2ce0"
+  },
+  "finishedUtc": "2026-11-14T18:34:23.790215+00:00",
+  "returncode": 0,
+  "stdout": "PASS: tests/ic/tconfig_invalidation.nim c --skipUserCfg --skipParentCfg --noNimblePath --parallelBuild:2 (14.10 sec)\nUsed /bprojs/nim_repo/bin/nim to run the tests. Use --nim to override.\n",
+  "stderr": "",
+  "compilerSha256After": "1d19f339f0a5116aa1dd9a5273ddac28015315024e3c7efccc6624e3b53e6f02",
+  "sourceHashesAfter": {
+    "compiler/deps.nim": "bcca54d7820eba5e151e220874de91bf2e03620f5b18394da7083511e01fdf87",
+    "testament/categories.nim": "3cb9cf47572fac74db6fca255a1f630afb47ae53746a2f6ab96692b4dad58b04",
+    "tests/ic/tconfig_invalidation.nim": "782a63ff7d4deb94805de390ea0c71e3bf7e101b2e7dbcc55ac302b82edfac0a"
+  }
+}

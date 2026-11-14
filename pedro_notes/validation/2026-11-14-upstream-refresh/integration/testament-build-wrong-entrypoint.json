@@ -1,0 +1,32 @@
+{
+  "startedUtc": "2026-11-14T18:30:44.530736+00:00",
+  "argv": [
+    "/bprojs/nim_repo/bin/nim",
+    "c",
+    "-d:release",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--parallelBuild:2",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/.build/upstream-refresh/testament/cache",
+    "--out:/bprojs/nim_repo/pedro_notes/.build/upstream-refresh/testament/testament",
+    "testament/tester.nim"
+  ],
+  "compilerSha256": "1d19f339f0a5116aa1dd9a5273ddac28015315024e3c7efccc6624e3b53e6f02",
+  "sourceCommit": "42ca97aa424151446aeb1e7b0d96fc6627613692",
+  "sourceHashes": {
+    "testament/azure.nim": "e311ce6b4445fec50576262061f4a208537cf485783cfea2db107979af1ca49a",
+    "testament/backend.nim": "e7e7b4d50e7407139b8fb3478de2326c8684a32c6fcb1432dde8cf18071acdad",
+    "testament/caasdriver.nim": "c1975bd4cfa2ed98cf8d044ca1ad3e58f60f0992e2413cdfd441f8ad1787b29a",
+    "testament/htmlgen.nim": "34b7a56bed26d0c1ca048d2bc8404b55b6465f2782dd3c2c49940f77c7c2544d",
+    "testament/important_packages.nim": "9bca550e6a46618843ec2c6a4fb066d9084c269ac1b1e61f86552dbbf4b4c83c",
+    "testament/packagebatches.nim": "55b27ef91e9c68ff5e88253c33726473607f9c603701c6a704c9f4a578f7df71",
+    "testament/specs.nim": "c9682c6d9885feb1811be878870c18caa135dac167b2bc7d2d7c8a77dea044a7",
+    "testament/testament.nim": "d913149b0b7ad7a432848aed2564772f67f2d6213a1fe383e4a762bc43e1aef8",
+    "testament/categories.nim": "3cb9cf47572fac74db6fca255a1f630afb47ae53746a2f6ab96692b4dad58b04"
+  },
+  "finishedUtc": "2026-11-14T18:30:44.993755+00:00",
+  "returncode": 1,
+  "stdout": "",
+  "stderr": "Hint: used config file '/ext/bulk/compress/projs/nim_repo/config/nim.cfg' [Conf]\nHint: used config file '/ext/bulk/compress/projs/nim_repo/config/config.nims' [Conf]\n..........................................................................\nError: cannot open 'testament/tester.nim'\n"
+}

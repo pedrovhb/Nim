@@ -1,0 +1,15 @@
+{
+  "compilerSha256": "1d19f339f0a5116aa1dd9a5273ddac28015315024e3c7efccc6624e3b53e6f02",
+  "behaviorCommit": "42ca97aa424151446aeb1e7b0d96fc6627613692",
+  "fixtureSha256": "13719cc24ead8401359621182e88d37af89fe46cf4aa0c293918bcaf90b9b7b0",
+  "sampleCount": 97,
+  "completedLifetimes": 96,
+  "initialOccupiedBytes": 28032,
+  "minimumAfterLifetime": 326352,
+  "maximumAfterLifetime": 326352,
+  "exactPlateau": true,
+  "plateauMatchesPrevious326352": true,
+  "sourceTreeUnchanged": true,
+  "compilerUnchanged": true,
+  "scope": "unchanged fixed-array fixture; fresh process; normal ORC generations; full collection after every disposal; native occupied bytes, not RSS"
+}

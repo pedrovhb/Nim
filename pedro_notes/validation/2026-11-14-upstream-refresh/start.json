@@ -1,0 +1,14 @@
+{
+  "checkedUtc": "2026-11-14T18:27:30.283787+00:00",
+  "oldForkHead": "79dd15b54beec70c38cc4b0484b0f73236fbd210",
+  "oldLabHead": "d24ae18d30b711562221892a285a871a91b47aa6",
+  "oldUpstream": "b27dcb4f70883978e984e427cc24b64eeb7c875f",
+  "newUpstream": "c709609b7ed4924c5bcb8bc1e784f55485da554b",
+  "oldCompilerSha256": "be0bda25c1aed8a37ab63a315a647ab2e96f1ff6e269eaaed37b5a3b1e9f57b2",
+  "oldCompilerSourceCommit": "ca3cf214ce698f088811d12e1fb640634467cc18",
+  "upstreamCommits": [
+    "c709609b7ed4924c5bcb8bc1e784f55485da554b IC: relink when a build with another nimcache overwrote the program (#26703)",
+    "305cf159670a48144702280149749ae98b42b2b5 ci: cache the C compiler's output with ccache (#26701)"
+  ],
+  "mergeCommit": "42ca97aa424151446aeb1e7b0d96fc6627613692"
+}

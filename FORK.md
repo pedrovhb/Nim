@@ -14,9 +14,17 @@ That is 12 upstream commits. The maintained branch starts at this base and
 assembles the earlier individually prepared patches with their defect documents.
 The original branches remain available as historical contribution preparations.
 
-A live remote check on 14 November 2026 UTC still returned the same upstream
-head. The continuation therefore adds local fixes to this base without another
-upstream merge.
+The initial ownership continuation checked the remote at 00:43 UTC on
+14 November 2026 and still found that head. A later check at 15:24 in
+America/Sao_Paulo on 14 November found two additional upstream commits. The clean
+`devel` branch was fast-forwarded to **`c709609b7ed4924c5bcb8bc1e784f55485da554b`**,
+then merged into `pedro/devel` as **`42ca97aa4`** without conflicts.
+
+The incoming commits add GitHub Actions ccache support and repair incremental
+linking when another nimcache overwrites the selected output program. They do
+not overlap the local correction files. All individual local fix commits remain
+in history. The refresh is recorded under
+[`validation/2026-11-14-upstream-refresh/`](pedro_notes/validation/2026-11-14-upstream-refresh/).
 
 This is a local maintained fork. No personal GitHub remote has been created and
 no issue, pull request, comment, or branch has been published by this work.
@@ -91,10 +99,20 @@ it is not a complete `koch boot` fixed-point or cross-platform CI claim.
 The earlier build remains recorded in
 [`compiler-build.json`](pedro_notes/validation/2026-11-13/compiler-build.json).
 The continuation records its bootstrap stages and exact source/executable hashes
-under [`validation/2026-11-14/`](pedro_notes/validation/2026-11-14/). The final
-compiler reports source commit `ca3cf214c` and has SHA256
-`be0bda25c1aed8a37ab63a315a647ab2e96f1ff6e269eaaed37b5a3b1e9f57b2`;
-see its [self-build receipt](pedro_notes/validation/2026-11-14/integration/compiler-build.json).
+under [`validation/2026-11-14/`](pedro_notes/validation/2026-11-14/). Its compiler,
+source commit `ca3cf214c` and SHA256
+`be0bda25c1aed8a37ab63a315a647ab2e96f1ff6e269eaaed37b5a3b1e9f57b2`,
+is preserved as the bootstrap for the subsequent upstream refresh; see its
+[self-build receipt](pedro_notes/validation/2026-11-14/integration/compiler-build.json).
+
+The installed compiler now reports source merge commit **`42ca97aa4`** and has
+SHA256 **`1d19f339f0a5116aa1dd9a5273ddac28015315024e3c7efccc6624e3b53e6f02`**.
+It was rebuilt using that already ownership-corrected compiler. The upstream
+refresh changes incremental linking and CI; it does not change ownership
+lowering. Its [build receipt](pedro_notes/validation/2026-11-14-upstream-refresh/integration/compiler-build.json)
+records the input/output hashes and all 541 unchanged compiler/library/config
+source fingerprints. The previous executable is retained as
+`bin/nim-before-upstream-refresh`.
 
 ## One correction per commit
 
@@ -126,7 +144,7 @@ also records open findings.
 
 ## Validation and supported scope
 
-The current integration rechecked the three earlier implementation defects
+The initial 13 November integration rechecked the three earlier implementation defects
 against pristine Nim 2.4.2 and the maintained compiler/library. It also reran
 channel C/C++ × ARC/ORC ownership checks, the GC-safety regression, selected
 existing channel tests, and the three documentation controls. The corrected
@@ -140,12 +158,22 @@ the strengthened final boxed-value regression and the allocator accounting
 correction have separate focused validation. See the exact receipts rather than
 treating all measurements as if they used one unchanging binary.
 
-The continuation's final rebuilt compiler passed the full ARC Testament category:
+The ownership continuation's rebuilt compiler (`ca3cf214c`, before the upstream
+refresh) passed the full ARC Testament category:
 **186 passed, zero failed, zero skipped**. This includes the new ownership and
 ORC candidate regressions, both exception backends where declared, and the
 existing Valgrind, stress-collection, move, cursor, asynchronous and C++ controls.
 Its [exact category receipt](pedro_notes/validation/2026-11-14/integration/testament-arc.json)
 records the final compiler hash and unchanged source fingerprints.
+
+The later upstream refresh rebuilt the canonical compiler and passed all three
+affected focused tests: `tests/compiler/ticprojectconfig.nim`,
+`tests/ic/tmeta_smoke.nim`, and `tests/ic/tconfig_invalidation.nim`. It also reran
+the maintained lab workflow with ten session passes, three disposal-control
+passes, and passing generated-bridge assertions. These are new results on
+`42ca97aa4`; the 186-test ARC result above was not rerun. Exact commands, pinned
+Nimony helper builds, updated Testament, and logs are in the
+[refresh report](pedro_notes/validation/2026-11-14-upstream-refresh/README.md).
 
 New ownership regressions cover plain and libffi imported globals, allocator
 size classes, ORC/refc interpreter disposal, ORC/refc execution failure cleanup,
@@ -175,6 +203,11 @@ generations enabled. These are occupied-byte measurements with full collection
 after each disposal, not RSS or a guarantee about every source program. The
 [continuation report](pedro_notes/validation/2026-11-14/README.md) explains the
 separate return-ownership, comment, collector, and exception-cleanup causes.
+The upstream-refresh compiler reproduced the exact same 96-lifetime plateau
+with the unchanged fixture and identical native host executable. Its new
+[summary](pedro_notes/validation/2026-11-14-upstream-refresh/integration/final-summary.json)
+and [build/run receipt](pedro_notes/validation/2026-11-14-upstream-refresh/integration/final-build.json)
+record the current compiler and complete source comparison.
 
 ## Runtime lab
 

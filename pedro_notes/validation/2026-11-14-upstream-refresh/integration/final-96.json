@@ -1,0 +1,496 @@
+{
+  "experiment": "fixed-sample-interpreter-lifetimes",
+  "compiler": "2.4.2",
+  "memoryManager": "orc",
+  "astCycleTracking": true,
+  "nodeOwnedComments": true,
+  "noOrcGenerations": false,
+  "samples": [
+    {
+      "lifetimes": 0,
+      "nativeOccupiedBytes": 28032,
+      "elapsedNanoseconds": 0
+    },
+    {
+      "lifetimes": 1,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 97638056
+    },
+    {
+      "lifetimes": 2,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 185166902
+    },
+    {
+      "lifetimes": 3,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 270625738
+    },
+    {
+      "lifetimes": 4,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 356946091
+    },
+    {
+      "lifetimes": 5,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 444020039
+    },
+    {
+      "lifetimes": 6,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 531345111
+    },
+    {
+      "lifetimes": 7,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 619309805
+    },
+    {
+      "lifetimes": 8,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 706630197
+    },
+    {
+      "lifetimes": 9,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 793950049
+    },
+    {
+      "lifetimes": 10,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 881833361
+    },
+    {
+      "lifetimes": 11,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 969636262
+    },
+    {
+      "lifetimes": 12,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 1057441243
+    },
+    {
+      "lifetimes": 13,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 1145084721
+    },
+    {
+      "lifetimes": 14,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 1232744870
+    },
+    {
+      "lifetimes": 15,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 1320485989
+    },
+    {
+      "lifetimes": 16,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 1408328601
+    },
+    {
+      "lifetimes": 17,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 1496182493
+    },
+    {
+      "lifetimes": 18,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 1585129016
+    },
+    {
+      "lifetimes": 19,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 1673680661
+    },
+    {
+      "lifetimes": 20,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 1765644340
+    },
+    {
+      "lifetimes": 21,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 1855503250
+    },
+    {
+      "lifetimes": 22,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 1944358941
+    },
+    {
+      "lifetimes": 23,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 2032743993
+    },
+    {
+      "lifetimes": 24,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 2121199246
+    },
+    {
+      "lifetimes": 25,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 2209472026
+    },
+    {
+      "lifetimes": 26,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 2297795987
+    },
+    {
+      "lifetimes": 27,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 2429012845
+    },
+    {
+      "lifetimes": 28,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 2516852267
+    },
+    {
+      "lifetimes": 29,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 2604462634
+    },
+    {
+      "lifetimes": 30,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 2691662714
+    },
+    {
+      "lifetimes": 31,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 2778974496
+    },
+    {
+      "lifetimes": 32,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 2866201536
+    },
+    {
+      "lifetimes": 33,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 2953306015
+    },
+    {
+      "lifetimes": 34,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 3040522954
+    },
+    {
+      "lifetimes": 35,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 3127489950
+    },
+    {
+      "lifetimes": 36,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 3214421155
+    },
+    {
+      "lifetimes": 37,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 3301333149
+    },
+    {
+      "lifetimes": 38,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 3388364176
+    },
+    {
+      "lifetimes": 39,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 3476870141
+    },
+    {
+      "lifetimes": 40,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 3565012418
+    },
+    {
+      "lifetimes": 41,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 3652365721
+    },
+    {
+      "lifetimes": 42,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 3739458589
+    },
+    {
+      "lifetimes": 43,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 3826558357
+    },
+    {
+      "lifetimes": 44,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 3913702976
+    },
+    {
+      "lifetimes": 45,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 4001027138
+    },
+    {
+      "lifetimes": 46,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 4088341781
+    },
+    {
+      "lifetimes": 47,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 4175424618
+    },
+    {
+      "lifetimes": 48,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 4262500746
+    },
+    {
+      "lifetimes": 49,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 4349717066
+    },
+    {
+      "lifetimes": 50,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 4436935897
+    },
+    {
+      "lifetimes": 51,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 4524197948
+    },
+    {
+      "lifetimes": 52,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 4611662523
+    },
+    {
+      "lifetimes": 53,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 4698865743
+    },
+    {
+      "lifetimes": 54,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 4785886910
+    },
+    {
+      "lifetimes": 55,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 4874104759
+    },
+    {
+      "lifetimes": 56,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 4961366950
+    },
+    {
+      "lifetimes": 57,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 5048571360
+    },
+    {
+      "lifetimes": 58,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 5135764730
+    },
+    {
+      "lifetimes": 59,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 5223108973
+    },
+    {
+      "lifetimes": 60,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 5311218390
+    },
+    {
+      "lifetimes": 61,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 5399569732
+    },
+    {
+      "lifetimes": 62,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 5488203929
+    },
+    {
+      "lifetimes": 63,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 5576768335
+    },
+    {
+      "lifetimes": 64,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 5664265981
+    },
+    {
+      "lifetimes": 65,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 5751601453
+    },
+    {
+      "lifetimes": 66,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 5839268882
+    },
+    {
+      "lifetimes": 67,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 5926651016
+    },
+    {
+      "lifetimes": 68,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 6016612578
+    },
+    {
+      "lifetimes": 69,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 6105167533
+    },
+    {
+      "lifetimes": 70,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 6195344460
+    },
+    {
+      "lifetimes": 71,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 6282640812
+    },
+    {
+      "lifetimes": 72,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 6370000995
+    },
+    {
+      "lifetimes": 73,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 6457256056
+    },
+    {
+      "lifetimes": 74,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 6544665890
+    },
+    {
+      "lifetimes": 75,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 6632206297
+    },
+    {
+      "lifetimes": 76,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 6719660382
+    },
+    {
+      "lifetimes": 77,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 6807329701
+    },
+    {
+      "lifetimes": 78,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 6895908658
+    },
+    {
+      "lifetimes": 79,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 6984348981
+    },
+    {
+      "lifetimes": 80,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 7072971368
+    },
+    {
+      "lifetimes": 81,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 7161443742
+    },
+    {
+      "lifetimes": 82,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 7250305364
+    },
+    {
+      "lifetimes": 83,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 7339256637
+    },
+    {
+      "lifetimes": 84,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 7427863894
+    },
+    {
+      "lifetimes": 85,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 7516390809
+    },
+    {
+      "lifetimes": 86,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 7605144759
+    },
+    {
+      "lifetimes": 87,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 7693810477
+    },
+    {
+      "lifetimes": 88,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 7782475634
+    },
+    {
+      "lifetimes": 89,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 7871323936
+    },
+    {
+      "lifetimes": 90,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 7960872770
+    },
+    {
+      "lifetimes": 91,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 8050124619
+    },
+    {
+      "lifetimes": 92,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 8139161204
+    },
+    {
+      "lifetimes": 93,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 8230998692
+    },
+    {
+      "lifetimes": 94,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 8319655810
+    },
+    {
+      "lifetimes": 95,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 8408420410
+    },
+    {
+      "lifetimes": 96,
+      "nativeOccupiedBytes": 326352,
+      "elapsedNanoseconds": 8500210507
+    }
+  ],
+  "note": "fresh process; fixed-size native sample arrays; create/eval/call/destroy and GC_fullCollect after every lifetime; JSON created only after all samples"
+}

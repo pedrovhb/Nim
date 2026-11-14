@@ -1,0 +1,33 @@
+{
+  "startedUtc": "2026-11-14T18:31:04.654683+00:00",
+  "argv": [
+    "/bprojs/nim_repo/bin/nim",
+    "c",
+    "-d:release",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--noNimblePath",
+    "--parallelBuild:2",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/.build/upstream-refresh/testament/cache",
+    "--out:/bprojs/nim_repo/pedro_notes/.build/upstream-refresh/testament/testament",
+    "testament/testament.nim"
+  ],
+  "compilerSha256": "1d19f339f0a5116aa1dd9a5273ddac28015315024e3c7efccc6624e3b53e6f02",
+  "sourceCommit": "42ca97aa424151446aeb1e7b0d96fc6627613692",
+  "sourceHashes": {
+    "testament/azure.nim": "e311ce6b4445fec50576262061f4a208537cf485783cfea2db107979af1ca49a",
+    "testament/backend.nim": "e7e7b4d50e7407139b8fb3478de2326c8684a32c6fcb1432dde8cf18071acdad",
+    "testament/caasdriver.nim": "c1975bd4cfa2ed98cf8d044ca1ad3e58f60f0992e2413cdfd441f8ad1787b29a",
+    "testament/htmlgen.nim": "34b7a56bed26d0c1ca048d2bc8404b55b6465f2782dd3c2c49940f77c7c2544d",
+    "testament/important_packages.nim": "9bca550e6a46618843ec2c6a4fb066d9084c269ac1b1e61f86552dbbf4b4c83c",
+    "testament/packagebatches.nim": "55b27ef91e9c68ff5e88253c33726473607f9c603701c6a704c9f4a578f7df71",
+    "testament/specs.nim": "c9682c6d9885feb1811be878870c18caa135dac167b2bc7d2d7c8a77dea044a7",
+    "testament/testament.nim": "d913149b0b7ad7a432848aed2564772f67f2d6213a1fe383e4a762bc43e1aef8",
+    "testament/categories.nim": "3cb9cf47572fac74db6fca255a1f630afb47ae53746a2f6ab96692b4dad58b04"
+  },
+  "finishedUtc": "2026-11-14T18:31:23.201300+00:00",
+  "returncode": 0,
+  "stdout": "",
+  "stderr": "Hint: used config file '/ext/bulk/compress/projs/nim_repo/config/nim.cfg' [Conf]\nHint: used config file '/ext/bulk/compress/projs/nim_repo/config/config.nims' [Conf]\nHint: used config file '/ext/bulk/compress/projs/nim_repo/testament/testament.nim.cfg' [Conf]\n......................................................................................................................................................................................................\n/ext/bulk/compress/projs/nim_repo/testament/categories.nim(16, 24) Hint: duplicate import of 'strutils'; previous import here: /ext/bulk/compress/projs/nim_repo/testament/testament.nim(13, 8) [DuplicateModuleImport]\n/ext/bulk/compress/projs/nim_repo/testament/categories.nim(16, 34) Hint: duplicate import of 'tables'; previous import here: /ext/bulk/compress/projs/nim_repo/testament/testament.nim(15, 40) [DuplicateModuleImport]\n.\n/ext/bulk/compress/projs/nim_repo/testament/categories.nim(18, 9) Warning: use command `nimble install checksums` and import `checksums/sha1` instead; sha1 is deprecated [Deprecated]\n.\n/ext/bulk/compress/projs/nim_repo/testament/categories.nim(454, 20) Hint: duplicate import of 'gitutils'; previous import here: /ext/bulk/compress/projs/nim_repo/testament/testament.nim(23, 18) [DuplicateModuleImport]\nHint: codegen mm: orc; threads: on; opt: speed; options: -d:release\n97786 lines; 1.882s; 140.402MiB peakmem; proj: /ext/bulk/compress/projs/nim_repo/testament/testament.nim; out: /bprojs/nim_repo/pedro_notes/.build/upstream-refresh/testament/cache [SuccessX]\nCC: system/exceptions.nim\nCC: std/private/digitsutils.nim\nCC: std/assertions.nim\nCC: std/private/dragonbox.nim\nCC: std/formatfloat.nim\nCC: std/objectdollar.nim\nCC: system/dollars.nim\nCC: posix.nim\nCC: std/syncio.nim\nCC: system.nim\nCC: parseutils.nim\nCC: math.nim\nCC: algorithm.nim\nCC: unicode.nim\nCC: strutils.nim\nCC: strformat.nim\nCC: pegs.nim\nCC: pathnorm.nim\nCC: std/oserrors.nim\nCC: std/private/oscommon.nim\nCC: std/private/ospaths2.nim\nCC: std/private/ossymlinks.nim\nCC: times.nim\nCC: std/private/osfiles.nim\nCC: std/private/osdirs.nim\nCC: std/envvars.nim\nCC: std/private/osappdirs.nim\nCC: std/cmdline.nim\nCC: os.nim\nCC: hashes.nim\nCC: strtabs.nim\nCC: streams.nim\nCC: cpuinfo.nim\nCC: std/monotimes.nim\nCC: osproc.nim\nCC: tables.nim\nCC: lexbase.nim\nCC: parsejson.nim\nCC: json.nim\nCC: parseopt.nim\nCC: browsers.nim\nCC: terminal.nim\nCC: std/exitprocs.nim\nCC: backend.nim\nCC: parsecfg.nim\nCC: sets.nim\nCC: compiler/platform.nim\nCC: specs.nim\nCC: base64.nim\nCC: nativesockets.nim\nCC: dynlib.nim\nCC: openssl.nim\nCC: net.nim\nCC: uri.nim\nCC: std/sysrand.nim\nCC: random.nim\nCC: httpcore.nim\nCC: asyncfutures.nim\nCC: asyncdispatch.nim\nCC: httpclient.nim\nCC: azure.nim\nCC: testamenthtml.nim\nCC: htmlgen.nim\nCC: lib/stdtest/testutils.nim\nCC: lib/stdtest/specialpaths.nim\nCC: std/tempfiles.nim\nCC: std/private/gitutils.nim\nCC: ../nim_agent_guides/resources/nim/dist/checksums/src/checksums/md5.nim\nCC: important_packages.nim\nCC: std/sha1.nim\nCC: packagebatches.nim\nCC: testament.nim\nHint:  [Link]\nHint: mm: orc; threads: on; opt: speed; options: -d:release\n11070 lines; 18.452s; 16.242MiB peakmem; proj: /ext/bulk/compress/projs/nim_repo/testament/testament.nim; out: /bprojs/nim_repo/pedro_notes/.build/upstream-refresh/testament/testament [SuccessX]\n",
+  "outputSha256": "e311ec97e84f2c3c6b74dbbb0f043b373c4dc072a951c06d8eceade5b3371c9c"
+}
