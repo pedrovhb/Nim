@@ -421,7 +421,10 @@ proc collectCyclesBacon(j: var GcEnv; lowMark: int) =
   var retained = 0
   for i in 0 ..< roots.len:
     let s = roots.d[i][0]
-    if j.prunedEdge and s.color == colBlack:
+    if (i < lowMark or j.prunedEdge) and s.color == colBlack:
+      # A partial collection must also preserve older candidates not reached
+      # by its selected suffix. Prefix nodes traced into garbage are still
+      # collected normally; their trial-deletion counts must not be retained.
       # Pruning can leave a garbage root black because an untraced child's
       # edge still contributes to its reference count. Keep a candidate for
       # a later epoch/full collection, with a valid index so an intervening
@@ -556,9 +559,13 @@ proc GC_disableOrc*() =
   when not defined(nimStressOrc):
     rootsThreshold = high(int)
 
-proc GC_prepareOrc*(): int {.inline.} = roots.len
+proc GC_prepareOrc*(): int {.inline.} =
+  ## Returns the candidate-buffer boundary for a later partial collection.
+  roots.len
 
 proc GC_partialCollect*(limit: int) =
+  ## Collects from the candidate-buffer suffix beginning at `limit`. Earlier
+  ## candidates not reached by that traversal remain queued for a later pass.
   partialCollect(limit)
 
 proc GC_fullCollect* =

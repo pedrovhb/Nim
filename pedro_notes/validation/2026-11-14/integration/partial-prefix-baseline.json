@@ -1,0 +1,21 @@
+{
+  "command": [
+    "bin/nim",
+    "c",
+    "-r",
+    "-d:release",
+    "--mm:orc",
+    "-d:nimOrcNoGen",
+    "--skipUserCfg",
+    "--skipParentCfg",
+    "--hints:off",
+    "--lib:lib",
+    "--nimcache:/bprojs/nim_repo/pedro_notes/.build/continuation-integration/partial-prefix-cache",
+    "--out:/bprojs/nim_repo/pedro_notes/.build/continuation-integration/partial-prefix",
+    "pedro_notes/validation/2026-11-14/integration/partial_prefix.nim"
+  ],
+  "orcSourceSha256": "f2295be63fc7e9d8009f74e797c7d50510666635ab722d71999ff691b2721599",
+  "exit": 1,
+  "stdout": "prefixCandidates=1 afterPartial=0 retainedBytes=41056\n",
+  "stderr": "fatal.nim(62)            sysFatal\nError: unhandled exception: partial_prefix.nim(24, 1) `retained < 16 * 1024`  [AssertionDefect]\nError: execution of an external program failed: '/bprojs/nim_repo/pedro_notes/.build/continuation-integration/partial-prefix'\n"
+}

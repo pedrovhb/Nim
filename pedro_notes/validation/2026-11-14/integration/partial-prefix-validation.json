@@ -1,0 +1,137 @@
+{
+  "baseline": {
+    "command": [
+      "bin/nim",
+      "c",
+      "-r",
+      "--mm:orc",
+      "-d:nimOrcNoGen",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--hints:off",
+      "--lib:lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/.build/continuation-integration/prefix-regression-cache",
+      "--out:/bprojs/nim_repo/pedro_notes/.build/continuation-integration/prefix-regression",
+      "tests/arc/torc_partial_candidates.nim"
+    ],
+    "orcSourceSha256": "f2295be63fc7e9d8009f74e797c7d50510666635ab722d71999ff691b2721599",
+    "exit": 1,
+    "stdout": "",
+    "stderr": "/ext/bulk/compress/projs/nim_repo/tests/arc/torc_partial_candidates.nim(46) torc_partial_candidates\n/ext/bulk/compress/projs/nim_repo/tests/arc/torc_partial_candidates.nim(32) checkDestroyed\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(45) failedAssertImpl\n/ext/bulk/compress/projs/nim_repo/lib/std/assertions.nim(40) raiseAssert\n/ext/bulk/compress/projs/nim_repo/lib/system/fatal.nim(62) sysFatal\nError: unhandled exception: /ext/bulk/compress/projs/nim_repo/tests/arc/torc_partial_candidates.nim(32, 18) `destroyed[id] == 1`  [AssertionDefect]\nError: execution of an external program failed: '/bprojs/nim_repo/pedro_notes/.build/continuation-integration/prefix-regression'\n"
+  },
+  "runs": [
+    {
+      "command": [
+        "bin/nim",
+        "c",
+        "-r",
+        "--mm:orc",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--hints:off",
+        "--lib:lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/.build/continuation-integration/prefix-default-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/.build/continuation-integration/prefix-default",
+        "tests/arc/torc_partial_candidates.nim"
+      ],
+      "exit": 0,
+      "stdout": "Partial ORC candidate preservation passed\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "bin/nim",
+        "c",
+        "-r",
+        "--mm:orc",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--hints:off",
+        "--lib:lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/.build/continuation-integration/prefix-nogen-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/.build/continuation-integration/prefix-nogen",
+        "-d:nimOrcNoGen",
+        "tests/arc/torc_partial_candidates.nim"
+      ],
+      "exit": 0,
+      "stdout": "Partial ORC candidate preservation passed\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "bin/nim",
+        "c",
+        "-r",
+        "--mm:orc",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--hints:off",
+        "--lib:lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/.build/continuation-integration/prefix-debug-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/.build/continuation-integration/prefix-debug",
+        "-d:nimArcIds",
+        "-d:nimTypeNames",
+        "tests/arc/torc_partial_candidates.nim"
+      ],
+      "exit": 0,
+      "stdout": "Partial ORC candidate preservation passed\n",
+      "stderr": "[collectCycles] begin\n[collectCycles] end; freed 0 new threshold 9223372036854775807 touched: 0 mem: 0 rcSum: 0 edges: 0\n[added root] nim.torc_partial_candidates.NodeObj 1 root index: 1; RC: 0; color: 0; thread: 839883\n[added root] nim.torc_partial_candidates.NodeObj 3 root index: 2; RC: 0; color: 0; thread: 839883\n[partialCollect] begin\nroot nim.torc_partial_candidates.NodeObj 3 root index: 2; RC: 0; color: 0; thread: 839883\nfree nim.torc_partial_candidates.NodeObj 3 root index: 0; RC: -1; color: 0; thread: 839883\nfree nim.torc_partial_candidates.NodeObj 2 root index: 0; RC: -1; color: 0; thread: 839883\n[partialCollect] end; freed 2 touched: 2 work: 0\n[collectCycles] begin\nroot nim.torc_partial_candidates.NodeObj 1 root index: 1; RC: 0; color: 0; thread: 839883\nfree nim.torc_partial_candidates.NodeObj 1 root index: 0; RC: -1; color: 0; thread: 839883\nfree nim.torc_partial_candidates.NodeObj 0 root index: 0; RC: -1; color: 0; thread: 839883\n[collectCycles] end; freed 2 new threshold 9223372036854775807 touched: 2 mem: 0 rcSum: 2 edges: 2\n[added root] nim.torc_partial_candidates.NodeObj 5 root index: 1; RC: 0; color: 0; thread: 839883\n[partialCollect] begin\n[partialCollect] end; freed 0 touched: 0 work: 0\n[collectCycles] begin\nroot nim.torc_partial_candidates.NodeObj 5 root index: 1; RC: 0; color: 0; thread: 839883\nfree nim.torc_partial_candidates.NodeObj 5 root index: 0; RC: -1; color: 0; thread: 839883\nfree nim.torc_partial_candidates.NodeObj 4 root index: 0; RC: -1; color: 0; thread: 839883\n[collectCycles] end; freed 2 new threshold 9223372036854775807 touched: 2 mem: 0 rcSum: 2 edges: 2\n[partialCollect] begin\n[partialCollect] end; freed 0 touched: 0 work: -1\n[added root] nim.torc_partial_candidates.NodeObj 6 root index: 1; RC: 1; color: 0; thread: 839883\n[added root] nim.torc_partial_candidates.NodeObj 7 root index: 2; RC: 0; color: 0; thread: 839883\n[partialCollect] begin\nroot nim.torc_partial_candidates.NodeObj 7 root index: 2; RC: 0; color: 0; thread: 839883\nfree nim.torc_partial_candidates.NodeObj 6 root index: 0; RC: -1; color: 0; thread: 839883\nfree nim.torc_partial_candidates.NodeObj 7 root index: 0; RC: -1; color: 0; thread: 839883\n[partialCollect] end; freed 2 touched: 2 work: -1\n[collectCycles] begin\n[collectCycles] end; freed 0 new threshold 9223372036854775807 touched: 0 mem: 0 rcSum: 0 edges: 0\n[added root] nim.torc_partial_candidates.NodeObj 8 root index: 1; RC: 1; color: 0; thread: 839883\n[added root] nim.torc_partial_candidates.NodeObj 10 root index: 2; RC: 0; color: 0; thread: 839883\n[partialCollect] begin\nroot nim.torc_partial_candidates.NodeObj 10 root index: 2; RC: 0; color: 0; thread: 839883\nfree nim.torc_partial_candidates.NodeObj 10 root index: 0; RC: -1; color: 0; thread: 839883\nfree nim.torc_partial_candidates.NodeObj 9 root index: 0; RC: -1; color: 0; thread: 839883\n[partialCollect] end; freed 2 touched: 2 work: 0\n[collectCycles] begin\nroot nim.torc_partial_candidates.NodeObj 8 root index: 1; RC: 1; color: 0; thread: 839883\nroot still alive nim.torc_partial_candidates.NodeObj 8 root index: 1; RC: 0; color: 0; thread: 839883\n[collectCycles] end; freed 0 new threshold 9223372036854775807 touched: 1 mem: 64 rcSum: 2 edges: 1\n[added root] nim.torc_partial_candidates.NodeObj 8 root index: 1; RC: 0; color: 0; thread: 839883\n[collectCycles] begin\nroot nim.torc_partial_candidates.NodeObj 8 root index: 1; RC: 0; color: 0; thread: 839883\nfree nim.torc_partial_candidates.NodeObj 8 root index: 0; RC: -1; color: 0; thread: 839883\n[collectCycles] end; freed 1 new threshold 9223372036854775807 touched: 1 mem: 0 rcSum: 1 edges: 1\n[added root] nim.torc_partial_candidates.NodeObj 12 root index: 1; RC: 0; color: 0; thread: 839883\n[partialCollect] begin\nroot nim.torc_partial_candidates.NodeObj 12 root index: 1; RC: 0; color: 0; thread: 839883\nfree nim.torc_partial_candidates.NodeObj 12 root index: 0; RC: -1; color: 0; thread: 839883\nfree nim.torc_partial_candidates.NodeObj 11 root index: 0; RC: -1; color: 0; thread: 839883\n[partialCollect] end; freed 2 touched: 2 work: 0\n[added root] nim.torc_partial_candidates.NodeObj 13 root index: 1; RC: 1; color: 0; thread: 839883\n[added root] nim.torc_partial_candidates.NodeObj 14 root index: 2; RC: 0; color: 0; thread: 839883\n[added root] nim.torc_partial_candidates.NodeObj 15 root index: 3; RC: 0; color: 0; thread: 839883\n[added root] nim.torc_partial_candidates.NodeObj 16 root index: 4; RC: 0; color: 0; thread: 839883\n[added root] nim.torc_partial_candidates.NodeObj 17 root index: 5; RC: 0; color: 0; thread: 839883\n[partialCollect] begin\nroot nim.torc_partial_candidates.NodeObj 17 root index: 5; RC: 0; color: 0; thread: 839883\nroot nim.torc_partial_candidates.NodeObj 16 root index: 4; RC: 0; color: 0; thread: 839883\nroot still alive nim.torc_partial_candidates.NodeObj 17 root index: 5; RC: 0; color: 0; thread: 839883\nfree nim.torc_partial_candidates.NodeObj 13 root index: 0; RC: -1; color: 0; thread: 839883\nfree nim.torc_partial_candidates.NodeObj 16 root index: 0; RC: -1; color: 0; thread: 839883\n[partialCollect] end; freed 2 touched: 3 work: -1\n[collectCycles] begin\nroot nim.torc_partial_candidates.NodeObj 15 root index: 1; RC: 0; color: 0; thread: 839883\nroot still alive nim.torc_partial_candidates.NodeObj 15 root index: 1; RC: 0; color: 0; thread: 839883\n[collectCycles] end; freed 0 new threshold 9223372036854775807 touched: 1 mem: 128 rcSum: 1 edges: 0\n[collectCycles] begin\n[collectCycles] end; freed 0 new threshold 9223372036854775807 touched: 0 mem: 0 rcSum: 0 edges: 0\n[collectCycles] begin\n[collectCycles] end; freed 0 new threshold 9223372036854775807 touched: 0 mem: 0 rcSum: 0 edges: 0\n"
+    },
+    {
+      "command": [
+        "bin/nim",
+        "c",
+        "-r",
+        "--mm:orc",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--hints:off",
+        "--lib:lib",
+        "--nimcache:/bprojs/nim_repo/pedro_notes/.build/continuation-integration/prefix-malloc-cache",
+        "--out:/bprojs/nim_repo/pedro_notes/.build/continuation-integration/prefix-malloc",
+        "-d:useMalloc",
+        "tests/arc/torc_partial_candidates.nim"
+      ],
+      "exit": 0,
+      "stdout": "Partial ORC candidate preservation passed\n",
+      "stderr": ""
+    }
+  ],
+  "valgrind": {
+    "command": [
+      "/nix/store/2ah2llp57wg7cr1bpzarilhi0jrg07vl-valgrind-3.26.0/bin/valgrind",
+      "--leak-check=full",
+      "--errors-for-leak-kinds=definite,indirect",
+      "--error-exitcode=97",
+      "/bprojs/nim_repo/pedro_notes/.build/continuation-integration/prefix-malloc"
+    ],
+    "exit": 0,
+    "stdout": "Partial ORC candidate preservation passed\n",
+    "stderr": "==839918== Memcheck, a memory error detector\n==839918== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.\n==839918== Using Valgrind-3.26.0 and LibVEX; rerun with -h for copyright info\n==839918== Command: /bprojs/nim_repo/pedro_notes/.build/continuation-integration/prefix-malloc\n==839918== \n==839918== \n==839918== HEAP SUMMARY:\n==839918==     in use at exit: 0 bytes in 0 blocks\n==839918==   total heap usage: 77 allocs, 77 frees, 685,118 bytes allocated\n==839918== \n==839918== All heap blocks were freed -- no leaks are possible\n==839918== \n==839918== For lists of detected and suppressed errors, rerun with: -s\n==839918== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)\n"
+  },
+  "orcSourceSha256": "3e593d86a8cf2476d6f34e5908f5bd36ea9d025eba7160e97202c1d4a07fbc87",
+  "originalProbeAfter": {
+    "command": [
+      "bin/nim",
+      "c",
+      "-r",
+      "-d:release",
+      "--mm:orc",
+      "-d:nimOrcNoGen",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--hints:off",
+      "--lib:lib",
+      "--nimcache:/bprojs/nim_repo/pedro_notes/.build/continuation-integration/partial-prefix-cache",
+      "--out:/bprojs/nim_repo/pedro_notes/.build/continuation-integration/partial-prefix",
+      "pedro_notes/validation/2026-11-14/integration/partial_prefix.nim"
+    ],
+    "exit": 0,
+    "stdout": "prefixCandidates=1 afterPartial=1 retainedBytes=0\n",
+    "stderr": ""
+  },
+  "regressionSha256": "86a6272df671e2996120df00c47b2f0fa204e6452cfb40ee4726085a19799bc0",
+  "recordedUtc": "2026-11-14T01:20:25.174421+00:00",
+  "baselineScope": "after pruning correction; nimOrcNoGen isolates partial-prefix behavior",
+  "compilerSha256": "f847827ab602dad18e6ac9f7c187600aafa819151a57e963856f06aadbd396f6"
+}
