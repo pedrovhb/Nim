@@ -1,0 +1,40 @@
+{
+  "command": [
+    "/bprojs/nim_repo/.build/metadata-roots/nim-return-fix",
+    "c",
+    "-d:release",
+    "-d:nimCompilerCycleTracking",
+    "-d:nimCompilerOwnedComments",
+    "-d:nimOrcNoGen",
+    "--mm:orc",
+    "--lib:/bprojs/nim_repo/lib",
+    "--skipParentCfg",
+    "--skipUserCfg",
+    "--hints:off",
+    "--parallelBuild:4",
+    "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-phases-return-fixed",
+    "--out:/bprojs/nim_repo/.build/metadata-roots/phases-return-fixed",
+    "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/metadata-roots/phases.nim"
+  ],
+  "compilerSha256": "166b7fe078bab035e797b77086287786048f9217b8a6d12853469d739b0e7fb6",
+  "sourceBefore": {
+    "compiler/ast.nim": "7da5f070cde63e6e9af5e88486d1083dfa5458d0fb61b8520357aabaaebf7cdc",
+    "compiler/astdef.nim": "883d1a6744646e147ac7d488553ec4f84590c6cb5ae80615fa6193029f43a5a9",
+    "compiler/nimeval.nim": "132627099087f8d146657c926683e5dca0bbf79862b31b5c3a64146bf6c3bce8",
+    "compiler/vm.nim": "e616b54ab9e26f5cb8cf4ac37c6d34476f8cec898f98cd634da6baec1c9aa335",
+    "compiler/injectdestructors.nim": "eabe53fbdb9bff5a9404ad13df9d1ed469c5aca3b8c6c93212f107b47e7a1ca0",
+    "lib/system/orc.nim": "3e593d86a8cf2476d6f34e5908f5bd36ea9d025eba7160e97202c1d4a07fbc87",
+    "lib/system/arc.nim": "5a7efbfd2ba8c55a0ec2239e66d21ce0da7e33fc92073627b238eea0d0962380"
+  },
+  "sourceAfter": {
+    "compiler/ast.nim": "7da5f070cde63e6e9af5e88486d1083dfa5458d0fb61b8520357aabaaebf7cdc",
+    "compiler/astdef.nim": "883d1a6744646e147ac7d488553ec4f84590c6cb5ae80615fa6193029f43a5a9",
+    "compiler/nimeval.nim": "132627099087f8d146657c926683e5dca0bbf79862b31b5c3a64146bf6c3bce8",
+    "compiler/vm.nim": "e616b54ab9e26f5cb8cf4ac37c6d34476f8cec898f98cd634da6baec1c9aa335",
+    "compiler/injectdestructors.nim": "eabe53fbdb9bff5a9404ad13df9d1ed469c5aca3b8c6c93212f107b47e7a1ca0",
+    "lib/system/orc.nim": "3e593d86a8cf2476d6f34e5908f5bd36ea9d025eba7160e97202c1d4a07fbc87",
+    "lib/system/arc.nim": "5a7efbfd2ba8c55a0ec2239e66d21ce0da7e33fc92073627b238eea0d0962380"
+  },
+  "compileExit": 1,
+  "records": []
+}

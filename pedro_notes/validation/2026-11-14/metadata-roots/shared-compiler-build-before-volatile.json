@@ -1,0 +1,52 @@
+{
+  "command": [
+    "/bprojs/nim_repo/.build/metadata-roots/install/bin/nim",
+    "c",
+    "-d:release",
+    "--mm:orc",
+    "--lib:/bprojs/nim_repo/lib",
+    "--skipParentCfg",
+    "--skipUserCfg",
+    "--hints:off",
+    "--parallelBuild:4",
+    "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-compiler-ownership",
+    "--out:/bprojs/nim_repo/.build/metadata-roots/install/bin/nim-ownership-fixes",
+    "compiler/nim.nim"
+  ],
+  "startedAt": "2026-11-14T01:25:55.288386+00:00",
+  "finishedAt": "2026-11-14T01:27:30.720893+00:00",
+  "inputCompilerSha256": "166b7fe078bab035e797b77086287786048f9217b8a6d12853469d739b0e7fb6",
+  "sourceBefore": {
+    "compiler/ast.nim": "7da5f070cde63e6e9af5e88486d1083dfa5458d0fb61b8520357aabaaebf7cdc",
+    "compiler/astdef.nim": "883d1a6744646e147ac7d488553ec4f84590c6cb5ae80615fa6193029f43a5a9",
+    "compiler/nimeval.nim": "132627099087f8d146657c926683e5dca0bbf79862b31b5c3a64146bf6c3bce8",
+    "compiler/vm.nim": "e616b54ab9e26f5cb8cf4ac37c6d34476f8cec898f98cd634da6baec1c9aa335",
+    "compiler/vmmem.nim": "d787ee6ead2cd1611ad36a262997a01677a7e3bf6327bd8cffa69c82c9563b12",
+    "compiler/injectdestructors.nim": "affd9ad5146e1aee2c6d5bec44e8c24590e6ed7b617146c5931a6b54cb81897f",
+    "compiler/sempass2.nim": "42f10639eefa9ab61a7c3d826a720a591ecde93560c084a9d09c13ac482ea321",
+    "lib/system/orc.nim": "3e593d86a8cf2476d6f34e5908f5bd36ea9d025eba7160e97202c1d4a07fbc87",
+    "lib/system/arc.nim": "5a7efbfd2ba8c55a0ec2239e66d21ce0da7e33fc92073627b238eea0d0962380",
+    "config/nim.cfg": "ee59c1de660e39b380e86a7e48f727710102bfc6e13d05e358ea5e1193a04d9a",
+    "config/config.nims": "4374064e561486e481427f3077f6670354874a69f2cad04f2663753b8753e8b9"
+  },
+  "sourceAfter": {
+    "compiler/ast.nim": "7da5f070cde63e6e9af5e88486d1083dfa5458d0fb61b8520357aabaaebf7cdc",
+    "compiler/astdef.nim": "883d1a6744646e147ac7d488553ec4f84590c6cb5ae80615fa6193029f43a5a9",
+    "compiler/nimeval.nim": "132627099087f8d146657c926683e5dca0bbf79862b31b5c3a64146bf6c3bce8",
+    "compiler/vm.nim": "e616b54ab9e26f5cb8cf4ac37c6d34476f8cec898f98cd634da6baec1c9aa335",
+    "compiler/vmmem.nim": "d787ee6ead2cd1611ad36a262997a01677a7e3bf6327bd8cffa69c82c9563b12",
+    "compiler/injectdestructors.nim": "affd9ad5146e1aee2c6d5bec44e8c24590e6ed7b617146c5931a6b54cb81897f",
+    "compiler/sempass2.nim": "42f10639eefa9ab61a7c3d826a720a591ecde93560c084a9d09c13ac482ea321",
+    "lib/system/orc.nim": "3e593d86a8cf2476d6f34e5908f5bd36ea9d025eba7160e97202c1d4a07fbc87",
+    "lib/system/arc.nim": "5a7efbfd2ba8c55a0ec2239e66d21ce0da7e33fc92073627b238eea0d0962380",
+    "config/nim.cfg": "ee59c1de660e39b380e86a7e48f727710102bfc6e13d05e358ea5e1193a04d9a",
+    "config/config.nims": "4374064e561486e481427f3077f6670354874a69f2cad04f2663753b8753e8b9"
+  },
+  "trackedSourceFileCount": 541,
+  "sourceTreeBeforeSha256": "8ddbb5b4a5c642e6d9dabc967bff123b2c010d2c970a3c5ec7738a966194ef38",
+  "sourceTreeAfterSha256": "8ddbb5b4a5c642e6d9dabc967bff123b2c010d2c970a3c5ec7738a966194ef38",
+  "sourceTreeChanges": [],
+  "exitCode": 0,
+  "outputCompilerSha256": "61fa7c60a819974bac46559f0c479a0a2c228e11926f4ed935522e0398e537b0",
+  "stderrTail": "/ext/bulk/compress/projs/nim_repo/compiler/ic/replayer.nim(15, 40) Warning: imported and not used: 'cgmeth' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/cnif.nim(43, 45) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/ic/sharedcounters.nim(29, 8) Warning: imported and not used: 'pathutils' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/vm.nim(17, 23) Warning: imported and not used: 'nimsets' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/vm.nim(25, 6) Warning: imported and not used: 'semfold' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/nifgen.nim(15, 8) Warning: imported and not used: 'astalgo' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/nifgen.nim(12, 27) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/nifgen.nim(15, 40) Warning: imported and not used: 'pathutils' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/nifbackend.nim(20, 59) Warning: imported and not used: 'times' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/nifbackend.nim(26, 43) Warning: imported and not used: 'idents' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/nifbackend.nim(26, 51) Warning: imported and not used: 'types' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/compiler/deps.nim(14, 9) Warning: use command `nimble install checksums` and import `checksums/sha1` instead; sha1 is deprecated [Deprecated]\n/ext/bulk/compress/projs/nim_repo/compiler/main.nim(17, 18) Warning: imported and not used: 'lexer' [UnusedImport]\n"
+}

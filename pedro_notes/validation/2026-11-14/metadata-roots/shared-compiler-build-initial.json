@@ -1,0 +1,52 @@
+{
+  "command": [
+    "/bprojs/nim_repo/.build/metadata-roots/install/bin/nim",
+    "c",
+    "-d:release",
+    "--mm:orc",
+    "--lib:/bprojs/nim_repo/lib",
+    "--skipParentCfg",
+    "--skipUserCfg",
+    "--hints:off",
+    "--parallelBuild:4",
+    "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-compiler-ownership",
+    "--out:/bprojs/nim_repo/.build/metadata-roots/install/bin/nim-ownership-fixes",
+    "compiler/nim.nim"
+  ],
+  "startedAt": "2026-11-14T01:24:31.025067+00:00",
+  "finishedAt": "2026-11-14T01:24:35.356469+00:00",
+  "inputCompilerSha256": "166b7fe078bab035e797b77086287786048f9217b8a6d12853469d739b0e7fb6",
+  "sourceBefore": {
+    "compiler/ast.nim": "7da5f070cde63e6e9af5e88486d1083dfa5458d0fb61b8520357aabaaebf7cdc",
+    "compiler/astdef.nim": "883d1a6744646e147ac7d488553ec4f84590c6cb5ae80615fa6193029f43a5a9",
+    "compiler/nimeval.nim": "132627099087f8d146657c926683e5dca0bbf79862b31b5c3a64146bf6c3bce8",
+    "compiler/vm.nim": "e616b54ab9e26f5cb8cf4ac37c6d34476f8cec898f98cd634da6baec1c9aa335",
+    "compiler/vmmem.nim": "d787ee6ead2cd1611ad36a262997a01677a7e3bf6327bd8cffa69c82c9563b12",
+    "compiler/injectdestructors.nim": "e31517a0a36bb8e77e08415f92c6aa72ef4e41e7b3ef86d4bd9f5e676967feb8",
+    "compiler/sempass2.nim": "42f10639eefa9ab61a7c3d826a720a591ecde93560c084a9d09c13ac482ea321",
+    "lib/system/orc.nim": "3e593d86a8cf2476d6f34e5908f5bd36ea9d025eba7160e97202c1d4a07fbc87",
+    "lib/system/arc.nim": "5a7efbfd2ba8c55a0ec2239e66d21ce0da7e33fc92073627b238eea0d0962380",
+    "config/nim.cfg": "ee59c1de660e39b380e86a7e48f727710102bfc6e13d05e358ea5e1193a04d9a",
+    "config/config.nims": "4374064e561486e481427f3077f6670354874a69f2cad04f2663753b8753e8b9"
+  },
+  "sourceAfter": {
+    "compiler/ast.nim": "7da5f070cde63e6e9af5e88486d1083dfa5458d0fb61b8520357aabaaebf7cdc",
+    "compiler/astdef.nim": "883d1a6744646e147ac7d488553ec4f84590c6cb5ae80615fa6193029f43a5a9",
+    "compiler/nimeval.nim": "132627099087f8d146657c926683e5dca0bbf79862b31b5c3a64146bf6c3bce8",
+    "compiler/vm.nim": "e616b54ab9e26f5cb8cf4ac37c6d34476f8cec898f98cd634da6baec1c9aa335",
+    "compiler/vmmem.nim": "d787ee6ead2cd1611ad36a262997a01677a7e3bf6327bd8cffa69c82c9563b12",
+    "compiler/injectdestructors.nim": "e31517a0a36bb8e77e08415f92c6aa72ef4e41e7b3ef86d4bd9f5e676967feb8",
+    "compiler/sempass2.nim": "42f10639eefa9ab61a7c3d826a720a591ecde93560c084a9d09c13ac482ea321",
+    "lib/system/orc.nim": "3e593d86a8cf2476d6f34e5908f5bd36ea9d025eba7160e97202c1d4a07fbc87",
+    "lib/system/arc.nim": "5a7efbfd2ba8c55a0ec2239e66d21ce0da7e33fc92073627b238eea0d0962380",
+    "config/nim.cfg": "ee59c1de660e39b380e86a7e48f727710102bfc6e13d05e358ea5e1193a04d9a",
+    "config/config.nims": "4374064e561486e481427f3077f6670354874a69f2cad04f2663753b8753e8b9"
+  },
+  "trackedSourceFileCount": 541,
+  "sourceTreeBeforeSha256": "1759ff438e6ffb7e60764fa2f52d917d77a7c77001f95c5fd8ac82f6517c7d87",
+  "sourceTreeAfterSha256": "1759ff438e6ffb7e60764fa2f52d917d77a7c77001f95c5fd8ac82f6517c7d87",
+  "sourceTreeChanges": [],
+  "exitCode": 1,
+  "outputCompilerSha256": null,
+  "stderrTail": "/ext/bulk/compress/projs/nim_repo/compiler/injectdestructors.nim(367, 13) Error: use explicit initialization of 'stagedOwnedFields' for clarity [Uninit]\n"
+}

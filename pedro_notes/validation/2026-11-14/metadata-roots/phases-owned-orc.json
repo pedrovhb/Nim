@@ -1,0 +1,60 @@
+{
+  "recordedUtc": "2026-11-14T00:51:29.772684+00:00",
+  "compile": [
+    "bin/nim",
+    "c",
+    "-d:release",
+    "-d:nimCompilerCycleTracking",
+    "-d:nimCompilerOwnedComments",
+    "--mm:orc",
+    "--skipParentCfg",
+    "--skipUserCfg",
+    "--hints:off",
+    "--parallelBuild:4",
+    "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-owned",
+    "--out:/bprojs/nim_repo/.build/metadata-roots/phases-owned",
+    "pedro_notes/validation/2026-11-14/metadata-roots/phases.nim"
+  ],
+  "compileExit": 0,
+  "compilerSha256": "f847827ab602dad18e6ac9f7c187600aafa819151a57e963856f06aadbd396f6",
+  "sourceHashesBefore": {
+    "compiler/ast.nim": "8fb3579960d24df35cc5ee18277dea8efee89f2daf7cae8c0fc57d00be8c0bc2",
+    "compiler/astdef.nim": "c5a3c242c8ccbe2dcb96d2f6e730b84b20b608ebea399d718661709c10e4162b",
+    "compiler/nimeval.nim": "132627099087f8d146657c926683e5dca0bbf79862b31b5c3a64146bf6c3bce8",
+    "compiler/vm.nim": "e616b54ab9e26f5cb8cf4ac37c6d34476f8cec898f98cd634da6baec1c9aa335",
+    "compiler/vmmem.nim": "d787ee6ead2cd1611ad36a262997a01677a7e3bf6327bd8cffa69c82c9563b12",
+    "lib/system/orc.nim": "397d6be69193d078de5a0bf4c625ccfdc90443c6e02650ffc3904372efb935e4",
+    "lib/system/arc.nim": "5a7efbfd2ba8c55a0ec2239e66d21ce0da7e33fc92073627b238eea0d0962380"
+  },
+  "sourceHashesAfter": {
+    "compiler/ast.nim": "8fb3579960d24df35cc5ee18277dea8efee89f2daf7cae8c0fc57d00be8c0bc2",
+    "compiler/astdef.nim": "c5a3c242c8ccbe2dcb96d2f6e730b84b20b608ebea399d718661709c10e4162b",
+    "compiler/nimeval.nim": "132627099087f8d146657c926683e5dca0bbf79862b31b5c3a64146bf6c3bce8",
+    "compiler/vm.nim": "e616b54ab9e26f5cb8cf4ac37c6d34476f8cec898f98cd634da6baec1c9aa335",
+    "compiler/vmmem.nim": "d787ee6ead2cd1611ad36a262997a01677a7e3bf6327bd8cffa69c82c9563b12",
+    "lib/system/orc.nim": "397d6be69193d078de5a0bf4c625ccfdc90443c6e02650ffc3904372efb935e4",
+    "lib/system/arc.nim": "5a7efbfd2ba8c55a0ec2239e66d21ce0da7e33fc92073627b238eea0d0962380"
+  },
+  "runs": [
+    {
+      "command": [
+        "/bprojs/nim_repo/.build/metadata-roots/phases-owned",
+        "constructor",
+        "4"
+      ],
+      "exit": 0,
+      "stdout": "{\"mode\":\"constructor\",\"nimVersion\":\"2.4.2\",\"metadataCycleTracking\":true,\"nodeOwnedComments\":true,\"samples\":[{\"lifetimes\":0,\"occupied\":28192},{\"lifetimes\":1,\"occupied\":4243904},{\"lifetimes\":2,\"occupied\":8216800},{\"lifetimes\":3,\"occupied\":12189696},{\"lifetimes\":4,\"occupied\":16162576}]}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/bprojs/nim_repo/.build/metadata-roots/phases-owned",
+        "call",
+        "12"
+      ],
+      "exit": 0,
+      "stdout": "{\"mode\":\"call\",\"nimVersion\":\"2.4.2\",\"metadataCycleTracking\":true,\"nodeOwnedComments\":true,\"samples\":[{\"lifetimes\":0,\"occupied\":28176},{\"lifetimes\":1,\"occupied\":4243888},{\"lifetimes\":2,\"occupied\":8216864},{\"lifetimes\":3,\"occupied\":12189840},{\"lifetimes\":4,\"occupied\":16162800},{\"lifetimes\":5,\"occupied\":20135792},{\"lifetimes\":6,\"occupied\":24108752},{\"lifetimes\":7,\"occupied\":28081712},{\"lifetimes\":8,\"occupied\":32054672},{\"lifetimes\":9,\"occupied\":36027696},{\"lifetimes\":10,\"occupied\":40000656},{\"lifetimes\":11,\"occupied\":43973616},{\"lifetimes\":12,\"occupied\":47946576}]}\n",
+      "stderr": ""
+    }
+  ]
+}

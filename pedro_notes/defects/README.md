@@ -21,6 +21,12 @@ and focused regression. Original November 10 investigation records remain under
 | Large VM allocations miscount aligned capacity | [Heap accounting](vm-heap-accounting.md) | Failed-call cleanup measurements |
 | Failed VM entries retain frames, call payloads and macro state | [Execution unwind](vm-execution-unwind.md) | Runtime VM lab recovery probes |
 | Actual AST cycles are excluded from ORC collection | [Metadata cycle opt-in](vm-metadata-cycle-retention.md) | Repeated interpreter lifetime isolation |
+| Generational pruning drops cycle candidates needed by a later full collection | [Pruned ORC candidates](orc-pruned-cycle-candidates.md) | Native collector isolation |
+| Process-global comments outlive their AST nodes | [Node-owned comment opt-in](ast-comment-ownership.md) | Comment allocation and live-interpreter controls |
+| Explicit return overwrites an initialized owned result | [Result replacement](return-result-overwrite.md) | Unreachable compiler AST allocation profiles |
+| Partial ORC collection loses older candidate entries | [Partial collection](orc-partial-candidate-loss.md) | Collector API ownership review |
+| A first-write marker ignores conditional initialization or an escaped address | [First-write ownership proof](conditional-first-write.md) | Native ownership regression expansion |
+| A throwing object field loses earlier staged owners | [Constructor-field unwind](constructor-field-unwind.md) | Native exception and retry controls |
 
 Use `git log --oneline -- pedro_notes/defects/<name>.md` to find the exact local
 fix and subsequent validation updates. Changes that only record validation or
@@ -33,8 +39,8 @@ the tested baseline and distinguish a defect from a language-policy question.
 
 | Finding | Evidence and current boundary |
 | --- | --- |
-| Managed compiler metadata can outlive a destroyed interpreter | [Metadata cycles](vm-metadata-cycle-retention.md); disposal and the four-type cycle-tracking option improve retention but do not give constant-memory repeated lifetimes |
-| Process-global AST comments outlive their source nodes | [Comment retention](ast-comment-retention.md); global clearing invalidates live comments and remains only an isolation control |
+| Native metadata ownership beyond the measured lifetime fixture | [Final ownership investigation](../validation/2026-11-14/README.md) records an exact 326,352-byte plateau across 96 lifetimes with the corrected compiler and both metadata options; it does not establish reclamation for every workload or retained host reference |
+| Default process-global AST comments outlive their source nodes | [Comment ownership](ast-comment-ownership.md) provides `nimCompilerOwnedComments` for embedding hosts; the default layout remains unchanged. Global clearing is still unsafe for live comments |
 | Aborting bytecode execution can skip interpreted local destructors | [Execution unwind limits](vm-execution-unwind.md); complete storage disposal remains necessary after terminal failure |
 | Reentrant host callbacks refresh VM execution budgets | Runtime lab `docs/host-exchange.md`; not part of the failure-cleanup correction |
 | Direct managed-global replacement loses the old payload | [Global replacement](../vm_interop/global_replacement.md); use an interpreted setter |

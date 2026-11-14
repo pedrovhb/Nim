@@ -1,0 +1,115 @@
+{
+  "scope": "One constructor-only lifetime, destroyInterpreter, GC_fullCollect; intermediate 64-byte TNode owned-string layout; AST cycle tracking; malloc-backed native ORC",
+  "exitSummary": {
+    "definitelyLostBytes": 17903,
+    "definitelyLostBlocks": 211,
+    "indirectlyLostBytes": 3774028,
+    "indirectlyLostBlocks": 51070,
+    "possiblyLostBytes": 296419,
+    "possiblyLostBlocks": 4587,
+    "stillReachableBytes": 0
+  },
+  "checkpointSummary": {
+    "binary": "/bprojs/nim_repo/.build/metadata-roots/phases-malloc",
+    "command": [
+      "/nix/store/xy5dpppsipcwmg9rbf6cp67h8vbq61s6-gdb-17.2/bin/gdb",
+      "--batch",
+      "-q",
+      "/bprojs/nim_repo/.build/metadata-roots/phases-malloc",
+      "-ex",
+      "set confirm off",
+      "-ex",
+      "target remote | /nix/store/2ah2llp57wg7cr1bpzarilhi0jrg07vl-valgrind-3.26.0/bin/vgdb --pid=824776",
+      "-ex",
+      "break @mphases.nim.c:1262",
+      "-ex",
+      "continue",
+      "-ex",
+      "bt 4",
+      "-ex",
+      "monitor leak_check full kinds definite any unlimited",
+      "-ex",
+      "continue"
+    ],
+    "breakpointGeneratedFile": "cache-malloc/@mphases.nim.c",
+    "breakpointLine": 1262,
+    "timing": "After GC_fullCollect in main loop, before JSON sample append and before module scope cleanup",
+    "gdbExit": 0,
+    "definitelyLostBytes": 17903,
+    "definitelyLostBlocks": 211,
+    "indirectlyLostBytes": 3774028,
+    "indirectlyLostBlocks": 51070,
+    "possiblyLostBytes": 309659,
+    "possiblyLostBlocks": 4599,
+    "stillReachableBytes": 7204,
+    "stillReachableBlocks": 3
+  },
+  "directRootGroups": [
+    {
+      "allocation": "astdef::newNodeI(nodekinds::TNodeKind, lineinfos::TLineInfo)",
+      "directBytes": 5840,
+      "directBlocks": 73,
+      "retainedGraphBytes": 1738984
+    },
+    {
+      "allocation": "_ZN6astdef7newNodeEN9nodekinds9TNodeKindE",
+      "directBytes": 1520,
+      "directBlocks": 19,
+      "retainedGraphBytes": 820126
+    },
+    {
+      "allocation": "astdef::newNode(nodekinds::TNodeKind, lineinfos::TLineInfo)",
+      "directBytes": 4880,
+      "directBlocks": 61,
+      "retainedGraphBytes": 461373
+    },
+    {
+      "allocation": "astdef::newNode(nodekinds::TNodeKind)",
+      "directBytes": 1200,
+      "directBlocks": 15,
+      "retainedGraphBytes": 429575
+    },
+    {
+      "allocation": "astdef::eqcopy_(var<seq<ref<astdef::TNode> > >, seq<ref<astdef::TNode> >)",
+      "directBytes": 32,
+      "directBlocks": 1,
+      "retainedGraphBytes": 79491
+    },
+    {
+      "allocation": "sigmatch::setSon(ref<astdef::TNode>, int, ref<astdef::TNode>)",
+      "directBytes": 80,
+      "directBlocks": 2,
+      "retainedGraphBytes": 76617
+    },
+    {
+      "allocation": "_ZN3ast3addE3refIN6astdef5TNodeEE3refIN6astdef5TNodeEE",
+      "directBytes": 240,
+      "directBlocks": 8,
+      "retainedGraphBytes": 70088
+    },
+    {
+      "allocation": "ast::add(ref<astdef::TType>, ref<astdef::TType>)",
+      "directBytes": 48,
+      "directBlocks": 3,
+      "retainedGraphBytes": 58508
+    },
+    {
+      "allocation": "ast::newSym(astdef::TSymKind, ref<idents::TIdent>, ref<ast::IdGeneratorcolonObjectType_>, ref<astdef::TSym>, lineinfos::TLineInfo, set<options::TOption>)",
+      "directBytes": 1152,
+      "directBlocks": 6,
+      "retainedGraphBytes": 54258
+    },
+    {
+      "allocation": "pathutils::slash_(pathutils::AbsoluteDir, pathutils::RelativeFile)",
+      "directBytes": 2911,
+      "directBlocks": 23,
+      "retainedGraphBytes": 2911
+    }
+  ],
+  "notes": [
+    "A representative direct-loss allocation can anchor a whole unreachable graph; its allocation stack does not alone identify the statement that lost ownership.",
+    "Grouped retainedGraphBytes counts direct plus associated indirect bytes once per definite-loss record.",
+    "The compiler return overwrite defect was established separately by generated C and scoped destructor-count controls."
+  ],
+  "rawExitLogSha256": "77331854ad8b536e4461b39a7f2ca7f295b206461e9e99d1b98c48570707596b"
+}

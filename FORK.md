@@ -14,6 +14,10 @@ That is 12 upstream commits. The maintained branch starts at this base and
 assembles the earlier individually prepared patches with their defect documents.
 The original branches remain available as historical contribution preparations.
 
+A live remote check on 14 November 2026 UTC still returned the same upstream
+head. The continuation therefore adds local fixes to this base without another
+upstream merge.
+
 This is a local maintained fork. No personal GitHub remote has been created and
 no issue, pull request, comment, or branch has been published by this work.
 
@@ -63,12 +67,18 @@ Nim 2.4.2 compiler built from the maintained source, with this checkout's matchi
 standard library and normal configuration discovery. The clean upstream
 comparison executable is `bin/nim-upstream`. Build products are ignored.
 
-From the checkout, rebuild with an existing compatible compiler:
+From the checkout, rebuild with an existing compatible compiler. Two stages
+ensure that the compiler's own native code is emitted using the ownership
+corrections, as well as containing the corrected lowering implementation:
 
 ```sh
-bin/nim c -d:release --skipUserCfg --skipParentCfg --noNimblePath \
+bin/nim c -d:release --mm:orc --skipUserCfg --skipParentCfg --noNimblePath \
   --parallelBuild:8 --lib:lib \
-  --nimcache:pedro_notes/.build/fork/patched-cache \
+  --nimcache:pedro_notes/.build/fork/stage1-cache \
+  --out:bin/nim-stage1 compiler/nim.nim
+bin/nim-stage1 c -d:release --mm:orc --skipUserCfg --skipParentCfg --noNimblePath \
+  --parallelBuild:8 --lib:lib \
+  --nimcache:pedro_notes/.build/fork/stage2-cache \
   --out:bin/nim-next compiler/nim.nim
 mv bin/nim-next bin/nim
 bin/nim --version
@@ -78,8 +88,13 @@ The current checkout reuses its existing `dist/checksums` and `dist/nimony`
 dependency links, matching the pinned revisions in `koch.nim`. Their canonical
 sources remain in the guide toolchain. This build is a direct self-hosted build;
 it is not a complete `koch boot` fixed-point or cross-platform CI claim.
-The exact source, compiler hashes, and command are recorded in
+The earlier build remains recorded in
 [`compiler-build.json`](pedro_notes/validation/2026-11-13/compiler-build.json).
+The continuation records its bootstrap stages and exact source/executable hashes
+under [`validation/2026-11-14/`](pedro_notes/validation/2026-11-14/). The final
+compiler reports source commit `ca3cf214c` and has SHA256
+`be0bda25c1aed8a37ab63a315a647ab2e96f1ff6e269eaaed37b5a3b1e9f57b2`;
+see its [self-build receipt](pedro_notes/validation/2026-11-14/integration/compiler-build.json).
 
 ## One correction per commit
 
@@ -96,6 +111,12 @@ The exact source, compiler hashes, and command are recorded in
 | `e3d758c58` | Account consistently for aligned large VM allocations | [Heap accounting](pedro_notes/defects/vm-heap-accounting.md) |
 | `80461a807` | Restore VM entry frames and owned values after failures | [Execution unwind](pedro_notes/defects/vm-execution-unwind.md) |
 | `385e8c573` | Opt in to cycle collection for four AST metadata types | [Metadata cycles](pedro_notes/defects/vm-metadata-cycle-retention.md) |
+| `68372117e` | Preserve ORC candidates deferred by generational pruning | [Pruned candidates](pedro_notes/defects/orc-pruned-cycle-candidates.md) |
+| `205b9ea94` | Let embedding hosts own comments through AST nodes | [Comment ownership](pedro_notes/defects/ast-comment-ownership.md) |
+| `801a11467` | Release an initialized result before explicit return replacement | [Result overwrite](pedro_notes/defects/return-result-overwrite.md) |
+| `155b4a90e` | Preserve older candidates during partial ORC collection | [Partial collection](pedro_notes/defects/orc-partial-candidate-loss.md) |
+| `bf8e97bab` | Retain prior-ownership history when proving a first write | [First-write inference](pedro_notes/defects/conditional-first-write.md) |
+| `ca3cf214c` | Release staged constructor fields on exceptions, including setjmp | [Constructor field unwind](pedro_notes/defects/constructor-field-unwind.md) |
 
 The first six commits preserve the earlier prepared changes, each with a focused
 defect note. `047bd0a72` separately preserves the original research and establishes
@@ -119,6 +140,13 @@ the strengthened final boxed-value regression and the allocator accounting
 correction have separate focused validation. See the exact receipts rather than
 treating all measurements as if they used one unchanging binary.
 
+The continuation's final rebuilt compiler passed the full ARC Testament category:
+**186 passed, zero failed, zero skipped**. This includes the new ownership and
+ORC candidate regressions, both exception backends where declared, and the
+existing Valgrind, stress-collection, move, cursor, asynchronous and C++ controls.
+Its [exact category receipt](pedro_notes/validation/2026-11-14/integration/testament-arc.json)
+records the final compiler hash and unchanged source fingerprints.
+
 New ownership regressions cover plain and libffi imported globals, allocator
 size classes, ORC/refc interpreter disposal, ORC/refc execution failure cleanup,
 partial argument conversion, large boxed arguments/results, native callback
@@ -131,14 +159,22 @@ fix reclaims call-boundary values and restores frames; arbitrary interrupted
 locals, retained exceptions, and cyclic VM references still have the documented
 limits. Compiler metadata retention is measured separately from VM regions.
 
-Embedding hosts can use `--mm:orc -d:nimCompilerCycleTracking` to remove the
-acyclic assumption from four compiler metadata types. The regression proves
-that unreachable symbol/type/node cycles become collectible while retained
-values and comments remain valid. In the twelve-lifetime workload, native
-occupied memory falls from about 86.5 MB with raw-region disposal alone to
-44.4 MB with this option. It remains a partial correction: the process-global
-comment table and additional ORC retention are documented open findings. The
-normal compiler build keeps the original annotations unless explicitly opted in.
+Embedding hosts should use the corrected native compiler with
+`--mm:orc -d:nimCompilerCycleTracking -d:nimCompilerOwnedComments`. The first
+option removes the acyclic assumption from four compiler metadata types; the
+second makes comment storage follow its owning node. Retained nodes and other
+live interpreters keep their comments. Both options belong to the native host
+build, not merely to interpreted-source defines. The normal compiler keeps its
+original AST annotations and comment layout unless opted in.
+
+The fresh-process, fixed-array lifetime fixture now records **326,352 native
+occupied bytes after every lifetime from 1 through 96**. The matched earlier
+build, which already had disposal and AST cycle tracking, recorded 44,415,232
+bytes at lifetime 12 and 88,543,712 at lifetime 24. The final run keeps normal ORC
+generations enabled. These are occupied-byte measurements with full collection
+after each disposal, not RSS or a guarantee about every source program. The
+[continuation report](pedro_notes/validation/2026-11-14/README.md) explains the
+separate return-ownership, comment, collector, and exception-cleanup causes.
 
 ## Runtime lab
 
@@ -152,7 +188,7 @@ cd /bprojs/nim_vm_lab
 ```
 
 The task selects this source tree and matching stdlib, builds native runtime
-hosts with `-d:nimCompilerCycleTracking`, and records fresh results under
+hosts with `-d:nimCompilerCycleTracking -d:nimCompilerOwnedComments`, and records fresh results under
 `results/fork/`. It exercises incremental source, policy replacement, disposal,
 and a generated typed bridge (`bindVm`) for copied scalar/sequence/tuple/object
 values. The bridge rejects unsupported signatures before invoking script code;

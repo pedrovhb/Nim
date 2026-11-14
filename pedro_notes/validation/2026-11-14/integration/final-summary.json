@@ -1,0 +1,44 @@
+{
+  "experiment": "fixed-sample-interpreter-lifetimes-comparison",
+  "baseline": "baseline-24.json",
+  "final": "final-96.json",
+  "compilerSha256": "be0bda25c1aed8a37ab63a315a647ab2e96f1ff6e269eaaed37b5a3b1e9f57b2",
+  "executableSha256": "afc9a9cbf9de9cf7a7eb3dfc2a67b6137fca906a0da17bd5449ce36c86f8fe27",
+  "initialNativeOccupiedBytes": 28032,
+  "finalPostFirstLifetimeNativeOccupiedBytes": 326352,
+  "finalPostFirstLifetimeRetainedDeltaBytes": 298320,
+  "sampleCount": 97,
+  "identicalPostFirstLifetimeSamples": 96,
+  "finalRange1Through96": {
+    "min": 326352,
+    "max": 326352
+  },
+  "comparisons": [
+    {
+      "lifetimes": 1,
+      "baselineNativeOccupiedBytes": 3998048,
+      "finalNativeOccupiedBytes": 326352,
+      "differenceBytes": 3671696
+    },
+    {
+      "lifetimes": 12,
+      "baselineNativeOccupiedBytes": 44415232,
+      "finalNativeOccupiedBytes": 326352,
+      "differenceBytes": 44088880
+    },
+    {
+      "lifetimes": 24,
+      "baselineNativeOccupiedBytes": 88543712,
+      "finalNativeOccupiedBytes": 326352,
+      "differenceBytes": 88217360
+    }
+  ],
+  "finalRunElapsedNanoseconds": 9712746711,
+  "limits": [
+    "Measures Nim native allocator occupied memory, not process RSS.",
+    "Calls GC_fullCollect after each interpreter destruction.",
+    "Baseline was run for 24 lifetimes; final was run for 96.",
+    "This workload compiles system, evaluates one sequence/routine fixture, calls count, and destroys each interpreter.",
+    "The combined comparison includes compiler ownership fixes and node-owned comments; it does not attribute all change to any one patch."
+  ]
+}

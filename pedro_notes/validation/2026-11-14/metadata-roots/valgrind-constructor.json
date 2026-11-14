@@ -1,0 +1,50 @@
+{
+  "recordedUtc": "2026-11-14T00:54:06.216242+00:00",
+  "compile": [
+    "bin/nim",
+    "c",
+    "-d:release",
+    "-d:useMalloc",
+    "-d:nimCompilerCycleTracking",
+    "-d:nimCompilerOwnedComments",
+    "--mm:orc",
+    "--skipParentCfg",
+    "--skipUserCfg",
+    "--hints:off",
+    "--debuginfo:on",
+    "--parallelBuild:4",
+    "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-malloc",
+    "--out:/bprojs/nim_repo/.build/metadata-roots/phases-malloc",
+    "pedro_notes/validation/2026-11-14/metadata-roots/phases.nim"
+  ],
+  "compileExit": 0,
+  "sourceHashesBefore": {
+    "compiler/ast.nim": "8fb3579960d24df35cc5ee18277dea8efee89f2daf7cae8c0fc57d00be8c0bc2",
+    "compiler/astdef.nim": "c5a3c242c8ccbe2dcb96d2f6e730b84b20b608ebea399d718661709c10e4162b",
+    "compiler/nimeval.nim": "132627099087f8d146657c926683e5dca0bbf79862b31b5c3a64146bf6c3bce8",
+    "lib/system/orc.nim": "397d6be69193d078de5a0bf4c625ccfdc90443c6e02650ffc3904372efb935e4",
+    "lib/system/arc.nim": "5a7efbfd2ba8c55a0ec2239e66d21ce0da7e33fc92073627b238eea0d0962380"
+  },
+  "sourceHashesAfter": {
+    "compiler/ast.nim": "8fb3579960d24df35cc5ee18277dea8efee89f2daf7cae8c0fc57d00be8c0bc2",
+    "compiler/astdef.nim": "c5a3c242c8ccbe2dcb96d2f6e730b84b20b608ebea399d718661709c10e4162b",
+    "compiler/nimeval.nim": "132627099087f8d146657c926683e5dca0bbf79862b31b5c3a64146bf6c3bce8",
+    "lib/system/orc.nim": "397d6be69193d078de5a0bf4c625ccfdc90443c6e02650ffc3904372efb935e4",
+    "lib/system/arc.nim": "5a7efbfd2ba8c55a0ec2239e66d21ce0da7e33fc92073627b238eea0d0962380"
+  },
+  "command": [
+    "/nix/store/2ah2llp57wg7cr1bpzarilhi0jrg07vl-valgrind-3.26.0/bin/valgrind",
+    "--leak-check=full",
+    "--show-leak-kinds=definite,indirect",
+    "--num-callers=24",
+    "--error-limit=no",
+    "--log-file=/bprojs/nim_repo/.build/metadata-roots/valgrind-constructor.log",
+    "/bprojs/nim_repo/.build/metadata-roots/phases-malloc",
+    "constructor",
+    "1"
+  ],
+  "exit": 0,
+  "stdout": "{\"mode\":\"constructor\",\"nimVersion\":\"2.4.2\",\"metadataCycleTracking\":true,\"nodeOwnedComments\":true,\"samples\":[{\"lifetimes\":0,\"occupied\":0},{\"lifetimes\":1,\"occupied\":0}]}\n",
+  "stderr": "",
+  "log": "/bprojs/nim_repo/.build/metadata-roots/valgrind-constructor.log"
+}

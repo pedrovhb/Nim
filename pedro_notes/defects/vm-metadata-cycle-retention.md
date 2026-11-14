@@ -1,5 +1,17 @@
 # Compiler metadata cycles retain native memory under ORC
 
+## Later integration result
+
+This report preserves the original partial correction and its measurements.
+The [continuation investigation](../validation/2026-11-14/README.md) subsequently
+identified native result-overwrite ownership loss and added node-owned comments,
+alongside separate collector and ownership edge-case fixes. With the corrected
+native compiler and both metadata options, the fixed-array fresh-process fixture
+records exactly 326,352 native occupied bytes after every lifetime from 1 through
+96. The historical 44 MB residual below is not the current integrated result.
+This does not broaden the original cycle-tracking option into a complete lifetime
+API: raw VM disposal and the separate native ownership corrections remain needed.
+
 ## Finding
 
 The raw VM disposal fix does not completely release a fresh embedded compiler's
