@@ -1,0 +1,81 @@
+{
+  "compilerSha256": "61fa7c60a819974bac46559f0c479a0a2c228e11926f4ed935522e0398e537b0",
+  "runs": [
+    {
+      "name": "tuninit1",
+      "command": [
+        "/bprojs/nim_repo/.build/metadata-roots/install/bin/nim-ownership-fixes",
+        "check",
+        "--skipCfg",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--skipProjCfg",
+        "--threads:on",
+        "--exceptions:goto",
+        "--lib:/bprojs/nim_repo/lib",
+        "--path:/bprojs/nim_repo/lib/deprecated/core",
+        "--path:/bprojs/nim_repo/lib/deprecated/pure",
+        "--path:/bprojs/nim_repo/lib/pure/collections",
+        "--path:/bprojs/nim_repo/lib/pure/concurrency",
+        "--path:/bprojs/nim_repo/lib/impure",
+        "--path:/bprojs/nim_repo/lib/wrappers",
+        "--path:/bprojs/nim_repo/lib/wrappers/linenoise",
+        "--path:/bprojs/nim_repo/lib/windows",
+        "--path:/bprojs/nim_repo/lib/posix",
+        "--path:/bprojs/nim_repo/lib/js",
+        "--path:/bprojs/nim_repo/lib/pure/unidecode",
+        "--path:/bprojs/nim_repo/lib/arch",
+        "--path:/bprojs/nim_repo/lib/core",
+        "--path:/bprojs/nim_repo/lib/pure",
+        "--mm:orc",
+        "/bprojs/nim_repo/tests/init/tuninit1.nim"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "............................................................................................\n/ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(34, 11) Warning: use explicit initialization of 'y' for clarity [Uninit]\nHint: \n36180 lines; 0.448s; 38.805MiB peakmem; proj: /ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim; out: unknownOutput [SuccessX]\n",
+      "diagnostics": [
+        "/ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(34, 11) Warning: use explicit initialization of 'y' for clarity [Uninit]"
+      ],
+      "sameDiagnosticsAsBaseline": true
+    },
+    {
+      "name": "tinitchecks_v2",
+      "command": [
+        "/bprojs/nim_repo/.build/metadata-roots/install/bin/nim-ownership-fixes",
+        "check",
+        "--skipCfg",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--skipProjCfg",
+        "--threads:on",
+        "--exceptions:goto",
+        "--lib:/bprojs/nim_repo/lib",
+        "--path:/bprojs/nim_repo/lib/deprecated/core",
+        "--path:/bprojs/nim_repo/lib/deprecated/pure",
+        "--path:/bprojs/nim_repo/lib/pure/collections",
+        "--path:/bprojs/nim_repo/lib/pure/concurrency",
+        "--path:/bprojs/nim_repo/lib/impure",
+        "--path:/bprojs/nim_repo/lib/wrappers",
+        "--path:/bprojs/nim_repo/lib/wrappers/linenoise",
+        "--path:/bprojs/nim_repo/lib/windows",
+        "--path:/bprojs/nim_repo/lib/posix",
+        "--path:/bprojs/nim_repo/lib/js",
+        "--path:/bprojs/nim_repo/lib/pure/unidecode",
+        "--path:/bprojs/nim_repo/lib/arch",
+        "--path:/bprojs/nim_repo/lib/core",
+        "--path:/bprojs/nim_repo/lib/pure",
+        "--mm:orc",
+        "/bprojs/nim_repo/tests/init/tinitchecks_v2.nim"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "..........................................................................\n/ext/bulk/compress/projs/nim_repo/tests/init/tinitchecks_v2.nim(19, 3) Warning: use explicit initialization of 's' for clarity [Uninit]\n/ext/bulk/compress/projs/nim_repo/tests/init/tinitchecks_v2.nim(40, 20) Warning: Cannot prove that 'y' is initialized. This will become a compile time error in the future. [ProveInit]\n/ext/bulk/compress/projs/nim_repo/tests/init/tinitchecks_v2.nim(79, 7) Warning: use explicit initialization of 'x' for clarity [Uninit]\nHint: \n22120 lines; 0.188s; 25.105MiB peakmem; proj: /ext/bulk/compress/projs/nim_repo/tests/init/tinitchecks_v2.nim; out: unknownOutput [SuccessX]\n",
+      "diagnostics": [
+        "/ext/bulk/compress/projs/nim_repo/tests/init/tinitchecks_v2.nim(19, 3) Warning: use explicit initialization of 's' for clarity [Uninit]",
+        "/ext/bulk/compress/projs/nim_repo/tests/init/tinitchecks_v2.nim(40, 20) Warning: Cannot prove that 'y' is initialized. This will become a compile time error in the future. [ProveInit]",
+        "/ext/bulk/compress/projs/nim_repo/tests/init/tinitchecks_v2.nim(79, 7) Warning: use explicit initialization of 'x' for clarity [Uninit]"
+      ],
+      "sameDiagnosticsAsBaseline": true
+    }
+  ]
+}

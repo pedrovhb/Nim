@@ -1,0 +1,73 @@
+{
+  "recordedUtc": "2026-11-14T01:31:57.222132+00:00",
+  "owner": "collector_review",
+  "status": "frozen; root owns commit",
+  "defect": "unsound first-write proof after conditional initialization or address escape",
+  "compilerSha256": "61fa7c60a819974bac46559f0c479a0a2c228e11926f4ed935522e0398e537b0",
+  "files": [
+    {
+      "path": "compiler/sempass2.nim",
+      "sha256": "42f10639eefa9ab61a7c3d826a720a591ecde93560c084a9d09c13ac482ea321"
+    },
+    {
+      "path": "tests/arc/tconditional_first_write.nim",
+      "sha256": "ab3641d62c5983a992ea5cc0a12fa85a6876a9101a162e73d057c6f5c3b7422e"
+    },
+    {
+      "path": "pedro_notes/defects/conditional-first-write.md",
+      "sha256": "c66c226147dc0d9d0add3a8d1e9a5daee4f6c10b7010ee6e37eced3941de31fd"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/return-review/conditional_assignment.nim",
+      "sha256": "9fa8bd18a92ba4a7fe54cfe3c1fa0dc0d4870da58eb62f4777122285d2f2dbac"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/conditional-first-write/README.md",
+      "sha256": "531ed1b1c204de16e039139803019f8c35d629c88e9ccc0c820245031dcbedd0"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/conditional-first-write/diagnostic-baseline.json",
+      "sha256": "25defa443f03cfada15fc30579ffdb2d66eda6b917acbff2f3399b54de9fe389"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/conditional-first-write/diagnostic-candidate.json",
+      "sha256": "def75cf74d31db817b60f551f954222b92d8b4f5a865a412a72f51712e6c0cb7"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/conditional-first-write/diagnostic-initial-attempt.json",
+      "sha256": "820dcbdc2ac9c0dfaa2903b6ccb0a35c17d58c1d289314cdf00f7c85a6ace7c0"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/conditional-first-write/minimal-baseline.json",
+      "sha256": "c64cf24a99ab4942eba498fafd0606877aae47d1fa900e1e164d53d2832f4d4d"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/conditional-first-write/minimal-candidate.json",
+      "sha256": "44ccbcdc322246df70bb0bc124d5a9bf992c28b95d52916ae649346e37b9f9f5"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/conditional-first-write/pointer-alias-baseline.json",
+      "sha256": "5d4d63afaa0202a511ac657d713c7ca88b5fa3f055fcd3f131286d11198ca75c"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/conditional-first-write/pointer_alias.nim",
+      "sha256": "eec230b0ce7a289f7a5315a6b759f3d8cb866c7aa3baad23ec4a1651964b001d"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/conditional-first-write/regression-baseline-initial.json",
+      "sha256": "de0e55de48c25053d2a89ff53629c7a21d8fd4424460351fb19a4376d947ee48"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/conditional-first-write/regression-baseline.json",
+      "sha256": "a05a9428e361da62b666b7221ad1df5fd3300a5b3a4940c4f28f0b0c57bc3758"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/conditional-first-write/regression-candidate.json",
+      "sha256": "5cd9d16c0f91f93fff66d3a0395d79b0ff88193eb5a43113351e36b773adee13"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/conditional-first-write/selected-initialization-tests.json",
+      "sha256": "184989892bb70a53e0b0e7d4a34651b2fc241cb03d67ae9ad78f5188b1914f52"
+    }
+  ]
+}

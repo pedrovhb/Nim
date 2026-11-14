@@ -78,6 +78,7 @@ type
     owner: PSym
     ownerModule: PSym
     init: seq[int] # list of initialized variables
+    maybeInitialized: IntSet # possible prior ownership, retained across branches
     scopes: Table[int, int] # maps var-id to its scope (see also `currentBlock`).
     guards: TModel # nested guards
     locked: seq[PNode] # locked locations
@@ -290,6 +291,7 @@ proc initVar(a: PEffects, n: PNode; volatileCheck: bool) =
   if n.kind != nkSym: return
   let s = n.sym
   if isLocalSym(a, s):
+    let wasInitialized = a.maybeInitialized.containsOrIncl(s.id)
     if volatileCheck: makeVolatile(a, s)
     for x in a.init:
       if x == s.id:
@@ -299,7 +301,10 @@ proc initVar(a: PEffects, n: PNode; volatileCheck: bool) =
                 ))
         return
     a.init.add s.id
-    if a.scopes.getOrDefault(s.id) == a.currentBlock:
+    if not wasInitialized and a.scopes.getOrDefault(s.id) == a.currentBlock:
+      # `init` tracks definite initialization and forgets non-exhaustive
+      # branches. Such a branch may still have stored an owning value; only
+      # the absence of any earlier initialization permits a first-write sink.
       #[ Consider this case:
 
       var x: T
@@ -326,6 +331,7 @@ proc initVarViaNew(a: PEffects, n: PNode) =
     # are initialized:
     initVar(a, n, volatileCheck=true)
   elif isLocalSym(a, s):
+    a.maybeInitialized.incl s.id
     makeVolatile(a, s)
 
 proc warnAboutGcUnsafe(n: PNode; conf: ConfigRef) =
@@ -427,6 +433,10 @@ proc listSideEffects(result: var string; s: PSym; conf: ConfigRef; context: PCon
   listSideEffects(result, s, cycleCheck, conf, context, 1)
 
 proc useVarNoInitCheck(a: PEffects; n: PNode; s: PSym) =
+  if isLocalSym(a, s):
+    # Field writes and address escapes also reach this path. Keep their possible
+    # ownership even when definite initialization is not established or retained.
+    a.maybeInitialized.incl s.id
   if {sfGlobal, sfThread} * s.flags != {} and s.kind in {skVar, skLet} and
       s.magic != mNimvm:
     if s.guard != nil: guardGlobal(a, n, s.guard)

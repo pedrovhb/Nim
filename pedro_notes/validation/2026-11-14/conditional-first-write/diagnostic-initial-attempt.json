@@ -1,0 +1,54 @@
+[
+  {
+    "name": "tuninit1",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "check",
+      "--skipCfg",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--skipProjCfg",
+      "--threads:on",
+      "--exceptions:goto",
+      "--lib:/bprojs/nim_repo/lib",
+      "--mm:orc",
+      "/bprojs/nim_repo/tests/init/tuninit1.nim"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "..........................................................................\n/ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(6, 8) Error: cannot open file: strutils\n/ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(24, 11) Error: undeclared identifier: 'parseInt'\ncandidates (edit distance, scope distance); see '--spellSuggest': \n (4, 6): 'addInt'\n (4, 6): 'assert'\n/ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(24, 19) Error: attempting to call routine: 'parseInt'\n  found 'parseInt' [unknown declared in /ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(24, 11)]\n/ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(24, 19) Error: attempting to call routine: 'parseInt'\n  found 'parseInt' [unknown declared in /ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(24, 11)]\n/ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(24, 19) Error: attempting to call undeclared routine: 'parseInt'\n/ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(24, 19) Error: expression '' has no type (or is ambiguous)\n/ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(34, 11) Warning: use explicit initialization of 'y' for clarity [Uninit]\n",
+    "diagnostics": [
+      "/ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(6, 8) Error: cannot open file: strutils",
+      "/ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(24, 11) Error: undeclared identifier: 'parseInt'",
+      "/ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(24, 19) Error: attempting to call routine: 'parseInt'",
+      "/ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(24, 19) Error: attempting to call routine: 'parseInt'",
+      "/ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(24, 19) Error: attempting to call undeclared routine: 'parseInt'",
+      "/ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(24, 19) Error: expression '' has no type (or is ambiguous)",
+      "/ext/bulk/compress/projs/nim_repo/tests/init/tuninit1.nim(34, 11) Warning: use explicit initialization of 'y' for clarity [Uninit]"
+    ]
+  },
+  {
+    "name": "tinitchecks_v2",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "check",
+      "--skipCfg",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--skipProjCfg",
+      "--threads:on",
+      "--exceptions:goto",
+      "--lib:/bprojs/nim_repo/lib",
+      "--mm:orc",
+      "/bprojs/nim_repo/tests/init/tinitchecks_v2.nim"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "..........................................................................\n/ext/bulk/compress/projs/nim_repo/tests/init/tinitchecks_v2.nim(19, 3) Warning: use explicit initialization of 's' for clarity [Uninit]\n/ext/bulk/compress/projs/nim_repo/tests/init/tinitchecks_v2.nim(40, 20) Warning: Cannot prove that 'y' is initialized. This will become a compile time error in the future. [ProveInit]\n/ext/bulk/compress/projs/nim_repo/tests/init/tinitchecks_v2.nim(79, 7) Warning: use explicit initialization of 'x' for clarity [Uninit]\nHint: \n22120 lines; 0.195s; 25.125MiB peakmem; proj: /ext/bulk/compress/projs/nim_repo/tests/init/tinitchecks_v2.nim; out: unknownOutput [SuccessX]\n",
+    "diagnostics": [
+      "/ext/bulk/compress/projs/nim_repo/tests/init/tinitchecks_v2.nim(19, 3) Warning: use explicit initialization of 's' for clarity [Uninit]",
+      "/ext/bulk/compress/projs/nim_repo/tests/init/tinitchecks_v2.nim(40, 20) Warning: Cannot prove that 'y' is initialized. This will become a compile time error in the future. [ProveInit]",
+      "/ext/bulk/compress/projs/nim_repo/tests/init/tinitchecks_v2.nim(79, 7) Warning: use explicit initialization of 'x' for clarity [Uninit]"
+    ]
+  }
+]
