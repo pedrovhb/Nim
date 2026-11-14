@@ -1,0 +1,6 @@
+{
+  "baseCommit": "516d51ef8e75e22997e631ae99ed2f81f16700c7",
+  "baselineOrcSha256": "397d6be69193d078de5a0bf4c625ccfdc90443c6e02650ffc3904372efb935e4",
+  "candidateOrcSha256": "f2295be63fc7e9d8009f74e797c7d50510666635ab722d71999ff691b2721599",
+  "note": "Separate pruning-candidate loss defect; NoGen does not change interpreter bulk retention."
+}

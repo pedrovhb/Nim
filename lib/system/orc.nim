@@ -74,7 +74,7 @@ type
       jumpStack: CellSeq[ptr pointer]   # Lins' jump stack in order to speed up traversals
     toFree: CellSeq[Cell]
     freed, touched, edges, rcSum: int
-    keepThreshold: bool
+    keepThreshold, prunedEdge: bool
 
 when defined(nimony):
   # Nimony's type descriptor is a single compiler-generated "cell operation":
@@ -261,7 +261,9 @@ proc markGray(s: Cell; desc: PNimTypeV2; j: var GcEnv) =
     while j.traceStack.len > 0:
       let (entry, desc) = j.traceStack.pop()
       let t = head entry[]
-      if pruned(t): continue
+      if pruned(t):
+        j.prunedEdge = true
+        continue
       t.rc = t.rc -% rcIncrement
       j.edges = j.edges +% 1
       when useJumpStack:
@@ -416,19 +418,29 @@ proc collectCyclesBacon(j: var GcEnv; lowMark: int) =
       scan(roots.d[i][0], roots.d[i][1], j)
 
   init j.toFree
+  var retained = 0
   for i in 0 ..< roots.len:
     let s = roots.d[i][0]
-    s.rootIdx = 0
-    collectColor(s, roots.d[i][1], colToCollect, j)
+    if j.prunedEdge and s.color == colBlack:
+      # Pruning can leave a garbage root black because an untraced child's
+      # edge still contributes to its reference count. Keep a candidate for
+      # a later epoch/full collection, with a valid index so an intervening
+      # reference-count destruction can unregister it safely.
+      roots.d[retained] = roots.d[i]
+      inc retained
+      s.rootIdx = retained
+    else:
+      s.rootIdx = 0
+      collectColor(s, roots.d[i][1], colToCollect, j)
 
   # Bug #22927: `free` calls destructors which can append to `roots`.
-  # We protect against this here by setting `roots.len` to 0 and also
-  # setting the threshold so high that no cycle collection can be triggered
-  # until we are out of this critical section:
+  # Compact retained candidates before calling destructors, which can also
+  # unregister one of them. Set the threshold so high that no cycle collection
+  # can be triggered until we are out of this critical section:
   when not defined(nimStressOrc):
     let oldThreshold = rootsThreshold
     rootsThreshold = high(int)
-  roots.len = 0
+  roots.len = retained
 
   for i in 0 ..< j.toFree.len:
     when orcLeakDetector:
@@ -455,8 +467,7 @@ proc partialCollect(lowMark: int) =
   when logOrc:
     cfprintf(cstderr, "[partialCollect] end; freed %ld touched: %ld work: %ld\n", j.freed, j.touched,
       roots.len - lowMark)
-  # collectCyclesBacon already emptied `roots`; whatever is in it now was
-  # registered by destructors during the free loop and must stay
+  # Keep candidates deferred by pruning and roots registered by destructors.
   deinit j.traceStack
   when defined(nimOrcStats):
     inc freedCyclicObjects, j.freed
@@ -529,7 +540,9 @@ proc registerCycle(s: Cell; desc: PNimTypeV2) =
 proc GC_runOrc* =
   ## Forces a cycle collection pass.
   collectCycles()
-  orcAssert roots.len == 0, "roots not empty!"
+  when logOrc:
+    for i in 0 ..< roots.len:
+      orcAssert roots.d[i][0].rootIdx == i + 1, "inconsistent root index!"
 
 proc GC_enableOrc*() =
   ## Enables the cycle collector subsystem of `--mm:orc`. This is a `--mm:orc`
@@ -549,8 +562,8 @@ proc GC_partialCollect*(limit: int) =
   partialCollect(limit)
 
 proc GC_fullCollect* =
-  ## Forces a full garbage collection pass. With `--mm:orc` triggers the cycle
-  ## collector. This is an alias for `GC_runOrc`.
+  ## Forces an ORC cycle collection without generational pruning in this pass.
+  ## Deferred candidates from earlier pruned passes are retraced as well.
   when orcGenerational:
     epochStart = high(int) # the next collection starts a new epoch
   collectCycles()

@@ -1,0 +1,493 @@
+{
+  "recordedUtc": "2026-11-14T00:48:32.671281+00:00",
+  "compilerSha256": "f847827ab602dad18e6ac9f7c187600aafa819151a57e963856f06aadbd396f6",
+  "sourceHashesBefore": {
+    "lib/system/orc.nim": "397d6be69193d078de5a0bf4c625ccfdc90443c6e02650ffc3904372efb935e4",
+    "compiler/astdef.nim": "f27ff29de34cedd86d0209b12924c40365d79a324b5e338b042804aa4747039b",
+    "compiler/ast.nim": "f7bc639605eeabf67a71d76ffce66f12961cc9a57cf78b1b161b692dce2a0d30",
+    "compiler/nimeval.nim": "132627099087f8d146657c926683e5dca0bbf79862b31b5c3a64146bf6c3bce8"
+  },
+  "sourceHashesAfter": {
+    "lib/system/orc.nim": "397d6be69193d078de5a0bf4c625ccfdc90443c6e02650ffc3904372efb935e4",
+    "compiler/astdef.nim": "c5a3c242c8ccbe2dcb96d2f6e730b84b20b608ebea399d718661709c10e4162b",
+    "compiler/ast.nim": "8fb3579960d24df35cc5ee18277dea8efee89f2daf7cae8c0fc57d00be8c0bc2",
+    "compiler/nimeval.nim": "132627099087f8d146657c926683e5dca0bbf79862b31b5c3a64146bf6c3bce8"
+  },
+  "runs": [
+    {
+      "mode": "gen",
+      "runtimeMode": "auto",
+      "command": [
+        "/bprojs/nim_repo/bin/nim",
+        "c",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--mm:orc",
+        "-d:release",
+        "-d:nimCompilerCycleTracking",
+        "-d:nimOrcStats",
+        "--hints:off",
+        "--parallelBuild:3",
+        "--nimcache:/bprojs/nim_repo/.build/collector-review/gen-cache",
+        "--out:/bprojs/nim_repo/.build/collector-review/lifetimes-gen",
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/collector-review/lifetimes.nim"
+      ],
+      "hostSha256": "103ef630a400f4d57371f420bb5cfa2856dbd1a79bf72975c950fec7adb892b7",
+      "result": {
+        "nim": "2.4.2",
+        "generational": true,
+        "manual": false,
+        "samples": [
+          {
+            "lifetime": 0,
+            "occupied": 28032,
+            "rootsBefore": 0,
+            "rootsAfter": 0,
+            "freedCycles": 0
+          },
+          {
+            "lifetime": 1,
+            "occupied": 3997904,
+            "rootsBefore": 22852,
+            "rootsAfter": 0,
+            "freedCycles": 37074
+          },
+          {
+            "lifetime": 2,
+            "occupied": 7721616,
+            "rootsBefore": 21426,
+            "rootsAfter": 0,
+            "freedCycles": 74148
+          },
+          {
+            "lifetime": 3,
+            "occupied": 11310656,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 111222
+          },
+          {
+            "lifetime": 4,
+            "occupied": 15170528,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 148296
+          },
+          {
+            "lifetime": 5,
+            "occupied": 18758768,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 185370
+          },
+          {
+            "lifetime": 6,
+            "occupied": 22348048,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 222444
+          },
+          {
+            "lifetime": 7,
+            "occupied": 25934944,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 259518
+          },
+          {
+            "lifetime": 8,
+            "occupied": 30063712,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 296592
+          },
+          {
+            "lifetime": 9,
+            "occupied": 33650800,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 333666
+          },
+          {
+            "lifetime": 10,
+            "occupied": 37240448,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 370740
+          },
+          {
+            "lifetime": 11,
+            "occupied": 40830240,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 407814
+          },
+          {
+            "lifetime": 12,
+            "occupied": 44418496,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 444888
+          }
+        ]
+      }
+    },
+    {
+      "mode": "gen",
+      "runtimeMode": "manual",
+      "command": [
+        "/bprojs/nim_repo/bin/nim",
+        "c",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--mm:orc",
+        "-d:release",
+        "-d:nimCompilerCycleTracking",
+        "-d:nimOrcStats",
+        "--hints:off",
+        "--parallelBuild:3",
+        "--nimcache:/bprojs/nim_repo/.build/collector-review/gen-cache",
+        "--out:/bprojs/nim_repo/.build/collector-review/lifetimes-gen",
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/collector-review/lifetimes.nim"
+      ],
+      "hostSha256": "103ef630a400f4d57371f420bb5cfa2856dbd1a79bf72975c950fec7adb892b7",
+      "result": {
+        "nim": "2.4.2",
+        "generational": true,
+        "manual": true,
+        "samples": [
+          {
+            "lifetime": 0,
+            "occupied": 28032,
+            "rootsBefore": 0,
+            "rootsAfter": 0,
+            "freedCycles": 0
+          },
+          {
+            "lifetime": 1,
+            "occupied": 3997920,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 37074
+          },
+          {
+            "lifetime": 2,
+            "occupied": 7723632,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 74148
+          },
+          {
+            "lifetime": 3,
+            "occupied": 11313040,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 111222
+          },
+          {
+            "lifetime": 4,
+            "occupied": 15172240,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 148296
+          },
+          {
+            "lifetime": 5,
+            "occupied": 18760432,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 185370
+          },
+          {
+            "lifetime": 6,
+            "occupied": 22348000,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 222444
+          },
+          {
+            "lifetime": 7,
+            "occupied": 25935184,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 259518
+          },
+          {
+            "lifetime": 8,
+            "occupied": 30065120,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 296592
+          },
+          {
+            "lifetime": 9,
+            "occupied": 33653184,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 333666
+          },
+          {
+            "lifetime": 10,
+            "occupied": 37242128,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 370740
+          },
+          {
+            "lifetime": 11,
+            "occupied": 40830448,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 407814
+          },
+          {
+            "lifetime": 12,
+            "occupied": 44418832,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 444888
+          }
+        ]
+      }
+    },
+    {
+      "mode": "nogen",
+      "runtimeMode": "auto",
+      "command": [
+        "/bprojs/nim_repo/bin/nim",
+        "c",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--mm:orc",
+        "-d:release",
+        "-d:nimOrcNoGen",
+        "-d:nimCompilerCycleTracking",
+        "-d:nimOrcStats",
+        "--hints:off",
+        "--parallelBuild:3",
+        "--nimcache:/bprojs/nim_repo/.build/collector-review/nogen-cache",
+        "--out:/bprojs/nim_repo/.build/collector-review/lifetimes-nogen",
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/collector-review/lifetimes.nim"
+      ],
+      "hostSha256": "f6a87f27f572954f1be4b1e2906dbed4a17e7669ee8eb913243e39f8bc3ddf67",
+      "result": {
+        "nim": "2.4.2",
+        "generational": false,
+        "manual": false,
+        "samples": [
+          {
+            "lifetime": 0,
+            "occupied": 28032,
+            "rootsBefore": 0,
+            "rootsAfter": 0,
+            "freedCycles": 0
+          },
+          {
+            "lifetime": 1,
+            "occupied": 3997904,
+            "rootsBefore": 22852,
+            "rootsAfter": 0,
+            "freedCycles": 37074
+          },
+          {
+            "lifetime": 2,
+            "occupied": 7721616,
+            "rootsBefore": 21426,
+            "rootsAfter": 0,
+            "freedCycles": 74148
+          },
+          {
+            "lifetime": 3,
+            "occupied": 11310656,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 111222
+          },
+          {
+            "lifetime": 4,
+            "occupied": 15170528,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 148296
+          },
+          {
+            "lifetime": 5,
+            "occupied": 18758768,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 185370
+          },
+          {
+            "lifetime": 6,
+            "occupied": 22348048,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 222444
+          },
+          {
+            "lifetime": 7,
+            "occupied": 25934944,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 259518
+          },
+          {
+            "lifetime": 8,
+            "occupied": 30063712,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 296592
+          },
+          {
+            "lifetime": 9,
+            "occupied": 33650800,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 333666
+          },
+          {
+            "lifetime": 10,
+            "occupied": 37240448,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 370740
+          },
+          {
+            "lifetime": 11,
+            "occupied": 40830240,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 407814
+          },
+          {
+            "lifetime": 12,
+            "occupied": 44418496,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 444888
+          }
+        ]
+      }
+    },
+    {
+      "mode": "nogen",
+      "runtimeMode": "manual",
+      "command": [
+        "/bprojs/nim_repo/bin/nim",
+        "c",
+        "--skipUserCfg",
+        "--skipParentCfg",
+        "--mm:orc",
+        "-d:release",
+        "-d:nimOrcNoGen",
+        "-d:nimCompilerCycleTracking",
+        "-d:nimOrcStats",
+        "--hints:off",
+        "--parallelBuild:3",
+        "--nimcache:/bprojs/nim_repo/.build/collector-review/nogen-cache",
+        "--out:/bprojs/nim_repo/.build/collector-review/lifetimes-nogen",
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/collector-review/lifetimes.nim"
+      ],
+      "hostSha256": "f6a87f27f572954f1be4b1e2906dbed4a17e7669ee8eb913243e39f8bc3ddf67",
+      "result": {
+        "nim": "2.4.2",
+        "generational": false,
+        "manual": true,
+        "samples": [
+          {
+            "lifetime": 0,
+            "occupied": 28032,
+            "rootsBefore": 0,
+            "rootsAfter": 0,
+            "freedCycles": 0
+          },
+          {
+            "lifetime": 1,
+            "occupied": 3997920,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 37074
+          },
+          {
+            "lifetime": 2,
+            "occupied": 7723632,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 74148
+          },
+          {
+            "lifetime": 3,
+            "occupied": 11313040,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 111222
+          },
+          {
+            "lifetime": 4,
+            "occupied": 15172240,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 148296
+          },
+          {
+            "lifetime": 5,
+            "occupied": 18760432,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 185370
+          },
+          {
+            "lifetime": 6,
+            "occupied": 22348000,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 222444
+          },
+          {
+            "lifetime": 7,
+            "occupied": 25935184,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 259518
+          },
+          {
+            "lifetime": 8,
+            "occupied": 30065120,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 296592
+          },
+          {
+            "lifetime": 9,
+            "occupied": 33653184,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 333666
+          },
+          {
+            "lifetime": 10,
+            "occupied": 37242128,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 370740
+          },
+          {
+            "lifetime": 11,
+            "occupied": 40830448,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 407814
+          },
+          {
+            "lifetime": 12,
+            "occupied": 44418832,
+            "rootsBefore": 60848,
+            "rootsAfter": 0,
+            "freedCycles": 444888
+          }
+        ]
+      }
+    }
+  ],
+  "conclusion": "Disabling generational pruning and disabling automatic collection do not change this interpreter lifetime retention."
+}

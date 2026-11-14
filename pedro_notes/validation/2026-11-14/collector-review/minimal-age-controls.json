@@ -1,0 +1,44 @@
+[
+  {
+    "mode": "six",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--mm:orc",
+      "-d:agingPasses=6",
+      "-d:release",
+      "--hints:off",
+      "--parallelBuild:2",
+      "--nimcache:/bprojs/nim_repo/.build/collector-review/age-six-cache",
+      "--out:/bprojs/nim_repo/.build/collector-review/age-six",
+      "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/collector-review/pruned_cycle.nim"
+    ],
+    "exit": 0,
+    "stdout": "generational=true before=0 afterPartial=0 afterFull=0 roots=0\n",
+    "stderr": ""
+  },
+  {
+    "mode": "headers",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--mm:orc",
+      "-d:inspectOrcHeader",
+      "-d:release",
+      "--hints:off",
+      "--parallelBuild:2",
+      "--nimcache:/bprojs/nim_repo/.build/collector-review/age-headers-cache",
+      "--out:/bprojs/nim_repo/.build/collector-review/age-headers",
+      "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/collector-review/pruned_cycle.nim"
+    ],
+    "exit": 0,
+    "stdout": "pass=1 headers=[0, 0];[16, -771];[0, -770]\npass=2 headers=[0, 0];[16, -1028];[0, -1027]\npass=3 headers=[0, 0];[16, -1028];[0, -1027]\ngenerational=true before=0 afterPartial=0 afterFull=0 roots=0\n",
+    "stderr": ""
+  }
+]

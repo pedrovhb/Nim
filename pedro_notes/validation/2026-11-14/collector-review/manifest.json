@@ -1,0 +1,72 @@
+{
+  "recordedUtc": "2026-11-14T01:02:53.106146+00:00",
+  "owner": "collector_review",
+  "status": "frozen; root owns commit",
+  "correction": "preserve candidate roots deferred by ORC generational pruning",
+  "files": [
+    {
+      "path": "lib/system/orc.nim",
+      "sha256": "f2295be63fc7e9d8009f74e797c7d50510666635ab722d71999ff691b2721599"
+    },
+    {
+      "path": "tests/arc/torc_pruned_candidates.nim",
+      "sha256": "e6f8643c9c96130b1cac2e508c9e887efb933f41027f945fb84fdf7c4418a1c5"
+    },
+    {
+      "path": "pedro_notes/defects/orc-pruned-cycle-candidates.md",
+      "sha256": "94586ae67416688e3897cfeb5ec1a6d51ef1e786b062dccd43e35c3d80192890"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/collector-review/README.md",
+      "sha256": "50f86b35fee767a9fd07ac00467549e1008cd6373f15b311b3aeb8abe19a0d92"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/collector-review/config.nims",
+      "sha256": "b8ce319b54035d75a648cb6bb6c5ade8454b173ffc8b32cfce69882ffecb338b"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/collector-review/generational-controls.json",
+      "sha256": "a366515ca8596420e143c310e676ad087c138f5e826138f468ee47c9b611ac50"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/collector-review/lifetimes.nim",
+      "sha256": "a4a81fbe29d01bb1a35f420b503199ce0c9a53f2b1961065ec71019466a35d5a"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/collector-review/minimal-age-controls.json",
+      "sha256": "d8e7d33b5ad82e3d1c0144bd98fabe7e2900f2241a05a27d4036c66ec766a326"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/collector-review/minimal-baseline.json",
+      "sha256": "d74e9cbe62d6ef8445dc1cf44db3ee74fa46f8f61ff671bd8915bc8159fc7ad8"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/collector-review/minimal-candidate.json",
+      "sha256": "8dec65ed3998a95b074a72d9b889626ffd89a3d4ae3f219ae2dec0b92767835f"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/collector-review/minimal-equal-age.json",
+      "sha256": "bcfab33a89201995665b37788297d634a2ca44bb4961be4ae910907b9138352b"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/collector-review/orc-candidate.json",
+      "sha256": "00acd06bb3fcd688bb07c7b5b39f108695a49df202ce22ec10de850abc1730c1"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/collector-review/pruned_cycle.nim",
+      "sha256": "dab66ba0bcc6cbfed74384ade486cb4909aaf85406d3a3089979d15c6401ac34"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/collector-review/pruning-regression-candidate.json",
+      "sha256": "a5ddb14b93bc09e69690dad6e14accfced618df8a1076d3d35040383c36a842b"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/collector-review/pruning-valgrind.json",
+      "sha256": "3bc16508b7a090772a02d171e898d7e1fd0412ccda982216e185426e60972825"
+    },
+    {
+      "path": "pedro_notes/validation/2026-11-14/collector-review/selected-collector-regressions.json",
+      "sha256": "2c5927b7399d82f1a86f53e304b26088fe5039c92914e577a380701b6cead221"
+    }
+  ]
+}

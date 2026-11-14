@@ -1,0 +1,46 @@
+[
+  {
+    "mode": "gen",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--mm:orc",
+      "-d:equalizeAge",
+      "-d:inspectOrcHeader",
+      "-d:release",
+      "--hints:off",
+      "--parallelBuild:2",
+      "--nimcache:/bprojs/nim_repo/.build/collector-review/equal-gen-cache",
+      "--out:/bprojs/nim_repo/.build/collector-review/equal-gen",
+      "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/collector-review/pruned_cycle.nim"
+    ],
+    "exit": 1,
+    "stdout": "pass=1 headers=[0, 0];[16, -770];[0, -770]\npass=2 headers=[0, 0];[16, -1027];[0, -1027]\npass=3 headers=[0, 0];[16, -1284];[0, -1284]\ngenerational=true before=0 afterPartial=32864 afterFull=32864 roots=0\n",
+    "stderr": "fatal.nim(62)            sysFatal\nError: unhandled exception: pruned_cycle.nim(54, 1) `afterFull <= before + 1024`  [AssertionDefect]\nError: execution of an external program failed: '/bprojs/nim_repo/.build/collector-review/equal-gen'\n"
+  },
+  {
+    "mode": "nogen",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--mm:orc",
+      "-d:equalizeAge",
+      "-d:nimOrcNoGen",
+      "-d:release",
+      "--hints:off",
+      "--parallelBuild:2",
+      "--nimcache:/bprojs/nim_repo/.build/collector-review/equal-nogen-cache",
+      "--out:/bprojs/nim_repo/.build/collector-review/equal-nogen",
+      "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/collector-review/pruned_cycle.nim"
+    ],
+    "exit": 0,
+    "stdout": "generational=false before=0 afterPartial=0 afterFull=0 roots=0\n",
+    "stderr": ""
+  }
+]

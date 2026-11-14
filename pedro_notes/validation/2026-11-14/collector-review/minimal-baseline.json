@@ -1,0 +1,43 @@
+[
+  {
+    "mode": "gen",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--mm:orc",
+      "-d:release",
+      "--hints:off",
+      "--parallelBuild:2",
+      "--nimcache:/bprojs/nim_repo/.build/collector-review/minimal-gen-cache",
+      "--out:/bprojs/nim_repo/.build/collector-review/minimal-gen",
+      "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/collector-review/pruned_cycle.nim"
+    ],
+    "exit": 0,
+    "stdout": "generational=true before=0 afterPartial=0 afterFull=0 roots=0\n",
+    "stderr": ""
+  },
+  {
+    "mode": "nogen",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--mm:orc",
+      "-d:nimOrcNoGen",
+      "-d:release",
+      "--hints:off",
+      "--parallelBuild:2",
+      "--nimcache:/bprojs/nim_repo/.build/collector-review/minimal-nogen-cache",
+      "--out:/bprojs/nim_repo/.build/collector-review/minimal-nogen",
+      "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/collector-review/pruned_cycle.nim"
+    ],
+    "exit": 0,
+    "stdout": "generational=false before=0 afterPartial=0 afterFull=0 roots=0\n",
+    "stderr": ""
+  }
+]

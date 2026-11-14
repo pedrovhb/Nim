@@ -1,0 +1,64 @@
+[
+  {
+    "mode": "gen",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--mm:orc",
+      "-d:release",
+      "--hints:off",
+      "--parallelBuild:2",
+      "--nimcache:/bprojs/nim_repo/.build/collector-review/regression-gen-cache",
+      "--out:/bprojs/nim_repo/.build/collector-review/regression-gen",
+      "/bprojs/nim_repo/tests/arc/torc_pruned_candidates.nim"
+    ],
+    "exit": 0,
+    "stdout": "ORC pruned candidates remain collectible\n",
+    "stderr": ""
+  },
+  {
+    "mode": "nogen",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--mm:orc",
+      "-d:nimOrcNoGen",
+      "-d:release",
+      "--hints:off",
+      "--parallelBuild:2",
+      "--nimcache:/bprojs/nim_repo/.build/collector-review/regression-nogen-cache",
+      "--out:/bprojs/nim_repo/.build/collector-review/regression-nogen",
+      "/bprojs/nim_repo/tests/arc/torc_pruned_candidates.nim"
+    ],
+    "exit": 0,
+    "stdout": "ORC pruned candidates remain collectible\n",
+    "stderr": ""
+  },
+  {
+    "mode": "debug",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-r",
+      "--skipUserCfg",
+      "--skipParentCfg",
+      "--mm:orc",
+      "-d:nimArcIds",
+      "-d:release",
+      "--hints:off",
+      "--parallelBuild:2",
+      "--nimcache:/bprojs/nim_repo/.build/collector-review/regression-debug-cache",
+      "--out:/bprojs/nim_repo/.build/collector-review/regression-debug",
+      "/bprojs/nim_repo/tests/arc/torc_pruned_candidates.nim"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[collectCycles] begin\n[collectCycles] end; freed 0 new threshold 9223372036854775807 touched: 0 mem: 0 rcSum: 0 edges: 0\n[added root] (null) 1 root index: 1; RC: 0; color: 0; thread: 818814\nSIGSEGV: Illegal storage access. (Attempt to read from nil?)\nError: execution of an external program failed: '/bprojs/nim_repo/.build/collector-review/regression-debug'\n"
+  }
+]
