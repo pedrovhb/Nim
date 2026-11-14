@@ -1,0 +1,72 @@
+{
+  "compilerSha256": "166b7fe078bab035e797b77086287786048f9217b8a6d12853469d739b0e7fb6",
+  "records": [
+    {
+      "mm": "orc",
+      "command": [
+        "/bprojs/nim_repo/.build/metadata-roots/install/bin/nim",
+        "c",
+        "-d:release",
+        "--lib:/bprojs/nim_repo/lib",
+        "--mm:orc",
+        "--skipParentCfg",
+        "--skipUserCfg",
+        "--hints:off",
+        "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-return-normalized-orc",
+        "--out:/bprojs/nim_repo/.build/metadata-roots/return-result-normalized-orc",
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/metadata-roots/return_result.nim"
+      ],
+      "compileExit": 0,
+      "compileStderr": "",
+      "runExit": 0,
+      "stdout": "{\"nimVersion\":\"2.4.2\",\"counts\":[1,2,3,5],\"afterGc\":5,\"occupiedDelta\":496}\n",
+      "stderr": ""
+    },
+    {
+      "mm": "arc",
+      "command": [
+        "/bprojs/nim_repo/.build/metadata-roots/install/bin/nim",
+        "c",
+        "-d:release",
+        "--lib:/bprojs/nim_repo/lib",
+        "--mm:arc",
+        "--skipParentCfg",
+        "--skipUserCfg",
+        "--hints:off",
+        "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-return-normalized-arc",
+        "--out:/bprojs/nim_repo/.build/metadata-roots/return-result-normalized-arc",
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/metadata-roots/return_result.nim"
+      ],
+      "compileExit": 0,
+      "compileStderr": "",
+      "runExit": 0,
+      "stdout": "{\"nimVersion\":\"2.4.2\",\"counts\":[1,2,3,5],\"afterGc\":5,\"occupiedDelta\":496}\n",
+      "stderr": ""
+    },
+    {
+      "mm": "refc",
+      "command": [
+        "/bprojs/nim_repo/.build/metadata-roots/install/bin/nim",
+        "c",
+        "-d:release",
+        "--lib:/bprojs/nim_repo/lib",
+        "--mm:refc",
+        "--skipParentCfg",
+        "--skipUserCfg",
+        "--hints:off",
+        "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-return-normalized-refc",
+        "--out:/bprojs/nim_repo/.build/metadata-roots/return-result-normalized-refc",
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/metadata-roots/return_result.nim"
+      ],
+      "compileExit": 0,
+      "compileStderr": "",
+      "runExit": 0,
+      "stdout": "{\"nimVersion\":\"2.4.2\",\"counts\":[0,0,0,0],\"afterGc\":5,\"occupiedDelta\":848}\n",
+      "stderr": ""
+    }
+  ],
+  "systemConfigSha256": "ee59c1de660e39b380e86a7e48f727710102bfc6e13d05e358ea5e1193a04d9a",
+  "systemConfigPath": "/bprojs/nim_repo/config/nim.cfg",
+  "projectConfigSha256": "fbc7f40fdf76c8d5d611b51a3b2df0572465d53c71d4805196e553b5634d3525",
+  "projectConfigPath": "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/metadata-roots/config.nims"
+}

@@ -1,0 +1,47 @@
+{
+  "compilerSha256": "7ba391fc67db32f63bb213a3b42c298f5d56b51879b8ade46bfd0c8d8908f4b1",
+  "records": [
+    {
+      "mm": "orc",
+      "command": [
+        "/bprojs/nim_repo/bin/nim-upstream",
+        "c",
+        "-d:release",
+        "--mm:orc",
+        "--lib:/bprojs/nim_repo/lib",
+        "--skipParentCfg",
+        "--skipUserCfg",
+        "--hints:off",
+        "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-return-upstream-orc",
+        "--out:/bprojs/nim_repo/.build/metadata-roots/return-upstream-orc",
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/metadata-roots/return_result.nim"
+      ],
+      "compileExit": 0,
+      "compileStderr": "",
+      "runExit": 1,
+      "stdout": "{\"nimVersion\":\"2.4.2\",\"counts\":[0,0,1,2],\"afterGc\":2,\"occupiedDelta\":696912}\n",
+      "stderr": "fatal.nim(62)            sysFatal\nError: unhandled exception: return_result.nim(53, 1) `destroyed == 5`  [AssertionDefect]\n"
+    },
+    {
+      "mm": "arc",
+      "command": [
+        "/bprojs/nim_repo/bin/nim-upstream",
+        "c",
+        "-d:release",
+        "--mm:arc",
+        "--lib:/bprojs/nim_repo/lib",
+        "--skipParentCfg",
+        "--skipUserCfg",
+        "--hints:off",
+        "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-return-upstream-arc",
+        "--out:/bprojs/nim_repo/.build/metadata-roots/return-upstream-arc",
+        "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/metadata-roots/return_result.nim"
+      ],
+      "compileExit": 0,
+      "compileStderr": "",
+      "runExit": 1,
+      "stdout": "{\"nimVersion\":\"2.4.2\",\"counts\":[0,0,1,2],\"afterGc\":2,\"occupiedDelta\":696864}\n",
+      "stderr": "fatal.nim(62)            sysFatal\nError: unhandled exception: return_result.nim(53, 1) `destroyed == 5`  [AssertionDefect]\n"
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "compilerCommand": [
+    "/bprojs/nim_repo/bin/nim",
+    "c",
+    "-d:release",
+    "--mm:orc",
+    "--skipParentCfg",
+    "--skipUserCfg",
+    "--hints:off",
+    "--parallelBuild:4",
+    "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-compiler-return",
+    "--out:/bprojs/nim_repo/.build/metadata-roots/nim-return-fix",
+    "compiler/nim.nim"
+  ],
+  "compilerSha256": "166b7fe078bab035e797b77086287786048f9217b8a6d12853469d739b0e7fb6",
+  "injectdestructorsSha256": "eabe53fbdb9bff5a9404ad13df9d1ed469c5aca3b8c6c93212f107b47e7a1ca0",
+  "testSha256": "e6446b29460445d73a2435e72499d5d719d240fb8ba1d8f4e2f5c2ffb2dc9f3d",
+  "records": [
+    {
+      "mm": "orc",
+      "exceptions": "goto",
+      "command": [
+        "/bprojs/nim_repo/.build/metadata-roots/nim-return-fix",
+        "c",
+        "-d:release",
+        "--lib:/bprojs/nim_repo/lib",
+        "--mm:orc",
+        "--exceptions:goto",
+        "--skipParentCfg",
+        "--skipUserCfg",
+        "--hints:off",
+        "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-goto",
+        "--out:/bprojs/nim_repo/.build/metadata-roots/test-return-orc-goto",
+        "tests/arc/treturn_result_overwrite.nim"
+      ],
+      "compileExit": 0,
+      "compileStderr": "/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-goto/@mtreturn_result_overwrite.nim.c:458:311: warning: initialization discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  458 | N_LIB_PRIVATE TNimTypeV2 NTIv2__Ef1UyURGjc9a2U3OznC6SwA_ = {.destructor = ((void*) rttiDestroy_u0__treturn95result95overwrite), .size = sizeof(tyObject_LinkcolonObjectType___Ef1UyURGjc9a2U3OznC6SwA), .align = ((NI16) NIM_ALIGNOF(tyObject_LinkcolonObjectType___Ef1UyURGjc9a2U3OznC6SwA)), .depth = 0, .display = TM__DaN9cK0cHVvHVfBVnsRUi9bQ_87, .traceImpl = ((void*) rttiTrace_u0__treturn95result95overwrite), .flags = 0};\n      |                                                                                                                                                                                                                                                                                                                       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-goto/@mtreturn_result_overwrite.nim.c: In function \u2018NimMainModule\u2019:\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-goto/@mtreturn_result_overwrite.nim.c:2087:58: warning: passing argument 2 of \u2018nimCopyMem\u2019 discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n 2087 |                         nimCopyMem(((void*) colontmp_), ((NIM_CONST void*) TM__DaN9cK0cHVvHVfBVnsRUi9bQ_99), sizeof(tyArray__6jYzoj2pAy59cik9bLlagsGw));\n      |                                                         ~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-goto/@mtreturn_result_overwrite.nim.c:937:56: note: expected \u2018void *\u2019 but argument is of type \u2018const void *\u2019\n  937 | static N_INLINE(void, nimCopyMem)(void* dest_p0, void* source_p1, NI size_p2) {\n      |                                                  ~~~~~~^~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-goto/@mtreturn_result_overwrite.nim.c:2118:29: warning: passing argument 1 of \u2018echoBinSafe\u2019 discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n 2118 |                 echoBinSafe(TM__DaN9cK0cHVvHVfBVnsRUi9bQ_102, 1);\n      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-goto/@mtreturn_result_overwrite.nim.c:209:57: note: expected \u2018NimStringV2 *\u2019 but argument is of type \u2018const NimStringV2 *\u2019\n  209 | N_LIB_PRIVATE N_NIMCALL(void, echoBinSafe)(NimStringV2* args_p0, NI args_p0Len_0);\n      |                                            ~~~~~~~~~~~~~^~~~~~~\n",
+      "runExit": 0,
+      "stdout": "return result overwrite ok\n",
+      "stderr": ""
+    },
+    {
+      "mm": "orc",
+      "exceptions": "setjmp",
+      "command": [
+        "/bprojs/nim_repo/.build/metadata-roots/nim-return-fix",
+        "c",
+        "-d:release",
+        "--lib:/bprojs/nim_repo/lib",
+        "--mm:orc",
+        "--exceptions:setjmp",
+        "--skipParentCfg",
+        "--skipUserCfg",
+        "--hints:off",
+        "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp",
+        "--out:/bprojs/nim_repo/.build/metadata-roots/test-return-orc-setjmp",
+        "tests/arc/treturn_result_overwrite.nim"
+      ],
+      "compileExit": 0,
+      "compileStderr": "/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@mtreturn_result_overwrite.nim.c:468:311: warning: initialization discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  468 | N_LIB_PRIVATE TNimTypeV2 NTIv2__Ef1UyURGjc9a2U3OznC6SwA_ = {.destructor = ((void*) rttiDestroy_u0__treturn95result95overwrite), .size = sizeof(tyObject_LinkcolonObjectType___Ef1UyURGjc9a2U3OznC6SwA), .align = ((NI16) NIM_ALIGNOF(tyObject_LinkcolonObjectType___Ef1UyURGjc9a2U3OznC6SwA)), .depth = 0, .display = TM__DaN9cK0cHVvHVfBVnsRUi9bQ_92, .traceImpl = ((void*) rttiTrace_u0__treturn95result95overwrite), .flags = 0};\n      |                                                                                                                                                                                                                                                                                                                       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@mtreturn_result_overwrite.nim.c: In function \u2018catchReplacement_u0__treturn95result95overwrite\u2019:\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@mtreturn_result_overwrite.nim.c:784:73: warning: passing argument 1 of \u2018eqsink__u1__treturn95result95overwrite\u2019 discards \u2018volatile\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  784 |                                 eqsink__u1__treturn95result95overwrite((&result), blitTmp_1);\n      |                                                                        ~^~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@mtreturn_result_overwrite.nim.c:550:115: note: expected \u2018tyObject_Payload__vSuwQRYXH1HmzKBx3C9cIZQ **\u2019 but argument is of type \u2018tyObject_Payload__vSuwQRYXH1HmzKBx3C9cIZQ * volatile*\u2019\n  550 | N_LIB_PRIVATE N_NIMCALL(void, eqsink__u1__treturn95result95overwrite)(tyObject_Payload__vSuwQRYXH1HmzKBx3C9cIZQ** dest_p0, tyObject_Payload__vSuwQRYXH1HmzKBx3C9cIZQ* src_p1) {\n      |                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@mtreturn_result_overwrite.nim.c: In function \u2018returnFinally_u0__treturn95result95overwrite\u2019:\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@mtreturn_result_overwrite.nim.c:1077:65: warning: passing argument 1 of \u2018eqsink__u1__treturn95result95overwrite\u2019 discards \u2018volatile\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n 1077 |                         eqsink__u1__treturn95result95overwrite((&result), T2_);\n      |                                                                ~^~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@mtreturn_result_overwrite.nim.c:550:115: note: expected \u2018tyObject_Payload__vSuwQRYXH1HmzKBx3C9cIZQ **\u2019 but argument is of type \u2018tyObject_Payload__vSuwQRYXH1HmzKBx3C9cIZQ * volatile*\u2019\n  550 | N_LIB_PRIVATE N_NIMCALL(void, eqsink__u1__treturn95result95overwrite)(tyObject_Payload__vSuwQRYXH1HmzKBx3C9cIZQ** dest_p0, tyObject_Payload__vSuwQRYXH1HmzKBx3C9cIZQ* src_p1) {\n      |                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@mtreturn_result_overwrite.nim.c: In function \u2018NimMainModule\u2019:\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@mtreturn_result_overwrite.nim.c:1749:58: warning: passing argument 2 of \u2018nimCopyMem\u2019 discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n 1749 |                         nimCopyMem(((void*) colontmp_), ((NIM_CONST void*) TM__DaN9cK0cHVvHVfBVnsRUi9bQ_104), sizeof(tyArray__6jYzoj2pAy59cik9bLlagsGw));\n      |                                                         ~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@mtreturn_result_overwrite.nim.c:871:56: note: expected \u2018void *\u2019 but argument is of type \u2018const void *\u2019\n  871 | static N_INLINE(void, nimCopyMem)(void* dest_p0, void* source_p1, NI size_p2) {\n      |                                                  ~~~~~~^~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@mtreturn_result_overwrite.nim.c:1776:29: warning: passing argument 1 of \u2018echoBinSafe\u2019 discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n 1776 |                 echoBinSafe(TM__DaN9cK0cHVvHVfBVnsRUi9bQ_107, 1);\n      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@mtreturn_result_overwrite.nim.c:220:57: note: expected \u2018NimStringV2 *\u2019 but argument is of type \u2018const NimStringV2 *\u2019\n  220 | N_LIB_PRIVATE N_NIMCALL(void, echoBinSafe)(NimStringV2* args_p0, NI args_p0Len_0);\n      |                                            ~~~~~~~~~~~~~^~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@m@d@s@d@slib@ssystem.nim.c: In function \u2018sysFatal_u6__OOZOOZlibZsystem\u2019:\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@m@d@s@d@slib@ssystem.nim.c:2580:1: warning: \u2018noreturn\u2019 function does return\n 2580 | }\n      | ^\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@m@d@s@d@slib@ssystem.nim.c: In function \u2018sysFatal_u4__OOZOOZlibZsystem\u2019:\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@m@d@s@d@slib@ssystem.nim.c:3099:1: warning: \u2018noreturn\u2019 function does return\n 3099 | }\n      | ^\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@m@d@s@d@slib@ssystem.nim.c: In function \u2018sysFatal_u9__OOZOOZlibZsystem\u2019:\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@m@d@s@d@slib@ssystem.nim.c:3629:1: warning: \u2018noreturn\u2019 function does return\n 3629 | }\n      | ^\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@m@d@s@d@slib@ssystem.nim.c: In function \u2018sysFatal_u2__OOZOOZlibZsystem\u2019:\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@m@d@s@d@slib@ssystem.nim.c:4522:1: warning: \u2018noreturn\u2019 function does return\n 4522 | }\n      | ^\nIn function \u2018nimCopyMem\u2019,\n    inlined from \u2018copyMem_u0__OOZOOZlibZsystem\u2019 at /bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@m@d@s@d@slib@ssystem.nim.c:1813:2,\n    inlined from \u2018reportUnhandledErrorAux_u0__OOZOOZlibZsystem\u2019 at /bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@m@d@s@d@slib@ssystem.nim.c:3372:4:\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-orc-setjmp/@m@d@s@d@slib@ssystem.nim.c:1809:15: warning: \u2018memcpy\u2019 specified bound between 9223372036854775808 and 18446744073709551615 exceeds maximum object size 9223372036854775807 [-Wstringop-overflow=]\n 1809 |         T1_ = memcpy(dest_p0, source_p1, ((size_t) (size_p2)));\n      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n",
+      "runExit": 0,
+      "stdout": "return result overwrite ok\n",
+      "stderr": ""
+    },
+    {
+      "mm": "arc",
+      "exceptions": "goto",
+      "command": [
+        "/bprojs/nim_repo/.build/metadata-roots/nim-return-fix",
+        "c",
+        "-d:release",
+        "--lib:/bprojs/nim_repo/lib",
+        "--mm:arc",
+        "--exceptions:goto",
+        "--skipParentCfg",
+        "--skipUserCfg",
+        "--hints:off",
+        "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-goto",
+        "--out:/bprojs/nim_repo/.build/metadata-roots/test-return-arc-goto",
+        "tests/arc/treturn_result_overwrite.nim"
+      ],
+      "compileExit": 0,
+      "compileStderr": "/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-goto/@mtreturn_result_overwrite.nim.c: In function \u2018NimMainModule\u2019:\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-goto/@mtreturn_result_overwrite.nim.c:1956:58: warning: passing argument 2 of \u2018nimCopyMem\u2019 discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n 1956 |                         nimCopyMem(((void*) colontmp_), ((NIM_CONST void*) TM__DaN9cK0cHVvHVfBVnsRUi9bQ_98), sizeof(tyArray__6jYzoj2pAy59cik9bLlagsGw));\n      |                                                         ~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-goto/@mtreturn_result_overwrite.nim.c:896:56: note: expected \u2018void *\u2019 but argument is of type \u2018const void *\u2019\n  896 | static N_INLINE(void, nimCopyMem)(void* dest_p0, void* source_p1, NI size_p2) {\n      |                                                  ~~~~~~^~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-goto/@mtreturn_result_overwrite.nim.c:1987:29: warning: passing argument 1 of \u2018echoBinSafe\u2019 discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n 1987 |                 echoBinSafe(TM__DaN9cK0cHVvHVfBVnsRUi9bQ_101, 1);\n      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-goto/@mtreturn_result_overwrite.nim.c:171:57: note: expected \u2018NimStringV2 *\u2019 but argument is of type \u2018const NimStringV2 *\u2019\n  171 | N_LIB_PRIVATE N_NIMCALL(void, echoBinSafe)(NimStringV2* args_p0, NI args_p0Len_0);\n      |                                            ~~~~~~~~~~~~~^~~~~~~\n",
+      "runExit": 0,
+      "stdout": "return result overwrite ok\n",
+      "stderr": ""
+    },
+    {
+      "mm": "arc",
+      "exceptions": "setjmp",
+      "command": [
+        "/bprojs/nim_repo/.build/metadata-roots/nim-return-fix",
+        "c",
+        "-d:release",
+        "--lib:/bprojs/nim_repo/lib",
+        "--mm:arc",
+        "--exceptions:setjmp",
+        "--skipParentCfg",
+        "--skipUserCfg",
+        "--hints:off",
+        "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-setjmp",
+        "--out:/bprojs/nim_repo/.build/metadata-roots/test-return-arc-setjmp",
+        "tests/arc/treturn_result_overwrite.nim"
+      ],
+      "compileExit": 0,
+      "compileStderr": "/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-setjmp/@mtreturn_result_overwrite.nim.c: In function \u2018catchReplacement_u0__treturn95result95overwrite\u2019:\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-setjmp/@mtreturn_result_overwrite.nim.c:743:73: warning: passing argument 1 of \u2018eqsink__u1__treturn95result95overwrite\u2019 discards \u2018volatile\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n  743 |                                 eqsink__u1__treturn95result95overwrite((&result), blitTmp_1);\n      |                                                                        ~^~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-setjmp/@mtreturn_result_overwrite.nim.c:509:115: note: expected \u2018tyObject_Payload__vSuwQRYXH1HmzKBx3C9cIZQ **\u2019 but argument is of type \u2018tyObject_Payload__vSuwQRYXH1HmzKBx3C9cIZQ * volatile*\u2019\n  509 | N_LIB_PRIVATE N_NIMCALL(void, eqsink__u1__treturn95result95overwrite)(tyObject_Payload__vSuwQRYXH1HmzKBx3C9cIZQ** dest_p0, tyObject_Payload__vSuwQRYXH1HmzKBx3C9cIZQ* src_p1) {\n      |                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-setjmp/@mtreturn_result_overwrite.nim.c: In function \u2018returnFinally_u0__treturn95result95overwrite\u2019:\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-setjmp/@mtreturn_result_overwrite.nim.c:1036:65: warning: passing argument 1 of \u2018eqsink__u1__treturn95result95overwrite\u2019 discards \u2018volatile\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n 1036 |                         eqsink__u1__treturn95result95overwrite((&result), T2_);\n      |                                                                ~^~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-setjmp/@mtreturn_result_overwrite.nim.c:509:115: note: expected \u2018tyObject_Payload__vSuwQRYXH1HmzKBx3C9cIZQ **\u2019 but argument is of type \u2018tyObject_Payload__vSuwQRYXH1HmzKBx3C9cIZQ * volatile*\u2019\n  509 | N_LIB_PRIVATE N_NIMCALL(void, eqsink__u1__treturn95result95overwrite)(tyObject_Payload__vSuwQRYXH1HmzKBx3C9cIZQ** dest_p0, tyObject_Payload__vSuwQRYXH1HmzKBx3C9cIZQ* src_p1) {\n      |                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-setjmp/@mtreturn_result_overwrite.nim.c: In function \u2018NimMainModule\u2019:\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-setjmp/@mtreturn_result_overwrite.nim.c:1634:58: warning: passing argument 2 of \u2018nimCopyMem\u2019 discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n 1634 |                         nimCopyMem(((void*) colontmp_), ((NIM_CONST void*) TM__DaN9cK0cHVvHVfBVnsRUi9bQ_103), sizeof(tyArray__6jYzoj2pAy59cik9bLlagsGw));\n      |                                                         ~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-setjmp/@mtreturn_result_overwrite.nim.c:830:56: note: expected \u2018void *\u2019 but argument is of type \u2018const void *\u2019\n  830 | static N_INLINE(void, nimCopyMem)(void* dest_p0, void* source_p1, NI size_p2) {\n      |                                                  ~~~~~~^~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-setjmp/@mtreturn_result_overwrite.nim.c:1661:29: warning: passing argument 1 of \u2018echoBinSafe\u2019 discards \u2018const\u2019 qualifier from pointer target type [-Wdiscarded-qualifiers]\n 1661 |                 echoBinSafe(TM__DaN9cK0cHVvHVfBVnsRUi9bQ_106, 1);\n      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n/bprojs/nim_repo/.build/metadata-roots/cache-test-return-arc-setjmp/@mtreturn_result_overwrite.nim.c:182:57: note: expected \u2018NimStringV2 *\u2019 but argument is of type \u2018const NimStringV2 *\u2019\n  182 | N_LIB_PRIVATE N_NIMCALL(void, echoBinSafe)(NimStringV2* args_p0, NI args_p0Len_0);\n      |                                            ~~~~~~~~~~~~~^~~~~~~\n",
+      "runExit": 0,
+      "stdout": "return result overwrite ok\n",
+      "stderr": ""
+    }
+  ]
+}

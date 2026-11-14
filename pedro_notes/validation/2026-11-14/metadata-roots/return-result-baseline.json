@@ -1,0 +1,62 @@
+[
+  {
+    "mm": "orc",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-d:release",
+      "--mm:orc",
+      "--skipParentCfg",
+      "--skipUserCfg",
+      "--hints:off",
+      "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-return-orc",
+      "--out:/bprojs/nim_repo/.build/metadata-roots/return-result-orc",
+      "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/metadata-roots/return_result.nim"
+    ],
+    "compileExit": 0,
+    "compileStderr": "",
+    "runExit": 1,
+    "stdout": "{\"nimVersion\":\"2.4.2\",\"counts\":[0,0,1,2],\"afterGc\":2,\"occupiedDelta\":696912}\n",
+    "stderr": "fatal.nim(62)            sysFatal\nError: unhandled exception: return_result.nim(53, 1) `destroyed == 5`  [AssertionDefect]\n"
+  },
+  {
+    "mm": "arc",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-d:release",
+      "--mm:arc",
+      "--skipParentCfg",
+      "--skipUserCfg",
+      "--hints:off",
+      "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-return-arc",
+      "--out:/bprojs/nim_repo/.build/metadata-roots/return-result-arc",
+      "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/metadata-roots/return_result.nim"
+    ],
+    "compileExit": 0,
+    "compileStderr": "",
+    "runExit": 1,
+    "stdout": "{\"nimVersion\":\"2.4.2\",\"counts\":[0,0,1,2],\"afterGc\":2,\"occupiedDelta\":696864}\n",
+    "stderr": "fatal.nim(62)            sysFatal\nError: unhandled exception: return_result.nim(53, 1) `destroyed == 5`  [AssertionDefect]\n"
+  },
+  {
+    "mm": "refc",
+    "command": [
+      "/bprojs/nim_repo/bin/nim",
+      "c",
+      "-d:release",
+      "--mm:refc",
+      "--skipParentCfg",
+      "--skipUserCfg",
+      "--hints:off",
+      "--nimcache:/bprojs/nim_repo/.build/metadata-roots/cache-return-refc",
+      "--out:/bprojs/nim_repo/.build/metadata-roots/return-result-refc",
+      "/bprojs/nim_repo/pedro_notes/validation/2026-11-14/metadata-roots/return_result.nim"
+    ],
+    "compileExit": 0,
+    "compileStderr": "",
+    "runExit": 0,
+    "stdout": "{\"nimVersion\":\"2.4.2\",\"counts\":[0,0,0,0],\"afterGc\":5,\"occupiedDelta\":848}\n",
+    "stderr": ""
+  }
+]
