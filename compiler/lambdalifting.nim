@@ -1034,7 +1034,7 @@ proc liftForLoop*(g: ModuleGraph; body: PNode; idgen: IdGenerator; owner: PSym):
   # static binding?
   var env: PSym = nil
   let op = call[0]
-  if op.kind == nkSym and op.sym.isIterator:
+  if op.kind == nkSym and op.sym.isIterator and not isInnerProc(op.sym):
     # createClosure()
     let iter = op.sym
 
@@ -1057,7 +1057,10 @@ proc liftForLoop*(g: ModuleGraph; body: PNode; idgen: IdGenerator; owner: PSym):
       for i in 0..<op.len-1:
         result.add op[i]
 
-  elif op.kind != nkSym: # might have side effects
+  elif op.kind != nkSym or isInnerProc(op.sym):
+    # A nested iterator may still need its captures lifted by an enclosing
+    # routine. Keep its symbol available to that pass, and evaluate the
+    # resulting closure once for the whole loop.
     # bug #25046
     # create a temp for the closure
     # var :closureTemp
