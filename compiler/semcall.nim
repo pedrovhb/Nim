@@ -950,6 +950,10 @@ proc semResolvedCall(c: PContext, x: var TCandidate,
   markUsed(c, info, finalCallee, isGenericInstance = true)
   onUse(info, finalCallee, isGenericInstance = true)
 
+  # Calling a sibling closure also requires its enclosing environment. Infer
+  # this before the caller's type is copied into an inferred result/container.
+  if c.matchedConcept == nil: semCaptureSym(finalCallee, c.p.owner)
+
   result = compactVoidArgs(x.call)
   instGenericConvertersSons(c, result, x)
   markConvertersUsed(c, result)

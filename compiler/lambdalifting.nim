@@ -918,10 +918,14 @@ proc semCaptureSym*(s, owner: PSym) =
       if o == last: break
       # `o.typ` is still nil while the routine's own signature is checked,
       # e.g. for a capturing lambda in a parameter default value (#26021)
-      if o.typ != nil: o.typ.callConv = ccClosure
+      if o.typ != nil:
+        o.typ.callConv = ccClosure
+        o.incl sfCapturesEnv
       o = o.skipGenericOwner
 
-  if interestingVar(s) and s.kind != skResult:
+  let capturesOuterEnv = isInnerProc(s) and s.typ != nil and
+    s.typ.callConv == ccClosure and sfCapturesEnv in s.flags
+  if (interestingVar(s) and s.kind != skResult) or capturesOuterEnv:
     if owner.typ != nil and not isGenericRoutine(owner):
       # XXX: is this really safe?
       # if we capture a var from another generic routine,
@@ -932,6 +936,7 @@ proc semCaptureSym*(s, owner: PSym) =
           if owner.typ.callConv == ccClosure or owner.kind == skIterator or
              owner.typ.callConv == ccNimCall and tfExplicitCallConv notin owner.typ.flags:
             owner.typ.callConv = ccClosure
+            owner.incl sfCapturesEnv
             propagateClosure(owner.skipGenericOwner, s.owner)
           else:
             discard "do not produce an error here, but later"

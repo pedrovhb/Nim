@@ -164,6 +164,9 @@ const
     # skField: closure env field holding a captured local. It is named like the
     # local, so several of these can share a name; they are told apart by
     # position (bug #26353).
+  sfCapturesEnv* = sfTemplateParam
+    # Routine: semantic analysis found a dependency on an enclosing environment.
+    # Unlike closure calling convention, this excludes stateless iterators.
 
   sfNoForward* = sfRegister
     # forward declarations are not required (per module)
