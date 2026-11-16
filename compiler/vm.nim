@@ -2380,15 +2380,18 @@ proc evalStmt*(c: PCtx, n: PNode) =
     discard execute(c, start, nil, n.info)
 
 proc evalExpr*(c: PCtx, n: PNode): PNode =
-  # deadcode
-  # `nim --eval:"expr"` might've used it at some point for idetools; could
-  # be revived for nimsuggest
+  ## Execute a semantically checked expression and materialize its value.
+  ## Void expressions return an empty node. Source-level name and argument
+  ## resolution must run before this entry point.
+  c.loopIterations = c.config.maxLoopIterationsVM
+  c.callDepth = c.config.maxCallDepthVM
   let n = transformExpr(c.graph, c.idgen, c.module, n)
   c.cannotEval = false
-  let start = genExpr(c, n)
+  let start = genExpr(c, n, requiresValue = not isEmptyType(n.typ))
   if c.cannotEval:
     return errorNode(c.idgen, c.module, n)
-  assert c.code[start].opcode != opcEof
+  if c.code[start].opcode == opcEof:
+    return newNodeI(nkEmpty, n.info)
   result = execute(c, start, n.typ, n.info)
 
 proc getGlobalValue*(c: PCtx; s: PSym): PNode =

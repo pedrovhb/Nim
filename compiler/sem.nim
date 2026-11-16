@@ -942,13 +942,15 @@ proc importSystemOnce(c: PContext, n: PNode) =
   else:
     inc c.topStmts
 
-proc semStmtAndGenerateGenerics(c: PContext, n: PNode): PNode =
+proc semStmtAndGenerateGenerics(c: PContext, n: PNode;
+                               isExpression = false): PNode =
   importSystemOnce(c, n)
   if sfNoForward in c.module.flags:
     result = semAllTypeSections(c, n)
   else:
     result = n
-  result = semStmt(c, result, {})
+  result = if isExpression: semExpr(c, result, {efWantValue})
+           else: semStmt(c, result, {})
   # The body pass (doc/parallel_compiler.md §2.1, stage 1): the module's header
   # is complete, so every unit's declare-before-use view is now the whole
   # top-level scope. It runs BEFORE `hloStmt`/`trackStmt` so the module's own
@@ -970,7 +972,7 @@ proc semStmtAndGenerateGenerics(c: PContext, n: PNode): PNode =
         if result.kind != nkEmpty: a.add result
         result = a
   result = hloStmt(c, result)
-  if c.config.cmd == cmdInteractive and not isEmptyType(result.typ):
+  if not isExpression and c.config.cmd == cmdInteractive and not isEmptyType(result.typ):
     result = buildEchoStmt(c, result)
   if c.config.ideActive:
     appendToModule(c.module, result)
@@ -991,15 +993,15 @@ proc recoverContext(c: PContext) =
   while getCurrOwner(c).kind != skModule: popOwner(c)
   while c.p != nil and c.p.owner.kind != skModule: c.p = c.p.next
 
-proc semWithPContext*(c: PContext, n: PNode): PNode =
+proc semWithPContextImpl(c: PContext, n: PNode; isExpression: bool): PNode =
   # no need for an expensive 'try' if we stop after the first error anyway:
   if c.config.errorMax <= 1:
-    result = semStmtAndGenerateGenerics(c, n)
+    result = semStmtAndGenerateGenerics(c, n, isExpression)
   else:
     let oldContextLen = msgs.getInfoContextLen(c.config)
     let oldInGenericInst = c.inGenericInst
     try:
-      result = semStmtAndGenerateGenerics(c, n)
+      result = semStmtAndGenerateGenerics(c, n, isExpression)
     except ERecoverableError, ESuggestDone:
       recoverContext(c)
       c.inGenericInst = oldInGenericInst
@@ -1010,6 +1012,16 @@ proc semWithPContext*(c: PContext, n: PNode): PNode =
       else:
         result = newNodeI(nkEmpty, n.info)
       #if c.config.ideActive: findSuggest(c, n)
+
+proc semWithPContext*(c: PContext, n: PNode): PNode =
+  semWithPContextImpl(c, n, false)
+
+proc semExprWithPContext*(c: PContext, n: PNode): PNode =
+  ## Check an expression in an open semantic context, preserving its value.
+  ## Calls use the normal resolver, conversions, generic instantiation, and
+  ## effect tracking. A void expression is valid. Diagnostics and recovery
+  ## follow `semWithPContext`; this does not execute the checked expression.
+  semWithPContextImpl(c, n, true)
 
 type
   CyclePhase* = enum
