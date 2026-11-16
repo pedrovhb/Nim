@@ -25,9 +25,15 @@ proc getNimbleFile*(conf: ConfigRef; path: string): string =
         #echo "from cache ", d, " |", packageCache[d], "|", path.splitFile.name
         return conf.packageCache[d]
       inc parents
-      for file in walkFiles(d / "*.nimble"):
-        result = file
-        break packageSearch
+      if conf.sourceProvider == nil:
+        for file in walkFiles(d / "*.nimble"):
+          result = file
+          break packageSearch
+      elif conf.sourceProvider.listFiles != nil:
+        for file in conf.sourceProvider.listFiles(AbsoluteDir d):
+          if file.string.endsWith(".nimble"):
+            result = conf.canonicalizePath(file).string
+            break packageSearch
   # we also store if we didn't find anything:
   for d in myParentDirs(path):
     #echo "set cache ", d, " |", result, "|", parents

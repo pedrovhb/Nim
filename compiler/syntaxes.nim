@@ -43,7 +43,7 @@ proc containsShebang(s: string, i: int): bool =
 proc parsePipe(filename: AbsoluteFile, inputStream: PLLStream; cache: IdentCache;
                config: ConfigRef): PNode =
   result = newNode(nkEmpty)
-  var s = llStreamOpen(filename, fmRead)
+  var s = config.openSource(filename)
   if s != nil:
     var line = newStringOfCap(80)
     discard llStreamReadLine(s, line)
@@ -129,11 +129,11 @@ proc openParser*(p: var Parser, fileIdx: FileIndex, inputstream: PLLStream;
 proc setupParser*(p: var Parser; fileIdx: FileIndex; cache: IdentCache;
                    config: ConfigRef): bool =
   let filename = toFullPathConsiderDirty(config, fileIdx)
-  var f: File = default(File)
-  if not open(f, filename.string):
+  let s = config.openSource(filename)
+  if s == nil:
     rawMessage(config, errGenerated, "cannot open file: " & filename.string)
     return false
-  openParser(p, fileIdx, llStreamOpen(f), cache, config)
+  openParser(p, fileIdx, s, cache, config)
   result = true
 
 proc parseFile*(fileIdx: FileIndex; cache: IdentCache; config: ConfigRef): PNode =

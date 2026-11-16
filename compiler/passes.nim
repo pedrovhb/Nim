@@ -105,7 +105,7 @@ proc processModule*(graph: ModuleGraph; module: PSym; idgen: IdGenerator;
   openPasses(graph, a, module, idgen)
   if stream == nil:
     let filename = toFullPathConsiderDirty(graph.config, fileIdx)
-    s = llStreamOpen(filename, fmRead)
+    s = graph.config.openSource(filename)
     if s == nil:
       rawMessage(graph.config, errCannotOpenFile, filename.string)
       return false
@@ -114,7 +114,11 @@ proc processModule*(graph: ModuleGraph; module: PSym; idgen: IdGenerator;
 
   when defined(nimsuggest):
     let filename = toFullPathConsiderDirty(graph.config, fileIdx).string
-    msgs.setHash(graph.config, fileIdx, $sha1.secureHashFile(filename))
+    let hash = if graph.config.sourceProvider == nil:
+        $sha1.secureHashFile(filename)
+      else:
+        $sha1.secureHash(graph.config.readSource(AbsoluteFile filename))
+    msgs.setHash(graph.config, fileIdx, hash)
 
   while true:
     openParser(p, fileIdx, s, graph.cache, graph.config)

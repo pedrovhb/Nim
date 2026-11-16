@@ -46,7 +46,10 @@ proc includeModule*(graph: ModuleGraph; s: PSym, fileIdx: FileIndex): PNode =
   graph.addDep(s, fileIdx)
   graph.addIncludeDep(s.position.FileIndex, fileIdx)
   let path = toFullPath(graph.config, fileIdx)
-  graph.cachedFiles[path] = $secureHashFile(path)
+  graph.cachedFiles[path] = if graph.config.sourceProvider == nil:
+      $secureHashFile(path)
+    else:
+      $secureHash(graph.config.readSource(toFullPathConsiderDirty(graph.config, fileIdx)))
 
 proc wantMainModule*(conf: ConfigRef) =
   if conf.projectFull.isEmpty:

@@ -99,7 +99,7 @@ proc evalScript*(i: Interpreter; scriptStream: PLLStream = nil) =
     i.mainModule.ast = nil
 
     let s = if scriptStream != nil: scriptStream
-            else: llStreamOpen(findFile(i.graph.config, i.scriptName), fmRead)
+            else: i.graph.config.openSource(findFile(i.graph.config, i.scriptName))
     discard processPipelineModule(i.graph, i.mainModule, i.idgen, s)
 
 proc findNimStdLib*(): string =
@@ -129,8 +129,17 @@ proc createInterpreter*(scriptName: string;
                         searchPaths: openArray[string];
                         flags: TSandboxFlags = {},
                         defines = @[("nimscript", "true")],
-                        registerOps = true): Interpreter =
+                        registerOps = true;
+                        sourceProvider: SourceProvider = nil): Interpreter =
+  ## sourceProvider supplies source storage, including the matching standard
+  ## library. It does not replace interpreted program I/O or native tool output.
   var conf = newConfigRef()
+  conf.sourceProvider = sourceProvider
+  if sourceProvider != nil:
+    if sourceProvider.exists == nil or sourceProvider.read == nil or
+        sourceProvider.canonicalize == nil:
+      raise newException(ValueError, "source provider requires exists, read and canonicalize")
+    conf.setFromProjectName(scriptName)
   var cache = newIdentCache()
   var graph = newModuleGraph(cache, conf)
   connectPipelineCallbacks(graph)

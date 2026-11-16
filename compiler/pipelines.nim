@@ -377,7 +377,7 @@ type
 proc parseModuleFile(graph: ModuleGraph; fileIdx: FileIndex): PNode =
   result = newNodeI(nkStmtList, newLineInfo(fileIdx, 1, 1))
   let filename = toFullPathConsiderDirty(graph.config, fileIdx)
-  let s = llStreamOpen(filename, fmRead)
+  let s = graph.config.openSource(filename)
   if s == nil:
     rawMessage(graph.config, errCannotOpenFile, filename.string)
     return
@@ -397,8 +397,13 @@ proc openCycleMember(graph: ModuleGraph; fileIdx: FileIndex; fromModule: PSym): 
   if fileIdx == graph.config.projectMainIdx2: module.incl sfMainModule
   onProcessing(graph, fileIdx, "import", fromModule = fromModule)
   let path = toFullPath(graph.config, fileIdx)
-  if fileExists(AbsoluteFile path):
-    graph.cachedFiles[path] = $secureHashFile(path)
+  if graph.config.sourceProvider == nil:
+    if fileExists(AbsoluteFile path):
+      graph.cachedFiles[path] = $secureHashFile(path)
+  else:
+    let source = toFullPathConsiderDirty(graph.config, fileIdx)
+    if graph.config.sourceExists(source):
+      graph.cachedFiles[path] = $secureHash(graph.config.readSource(source))
   graph.addDep(fromModule, fileIdx)
   prepareConfigNotes(graph, module)
   let idgen = idGeneratorFromModule(module)
@@ -531,7 +536,7 @@ proc processPipelineModuleImpl(graph: ModuleGraph; module: PSym; idgen: IdGenera
 
   if stream == nil:
     let filename = toFullPathConsiderDirty(graph.config, fileIdx)
-    s = llStreamOpen(filename, fmRead)
+    s = graph.config.openSource(filename)
     if s == nil:
       rawMessage(graph.config, errCannotOpenFile, filename.string)
       return false
@@ -749,8 +754,14 @@ proc compilePipelineModule*(graph: ModuleGraph; fileIdx: FileIndex; flags: TSymF
     let path = toFullPath(graph.config, fileIdx)
     let filename = AbsoluteFile path
     # it could be a stdinfile/cmdfile
-    if fileExists(filename) and not graph.config.projectIsStdin:
-      graph.cachedFiles[path] = $secureHashFile(path)
+    if not graph.config.projectIsStdin:
+      if graph.config.sourceProvider == nil:
+        if fileExists(filename):
+          graph.cachedFiles[path] = $secureHashFile(path)
+      else:
+        let source = toFullPathConsiderDirty(graph.config, fileIdx)
+        if graph.config.sourceExists(source):
+          graph.cachedFiles[path] = $secureHash(graph.config.readSource(source))
     if result == nil:
       result = newModule(graph, fileIdx)
       result.incl flags

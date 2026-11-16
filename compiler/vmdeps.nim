@@ -18,9 +18,11 @@ when defined(nimPreviewSlimSystem):
 proc opSlurp*(file: string, info: TLineInfo, module: PSym; conf: ConfigRef): string =
   try:
     var filename = parentDir(toFullPath(conf, info)) / file
-    if not fileExists(filename):
+    if not conf.sourceExists(AbsoluteFile filename):
       filename = findFile(conf, file).string
-    result = readFile(filename)
+    if conf.sourceProvider != nil and filename.len > 0:
+      filename = conf.canonicalizePath(AbsoluteFile filename).string
+    result = conf.readSource(AbsoluteFile filename)
     # we produce a fake include statement for every slurped filename, so that
     # the module dependencies are accurate:
     discard conf.fileInfoIdx(AbsoluteFile filename)

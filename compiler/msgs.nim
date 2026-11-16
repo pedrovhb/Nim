@@ -55,7 +55,8 @@ proc makeCString*(s: string): Rope =
     toCChar(s[i], result)
   result.add('\"')
 
-proc newFileInfo(fullPath: AbsoluteFile, projPath: RelativeFile; kind = fikSource): TFileInfo =
+proc newFileInfo(conf: ConfigRef; fullPath: AbsoluteFile, projPath: RelativeFile;
+                 kind = fikSource): TFileInfo =
   result = TFileInfo(fullPath: fullPath, projPath: projPath,
                     shortName: fullPath.extractFilename,
                     quotedFullName: fullPath.string.makeCString,
@@ -65,7 +66,7 @@ proc newFileInfo(fullPath: AbsoluteFile, projPath: RelativeFile; kind = fikSourc
   when defined(nimpretty):
     if not result.fullPath.isEmpty:
       try:
-        result.fullContent = readFile(result.fullPath.string)
+        result.fullContent = conf.readSource(result.fullPath)
       except IOError:
         #rawMessage(errCannotOpenFile, result.fullPath)
         # XXX fixme
@@ -89,7 +90,8 @@ proc fileInfoKnown*(conf: ConfigRef; filename: AbsoluteFile): bool =
     canon = canonicalizePath(conf, filename)
   except OSError:
     canon = filename
-  canon.string.canonicalCase
+  if conf.sourceProvider == nil:
+    canon.string.canonicalCase
   result = conf.m.filenameToIndexTbl.hasKey(canon.string)
 
 proc fileInfoIdx*(conf: ConfigRef; filename: AbsoluteFile; isKnownFile: var bool): FileIndex =
@@ -106,7 +108,8 @@ proc fileInfoIdx*(conf: ConfigRef; filename: AbsoluteFile; isKnownFile: var bool
     pseudoPath = true
 
   var canon2 = canon.string
-  canon2.canonicalCase
+  if conf.sourceProvider == nil:
+    canon2.canonicalCase
 
   if conf.m.filenameToIndexTbl.hasKey(canon2):
     isKnownFile = true
@@ -114,7 +117,7 @@ proc fileInfoIdx*(conf: ConfigRef; filename: AbsoluteFile; isKnownFile: var bool
   else:
     isKnownFile = false
     result = conf.m.fileInfos.len.FileIndex
-    conf.m.fileInfos.add(newFileInfo(canon, if pseudoPath: RelativeFile filename
+    conf.m.fileInfos.add(newFileInfo(conf, canon, if pseudoPath: RelativeFile filename
                                             else: conf.relativeTo(canon, conf.projectPath)))
     conf.m.filenameToIndexTbl[canon2] = result
 
@@ -147,7 +150,7 @@ proc registerNifSuffix*(conf: ConfigRef; suffix: string; isKnownFile: var bool):
   if result == InvalidFileIdx:
     isKnownFile = false
     result = conf.m.fileInfos.len.FileIndex
-    conf.m.fileInfos.add(newFileInfo(AbsoluteFile suffix, RelativeFile suffix, fikNifModule))
+    conf.m.fileInfos.add(newFileInfo(conf, AbsoluteFile suffix, RelativeFile suffix, fikNifModule))
     conf.m.filenameToIndexTbl[suffix] = result
   else:
     isKnownFile = true
@@ -527,8 +530,18 @@ proc numLines*(conf: ConfigRef, fileIdx: FileIndex): int =
   result = conf.m.fileInfos[fileIdx.int32].lines.len
   if result == 0:
     try:
-      for line in lines(toFullPathConsiderDirty(conf, fileIdx).string):
-        addSourceLine conf, fileIdx, line
+      let filename = toFullPathConsiderDirty(conf, fileIdx)
+      if conf.sourceProvider == nil:
+        for line in lines(filename.string):
+          addSourceLine conf, fileIdx, line
+      else:
+        let content = conf.readSource(filename)
+        if content.len > 0:
+          var sourceLines = content.splitLines()
+          if content[^1] in {'\r', '\n'}:
+            sourceLines.setLen(sourceLines.len - 1)
+          for line in sourceLines:
+            addSourceLine conf, fileIdx, line
     except IOError:
       discard
     result = conf.m.fileInfos[fileIdx.int32].lines.len

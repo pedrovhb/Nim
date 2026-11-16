@@ -9,7 +9,7 @@
 
 import
   lineinfos, platform,
-  prefixmatches, pathutils, nimpaths, pathcache
+  prefixmatches, pathutils, nimpaths, pathcache, llstream
 
 import std/[tables, os, strutils, strtabs, sets]
 from std/terminal import isatty
@@ -419,12 +419,28 @@ type
     mfmStd ## standard Nim style: `file(line, col)`
     mfmGcc ## GCC/Emacs style: `file:line:col:`
 
+  SourceProvider* = ref object
+    ## Source storage for one compiler graph. canonicalize maps compiler path
+    ## spellings to stable absolute source IDs, including missing candidates.
+    ## It also handles relative or pseudo names supplied by an embedding host;
+    ## a pseudo name may be kept as-is or rejected with OSError.
+    ## exists/read receive canonicalized IDs; listFiles receives a directory.
+    ## The first three callbacks are required. read raises IOError on a miss.
+    ## listFiles returns immediate children, in the host's preferred order, and
+    ## is optional: nil means no package-file candidates, never native fallback.
+    ## Keep the provider and its contents stable for the lifetime of a graph.
+    exists*: proc(path: AbsoluteFile): bool {.closure, gcsafe.}
+    read*: proc(path: AbsoluteFile): string {.closure, gcsafe.}
+    canonicalize*: proc(path: AbsoluteFile): AbsoluteFile {.closure, gcsafe.}
+    listFiles*: proc(directory: AbsoluteDir): seq[AbsoluteFile] {.closure, gcsafe.}
+
   ConfigRef* {.acyclic.} = ref object ## every global configuration
                           ## fields marked with '*' are subject to
                           ## the incremental compilation mechanisms
                           ## (+) means "part of the dependency"
     backend*: TBackend # set via `nim x` or `nim --backend:x`
     target*: Target       # (+)
+    sourceProvider*: SourceProvider # nil preserves native source storage
     linesCompiled*: int   # all lines that have been compiled
     options*: TOptions    # (+)
     globalOptions*: TGlobalOptions # (+)
@@ -964,10 +980,40 @@ proc getCurrentDir*(conf: ConfigRef): string =
     os.getCurrentDir()
 
 proc canonicalizePath*(conf: ConfigRef; path: AbsoluteFile): AbsoluteFile =
-  if conf.pathCacheEnabled:
+  if conf.sourceProvider != nil:
+    conf.sourceProvider.canonicalize(path)
+  elif conf.pathCacheEnabled:
     AbsoluteFile conf.pathCache.expandFilename(path.string)
   else:
     AbsoluteFile path.string.expandFilename
+
+proc sourceExists*(conf: ConfigRef; path: AbsoluteFile): bool =
+  ## Tests source storage only. A provider miss never falls back to native I/O.
+  if path.isEmpty:
+    false
+  elif conf.sourceProvider == nil:
+    fileExists(path)
+  else:
+    conf.sourceProvider.exists(conf.canonicalizePath(path))
+
+proc readSource*(conf: ConfigRef; path: AbsoluteFile): string =
+  ## Reads source or staticRead data. Runtime script I/O is a separate facility.
+  if conf.sourceProvider == nil:
+    readFile(path.string)
+  else:
+    if path.isEmpty:
+      raise newException(IOError, "cannot open an empty source path")
+    conf.sourceProvider.read(conf.canonicalizePath(path))
+
+proc openSource*(conf: ConfigRef; path: AbsoluteFile): PLLStream =
+  ## Returns nil on an unavailable source, like llStreamOpen(filename, fmRead).
+  if conf.sourceProvider == nil:
+    result = llStreamOpen(path, fmRead)
+  else:
+    try:
+      result = llStreamOpen(conf.readSource(path))
+    except IOError, OSError:
+      result = nil
 
 proc relativeTo*(conf: ConfigRef; fullPath: AbsoluteFile; base: AbsoluteDir;
                  sep = DirSep): RelativeFile =
@@ -1121,14 +1167,14 @@ proc rawFindFile(conf: ConfigRef; f: RelativeFile; suppressStdlib: bool): Absolu
     if suppressStdlib and it.string.startsWith(conf.libpath.string):
       continue
     result = it / f
-    if fileExists(result):
+    if conf.sourceExists(result):
       return canonicalizePath(conf, result)
   result = AbsoluteFile""
 
 proc rawFindFile2(conf: ConfigRef; f: RelativeFile): AbsoluteFile =
   for i, it in conf.lazyPaths:
     result = it / f
-    if fileExists(result):
+    if conf.sourceExists(result):
       # bring to front
       for j in countdown(i, 1):
         swap(conf.lazyPaths[j], conf.lazyPaths[j-1])
@@ -1174,7 +1220,7 @@ proc getRelativePathFromConfigPath*(conf: ConfigRef; f: AbsoluteFile, isTitle = 
 
 proc findFile*(conf: ConfigRef; f: string; suppressStdlib = false): AbsoluteFile =
   if f.isAbsolute:
-    result = if f.fileExists: AbsoluteFile(f) else: AbsoluteFile""
+    result = if conf.sourceExists(AbsoluteFile f): AbsoluteFile(f) else: AbsoluteFile""
   else:
     result = rawFindFile(conf, RelativeFile f, suppressStdlib)
     if result.isEmpty:
@@ -1197,17 +1243,17 @@ proc findModule*(conf: ConfigRef; modulename, currentModule: string): AbsoluteFi
       let stripped = m.substr(stdPrefix.len)
       for candidate in stdlibDirs:
         let path = (conf.libpath.string / candidate / stripped)
-        if fileExists(path):
+        if conf.sourceExists(AbsoluteFile path):
           result = AbsoluteFile path
           break
     else: # If prefixed with std/ why would we add the current module path!
       let currentPath = currentModule.splitFile.dir
       result = AbsoluteFile currentPath / m
-      if m.startsWith('.') and not fileExists(result):
+      if m.startsWith('.') and not conf.sourceExists(result):
         result = AbsoluteFile ""
         hasRelativeDot = true
 
-    if not fileExists(result) and not hasRelativeDot:
+    if not conf.sourceExists(result) and not hasRelativeDot:
       result = findFile(conf, m)
   patchModule(conf)
 
