@@ -1,0 +1,3 @@
+COMMAND ['/bprojs/nim_repo/bin/nim', '--hints:off', '--skipUserCfg', '--skipParentCfg', '--noNimblePath', '--lib:/bprojs/nim_repo/lib', 'c', '-r', '--out:/bprojs/nim_vm_lab/.build/embedding-repairs/checker/paths-native', '--nimcache:/bprojs/nim_vm_lab/.build/embedding-repairs/checker/paths-cache', '/bprojs/nim_vm_lab/.build/embedding-repairs/checker/paths.nim']
+EXIT 0
+path controls passed

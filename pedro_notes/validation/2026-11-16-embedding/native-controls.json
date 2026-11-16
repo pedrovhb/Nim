@@ -1,0 +1,45 @@
+{
+  "description": "Executed native process-capability and source-provider compatibility checks",
+  "runs": [
+    {
+      "jobId": "j49720",
+      "startedAt": "2026-11-16T19:12:33.902Z",
+      "finishedAt": "2026-11-16T19:13:04.478Z",
+      "exitCode": 0,
+      "cwd": "/ext/bulk/compress/projs",
+      "command": "nim_repo/bin/nim c -r --mm:orc -d:nimcore --hints:off --skipUserCfg --skipParentCfg --noNimblePath --lib:nim_repo/lib --nimcache:nim_vm_lab/.build/embedding-repairs/critic/enabled-cache --out:nim_vm_lab/.build/embedding-repairs/critic/process-enabled nim_repo/tests/compilerapi/tnimeval_processes.nim",
+      "stdout": "VM process build selection passed\n",
+      "stderr": "/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifreader.nim(9, 15) Warning: imported and not used: 'memfiles' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifbuilder.nim(15, 27) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(7, 15) Warning: imported and not used: 'formatfloat' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(9, 16) Warning: imported and not used: 'nifreader' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifindexes.nim(9, 43) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_repo/tests/compilerapi/tnimeval_processes.nim(9, 17) Warning: imported and not used: 'strutils' [UnusedImport]\n.........................................................................................................................................................................................................................................................................................................................................................................................................................................."
+    },
+    {
+      "jobId": "j49734",
+      "startedAt": "2026-11-16T19:14:06.115Z",
+      "finishedAt": "2026-11-16T19:14:36.565Z",
+      "exitCode": 0,
+      "cwd": "/ext/bulk/compress/projs",
+      "command": "nim_repo/bin/nim c -r --mm:orc -d:nimcore -d:nimNoVmProcesses --hints:off --skipUserCfg --skipParentCfg --noNimblePath --lib:nim_repo/lib --nimcache:nim_vm_lab/.build/embedding-repairs/critic/disabled-cache --out:nim_vm_lab/.build/embedding-repairs/critic/process-disabled nim_repo/tests/compilerapi/tnimeval_processes.nim",
+      "stdout": "VM process build selection passed\n",
+      "stderr": "/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifreader.nim(9, 15) Warning: imported and not used: 'memfiles' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifbuilder.nim(15, 27) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(7, 15) Warning: imported and not used: 'formatfloat' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(9, 16) Warning: imported and not used: 'nifreader' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifindexes.nim(9, 43) Warning: imported and not used: 'syncio' [UnusedImport]\n.........................................................................................................................................................................................................................................................................................................................................................................................................................................."
+    },
+    {
+      "jobId": "j49830",
+      "startedAt": "2026-11-16T19:33:20.394Z",
+      "finishedAt": "2026-11-16T19:33:21.262Z",
+      "exitCode": 0,
+      "cwd": "/ext/bulk/compress/projs",
+      "command": "nim_repo/bin/nim check -d:nimpretty --hints:off --skipUserCfg --skipParentCfg --noNimblePath --lib:nim_repo/lib nim_repo/compiler/msgs.nim",
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "jobId": "j49832",
+      "startedAt": "2026-11-16T19:33:30.087Z",
+      "finishedAt": "2026-11-16T19:33:57.068Z",
+      "exitCode": 0,
+      "cwd": "/ext/bulk/compress/projs",
+      "command": "nim_repo/bin/nim c -r --mm:orc -d:nimcore --hints:off --skipUserCfg --skipParentCfg --noNimblePath --lib:nim_repo/lib --nimcache:nim_vm_lab/.build/embedding-repairs/critic/native-provider-control-cache --out:nim_vm_lab/.build/embedding-repairs/critic/native-provider-control nim_repo/tests/compilerapi/tcompilerapi.nim",
+      "stdout": "top level statements are executed!\n(ival: 10, fval: 2.0)\n2.0\nmy secret\n11\n12\nraising VMQuit\n",
+      "stderr": "/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifreader.nim(9, 15) Warning: imported and not used: 'memfiles' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifbuilder.nim(15, 27) Warning: imported and not used: 'syncio' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(7, 15) Warning: imported and not used: 'formatfloat' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(9, 16) Warning: imported and not used: 'nifreader' [UnusedImport]\n/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifindexes.nim(9, 43) Warning: imported and not used: 'syncio' [UnusedImport]\n"
+    }
+  ]
+}

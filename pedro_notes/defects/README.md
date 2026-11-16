@@ -27,6 +27,13 @@ and focused regression. Original November 10 investigation records remain under
 | Partial ORC collection loses older candidate entries | [Partial collection](orc-partial-candidate-loss.md) | Collector API ownership review |
 | A first-write marker ignores conditional initialization or an escaped address | [First-write ownership proof](conditional-first-write.md) | Native ownership regression expansion |
 | A throwing object field loses earlier staged owners | [Constructor-field unwind](constructor-field-unwind.md) | Native exception and retry controls |
+| Early loop lowering drops nested iterator captures | [Nested iterator capture](nested-iterator-capture.md) | Retained closure and iterator work |
+| Indirect closure captures are inferred after routine types escape | [Indirect closure inference](indirect-closure-inference.md) | Retained closure work |
+| VM expression evaluation retains the owned result after copying it | [Expression result ownership](vm-expression-result-ownership.md) | Browser expression API validation |
+| Default embedded NimScript lacks system setup and callbacks | [NimScript initialization](interpreter-nimscript-initialization.md) | Browser `std/os` investigation |
+| Retained contexts lack a public expression semantic operation | [Retained expressions](retained-semantic-expressions.md) | Overloaded browser Call adapter |
+| Core VM registration forces native process dependencies into embeddings | [Optional process support](vm-optional-processes.md) | Emscripten linking and VM capability controls |
+| Source parsing, resolution and diagnostics require native storage | [Compiler source provider](compiler-source-provider.md) | Memory-map source-tree acceptance fixture |
 
 Use `git log --oneline -- pedro_notes/defects/<name>.md` to find the exact local
 fix and subsequent validation updates. Changes that only record validation or
@@ -42,6 +49,7 @@ the tested baseline and distinguish a defect from a language-policy question.
 | Native metadata ownership beyond the measured lifetime fixture | [Final ownership investigation](../validation/2026-11-14/README.md) records an exact 326,352-byte plateau across 96 lifetimes with the corrected compiler and both metadata options; it does not establish reclamation for every workload or retained host reference |
 | Default process-global AST comments outlive their source nodes | [Comment ownership](ast-comment-ownership.md) provides `nimCompilerOwnedComments` for embedding hosts; the default layout remains unchanged. Global clearing is still unsafe for live comments |
 | Aborting bytecode execution can skip interpreted local destructors | [Execution unwind limits](vm-execution-unwind.md); complete storage disposal remains necessary after terminal failure |
+| Long-lived expression contexts retain emitted compiler metadata | [Retained expressions](retained-semantic-expressions.md); VM result payloads are released, but bytecode/constants/specializations remain cached until context disposal |
 | Reentrant host callbacks refresh VM execution budgets | Runtime lab `docs/host-exchange.md`; not part of the failure-cleanup correction |
 | Direct managed-global replacement loses the old payload | [Global replacement](../vm_interop/global_replacement.md); use an interpreted setter |
 | Foreign cstrings without registered readable spans become empty | [Foreign cstrings](../vm_interop/ffi_cstrings.md); no arbitrary external-string ownership contract has been added |

@@ -1,0 +1,8 @@
+COMMAND ['/bprojs/nim_repo/bin/nim', 'c', '--mm:refc', '-r', '--hints:off', '--skipUserCfg', '--skipParentCfg', '--noNimblePath', '--lib:/bprojs/nim_repo/lib', '--nimcache:/bprojs/nim_vm_lab/.build/embedding-repairs/checker/semantic-refc-cache', '--out:/bprojs/nim_vm_lab/.build/embedding-repairs/checker/semantic-refc-test', '/bprojs/nim_repo/tests/compilerapi/tinterpreterexpressions.nim']
+EXIT 0
+/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifreader.nim(9, 15) Warning: imported and not used: 'memfiles' [UnusedImport]
+/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifbuilder.nim(15, 27) Warning: imported and not used: 'syncio' [UnusedImport]
+/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(7, 15) Warning: imported and not used: 'formatfloat' [UnusedImport]
+/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(9, 16) Warning: imported and not used: 'nifreader' [UnusedImport]
+/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifindexes.nim(9, 43) Warning: imported and not used: 'syncio' [UnusedImport]
+..................................................................interpreter semantic expressions passed

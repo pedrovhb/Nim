@@ -1,0 +1,5 @@
+COMPILER_SHA256 243cb93e51b7fa349e12a76ac33edec0a583c5e461bbf297003c904195925147
+COMMAND ['/bprojs/nim_repo/bin/nim', 'c', '-r', '--hints:off', '--skipUserCfg', '--skipParentCfg', '--noNimblePath', '--lib:/bprojs/nim_repo/lib', '--path:/bprojs/nim_repo', '--path:/bprojs/nim_vm_lab/src', '-d:nimCompilerCycleTracking', '-d:nimCompilerOwnedComments', '--nimcache:/bprojs/nim_vm_lab/.build/embedding-repairs/checker/adapter-cache', '--out:/bprojs/nim_vm_lab/.build/embedding-repairs/checker/adapter-smoke', '/bprojs/nim_vm_lab/.build/embedding-repairs/checker/adapter_smoke.nim']
+EXIT 0
+lab expression adapter smoke passed
+lab expression adapter smoke passed

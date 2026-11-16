@@ -105,7 +105,7 @@ source commit `ca3cf214c` and SHA256
 is preserved as the bootstrap for the subsequent upstream refresh; see its
 [self-build receipt](pedro_notes/validation/2026-11-14/integration/compiler-build.json).
 
-The installed compiler now reports source merge commit **`42ca97aa4`** and has
+The upstream-refresh compiler reported source merge commit **`42ca97aa4`** and had
 SHA256 **`1d19f339f0a5116aa1dd9a5273ddac28015315024e3c7efccc6624e3b53e6f02`**.
 It was rebuilt using that already ownership-corrected compiler. The upstream
 refresh changes incremental linking and CI; it does not change ownership
@@ -113,6 +113,16 @@ lowering. Its [build receipt](pedro_notes/validation/2026-11-14-upstream-refresh
 records the input/output hashes and all 541 unchanged compiler/library/config
 source fingerprints. The previous executable is retained as
 `bin/nim-before-upstream-refresh`.
+
+The current installed compiler was rebuilt in two stages on 16 November from
+**`9d28346b085255470124593736a4c83d4d989ebc`**, including the later closure-capture
+repairs and browser-embedding changes listed below. Its SHA256 is
+**`243cb93e51b7fa349e12a76ac33edec0a583c5e461bbf297003c904195925147`**.
+The [embedding build receipt](pedro_notes/validation/2026-11-16-embedding/compiler-build.json)
+records both stages, the bootstrap hash, exact commands and unchanged source
+fingerprints. The previous executable is retained as
+`bin/nim-before-embedding-repairs`. No additional upstream merge was performed
+for this continuation.
 
 ## One correction per commit
 
@@ -135,6 +145,13 @@ source fingerprints. The previous executable is retained as
 | `155b4a90e` | Preserve older candidates during partial ORC collection | [Partial collection](pedro_notes/defects/orc-partial-candidate-loss.md) |
 | `bf8e97bab` | Retain prior-ownership history when proving a first write | [First-write inference](pedro_notes/defects/conditional-first-write.md) |
 | `ca3cf214c` | Release staged constructor fields on exceptions, including setjmp | [Constructor field unwind](pedro_notes/defects/constructor-field-unwind.md) |
+| `3a9e11389` | Preserve nested iterator captures during early loop lowering | [Nested iterator capture](pedro_notes/defects/nested-iterator-capture.md) |
+| `557100b14` | Infer indirect closure captures before routine types escape | [Indirect closure inference](pedro_notes/defects/indirect-closure-inference.md) |
+| `b7812be76` | Release owned VM expression results after materialization | [Expression result ownership](pedro_notes/defects/vm-expression-result-ownership.md) |
+| `af32b5c21` | Initialize the complete NimScript environment for embedded interpreters | [NimScript initialization](pedro_notes/defects/interpreter-nimscript-initialization.md) |
+| `e69c296b2` | Expose compiler expression checking in retained contexts | [Retained expressions](pedro_notes/defects/retained-semantic-expressions.md) |
+| `ce04444a4` | Exclude process dependencies from selected VM embedding builds | [Optional process support](pedro_notes/defects/vm-optional-processes.md) |
+| `9d28346b0` | Let embedding hosts supply compiler source storage | [Source provider](pedro_notes/defects/compiler-source-provider.md) |
 
 The first six commits preserve the earlier prepared changes, each with a focused
 defect note. `047bd0a72` separately preserves the original research and establishes

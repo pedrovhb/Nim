@@ -1,0 +1,16 @@
+cwd: /bprojs/nim_repo
+command: /bprojs/nim_repo/bin/nim c -r --skipUserCfg --skipParentCfg --noNimblePath --hints:off --mm:orc -d:release --parallelBuild:4 --nimcache:/bprojs/nim_vm_lab/.build/embedding-repairs/consultant/provider-orc-cache --out:/bprojs/nim_vm_lab/.build/embedding-repairs/consultant/provider-orc /bprojs/nim_repo/tests/compilerapi/tsourceprovider.nim
+Nim Compiler Version 2.4.2 [Linux: amd64]
+Compiled at 2026-11-16
+Copyright (c) 2006-2026 by Andreas Rumpf
+
+git hash: 9d28346b085255470124593736a4c83d4d989ebc
+active boot switches: -d:release
+/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifreader.nim(9, 15) Warning: imported and not used: 'memfiles' [UnusedImport]
+/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifbuilder.nim(15, 27) Warning: imported and not used: 'syncio' [UnusedImport]
+/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(7, 15) Warning: imported and not used: 'formatfloat' [UnusedImport]
+/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifchecksums.nim(9, 16) Warning: imported and not used: 'nifreader' [UnusedImport]
+/ext/bulk/compress/projs/nim_agent_guides/resources/nim/dist/nimony/src/lib/nifindexes.nim(9, 43) Warning: imported and not used: 'syncio' [UnusedImport]
+compiler source provider passed
+
+exit: 0
