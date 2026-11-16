@@ -137,6 +137,9 @@ proc createInterpreter*(scriptName: string;
   initDefines(conf.symbols)
   for define in defines:
     defineSymbol(conf.symbols, define[0], define[1])
+  let nimScript = isDefined(conf, "nimscript")
+  if nimScript:
+    defineSymbol(conf.symbols, "nimconfig")
 
   for p in searchPaths:
     conf.searchPaths.add(AbsoluteDir p)
@@ -150,6 +153,8 @@ proc createInterpreter*(scriptName: string;
   vm.features = flags
   if registerOps:
     vm.registerAdditionalOps() # Required to register parts of stdlib modules
+    if nimScript:
+      vm.registerNimScriptOps(scriptName)
   graph.vm = vm
   setPipeLinePass(graph, EvalPass)
   graph.compilePipelineSystemModule()

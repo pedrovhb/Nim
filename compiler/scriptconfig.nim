@@ -31,12 +31,11 @@ proc listDirs(a: VmArgs, filter: set[PathComponent]) =
     if kind in filter: result.add path
   setResult(a, result)
 
-proc setupVM*(module: PSym; cache: IdentCache; scriptName: string;
-              graph: ModuleGraph; idgen: IdGenerator): PEvalContext =
-  # For Nimble we need to export 'setupVM'.
-  result = newCtx(module, cache, graph, idgen)
-  result.mode = emRepl
-  registerAdditionalOps(result)
+proc registerNimScriptOps*(context: PCtx; scriptName: string) =
+  ## Install the implementations declared by system/nimscript. The host must
+  ## define nimscript and nimconfig before compiling the system module.
+  let graph = context.graph
+  let module = context.module
   let conf = graph.config
 
   # captured vars:
@@ -44,12 +43,12 @@ proc setupVM*(module: PSym; cache: IdentCache; scriptName: string;
   var vthisDir = scriptName.splitFile.dir
 
   template cbconf(name, body) {.dirty.} =
-    result.registerCallback "stdlib.system." & astToStr(name),
+    context.registerCallback "stdlib.system." & astToStr(name),
       proc (a: VmArgs) =
         body
 
   template cbexc(name, exc, body) {.dirty.} =
-    result.registerCallback "stdlib.system." & astToStr(name),
+    context.registerCallback "stdlib.system." & astToStr(name),
       proc (a: VmArgs) =
         errorMsg = ""
         try:
@@ -79,7 +78,7 @@ proc setupVM*(module: PSym; cache: IdentCache; scriptName: string;
   cbos createDir:
     os.createDir getString(a, 0)
 
-  result.registerCallback "stdlib.system.getError",
+  context.registerCallback "stdlib.system.getError",
     proc (a: VmArgs) = setResult(a, errorMsg)
 
   cbos setCurrentDir:
@@ -192,6 +191,14 @@ proc setupVM*(module: PSym; cache: IdentCache; scriptName: string;
       setResult(a, "")
     else:
       setResult(a, stdin.readAll())
+
+proc setupVM*(module: PSym; cache: IdentCache; scriptName: string;
+              graph: ModuleGraph; idgen: IdGenerator): PEvalContext =
+  # For Nimble we need to export 'setupVM'.
+  result = newCtx(module, cache, graph, idgen)
+  result.mode = emRepl
+  registerAdditionalOps(result)
+  registerNimScriptOps(result, scriptName)
 
 proc runNimScript*(cache: IdentCache; scriptName: AbsoluteFile;
                    idgen: IdGenerator;
