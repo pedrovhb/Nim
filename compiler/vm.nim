@@ -2319,6 +2319,9 @@ proc execute(c: PCtx, start: int; resultType: PType; info: TLineInfo): PNode =
   defer: c.mem.popFrames(tos.mark)
   let a = rawExecute(c, start, tos)
   if resultType != nil and a != 0 and not isEmptyType(resultType):
+    defer:
+      if resultType.kind != tyTypeDesc and not defined(nimVmNoInject):
+        destroyReg(c, a, resultType)
     result = regToNode(c, a, resultType, info)
   else:
     result = newNodeI(nkEmpty, info)
