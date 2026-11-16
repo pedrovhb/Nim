@@ -31,7 +31,8 @@ from std/private/ospaths2 import getCurrentDir
 
 from std/times import cpuTime
 from std/hashes import hash
-from std/osproc import nil
+when not defined(nimNoVmProcesses):
+  from std/osproc import nil
 
 
 when defined(nimPreviewSlimSystem):
@@ -352,10 +353,15 @@ proc registerAdditionalOps*(c: PCtx) =
     ## of a semantic issue than a security issue.
     registerCallback c, "stdlib.ospaths2.getCurrentDir", proc (a: VmArgs) {.nimcall.} =
       setResult(a, getCurrentDir())
-    registerCallback c, "stdlib.osproc.execCmdEx", proc (a: VmArgs) {.nimcall.} =
-      let options = getNode(a, 1).fromLit(set[osproc.ProcessOption])
-      a.setResult osproc.execCmdEx(getString(a, 0), options,
-        workingDir = getString(a, 3), input = getString(a, 4)).toLit
+    when defined(nimNoVmProcesses):
+      let config = c.config
+      registerCallback c, "stdlib.osproc.execCmdEx", proc (a: VmArgs) =
+        globalError(config, a.currentLineInfo, vmProcessUnavailable)
+    else:
+      registerCallback c, "stdlib.osproc.execCmdEx", proc (a: VmArgs) {.nimcall.} =
+        let options = getNode(a, 1).fromLit(set[osproc.ProcessOption])
+        a.setResult osproc.execCmdEx(getString(a, 0), options,
+          workingDir = getString(a, 3), input = getString(a, 4)).toLit
     registerCallback c, "stdlib.times.getTimeImpl", proc (a: VmArgs) =
       let obj = a.getNode(0).typ.n
       setResult(a, times.getTime().toTimeLit(c, obj, a.currentLineInfo))

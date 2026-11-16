@@ -14,12 +14,14 @@ import
   ast, modules, idents, condsyms,
   options, llstream, vm, vmdef, commands,
   wordrecg, modulegraphs, lineinfos,
-  pathutils, pipelines
+  pathutils, pipelines, gorgeimpl, msgs
 
 when defined(nimPreviewSlimSystem):
   import std/[syncio, assertions]
 
-import std/[strtabs, os, times, osproc]
+import std/[strtabs, os, times]
+when not defined(nimNoVmProcesses):
+  import std/osproc
 
 # we support 'cmpIgnoreStyle' natively for efficiency:
 from std/strutils import cmpIgnoreStyle, contains
@@ -114,7 +116,10 @@ proc registerNimScriptOps*(context: PCtx; scriptName: string) =
     if defined(nimsuggest) or graph.config.cmd == cmdCheck:
       discard
     else:
-      setResult(a, osproc.execCmd getString(a, 0))
+      when defined(nimNoVmProcesses):
+        globalError(conf, a.currentLineInfo, vmProcessUnavailable)
+      else:
+        setResult(a, osproc.execCmd getString(a, 0))
 
   cbconf getEnv:
     setResult(a, os.getEnv(a.getString 0, a.getString 1))
