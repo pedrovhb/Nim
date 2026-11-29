@@ -78,7 +78,8 @@ type
     owner: PSym
     ownerModule: PSym
     init: seq[int] # list of initialized variables
-    maybeInitialized: IntSet # possible prior ownership, retained across branches
+    written: seq[int] # locals written on *some* path so far; unlike `init`
+                      # this is the union of the branches at a merge
     scopes: Table[int, int] # maps var-id to its scope (see also `currentBlock`).
     guards: TModel # nested guards
     locked: seq[PNode] # locked locations
@@ -286,12 +287,17 @@ proc skipHiddenDeref(n: PNode): PNode {.inline.} =
   result = if n.kind == nkHiddenDeref: n[0] else: n
 
 
+proc markWritten(a: PEffects; s: PSym) {.inline.} =
+  ## Records that `s` may hold a value without it being a definite
+  ## initialization: a field write, an escaped address or a `new` whose
+  ## `not nil` fields remain unset can each store ownership in `s`.
+  if s.id notin a.written: a.written.add s.id
+
 proc initVar(a: PEffects, n: PNode; volatileCheck: bool) =
   let n = skipHiddenDeref(n)
   if n.kind != nkSym: return
   let s = n.sym
   if isLocalSym(a, s):
-    let wasInitialized = a.maybeInitialized.containsOrIncl(s.id)
     if volatileCheck: makeVolatile(a, s)
     for x in a.init:
       if x == s.id:
@@ -301,10 +307,12 @@ proc initVar(a: PEffects, n: PNode; volatileCheck: bool) =
                 ))
         return
     a.init.add s.id
-    if not wasInitialized and a.scopes.getOrDefault(s.id) == a.currentBlock:
-      # `init` tracks definite initialization and forgets non-exhaustive
-      # branches. Such a branch may still have stored an owning value; only
-      # the absence of any earlier initialization permits a first-write sink.
+    # A write on a path that does not reach here as an initialization (as
+    # in `if cond: x = a` followed by `x = b`) still leaves a value in `x`
+    # that must be destroyed, so it is not a first write (bug #26725).
+    let written = s.id in a.written
+    if not written: a.written.add s.id
+    if not written and a.scopes.getOrDefault(s.id) == a.currentBlock:
       #[ Consider this case:
 
       var x: T
@@ -331,7 +339,7 @@ proc initVarViaNew(a: PEffects, n: PNode) =
     # are initialized:
     initVar(a, n, volatileCheck=true)
   elif isLocalSym(a, s):
-    a.maybeInitialized.incl s.id
+    markWritten(a, s)
     makeVolatile(a, s)
 
 proc warnAboutGcUnsafe(n: PNode; conf: ConfigRef) =
@@ -434,9 +442,9 @@ proc listSideEffects(result: var string; s: PSym; conf: ConfigRef; context: PCon
 
 proc useVarNoInitCheck(a: PEffects; n: PNode; s: PSym) =
   if isLocalSym(a, s):
-    # Field writes and address escapes also reach this path. Keep their possible
-    # ownership even when definite initialization is not established or retained.
-    a.maybeInitialized.incl s.id
+    # Field writes and address escapes also reach this path. They can store
+    # ownership without initializing `s`, so a later assignment is no first write.
+    markWritten(a, s)
   if {sfGlobal, sfThread} * s.flags != {} and s.kind in {skVar, skLet} and
       s.magic != mNimvm:
     if s.guard != nil: guardGlobal(a, n, s.guard)
@@ -928,6 +936,14 @@ proc addIdToIntersection(tracked: PEffects, inter: var TIntersection, resCounter
     for i in oldState..<tracked.init.len:
       addToIntersection(inter, tracked.init[i], hasBreaksBlock)
 
+proc collectWritten(tracked: PEffects; oldWritten: int; acc: var seq[int]) =
+  ## Branches of an `if`/`case` are mutually exclusive: a write in one branch
+  ## does not happen before a write in a sibling branch. So every branch starts
+  ## with the `written` state from before the statement and the union of the
+  ## branches is the state afterwards.
+  for i in oldWritten..<tracked.written.len: acc.add tracked.written[i]
+  setLen(tracked.written, oldWritten)
+
 template hasResultSym(s: PSym): bool =
   s != nil and s.kind in {skProc, skFunc, skConverter, skMethod} and
     not isEmptyType(s.typ.returnType)
@@ -946,6 +962,8 @@ proc trackCase(tracked: PEffects, n: PNode) =
   let hasResult = hasResultSym(tracked.owner)
   let resSym = if hasResult: tracked.owner.ast[resultPos].sym else: nil
   var resCounter = 0
+  let oldWritten = tracked.written.len
+  var branchWrites: seq[int] = @[]
 
   for i in 1..<n.len:
     let branch = n[i]
@@ -959,7 +977,9 @@ proc trackCase(tracked: PEffects, n: PNode) =
     if hasBreaksBlock == bsNone:
       inc toCover
     addIdToIntersection(tracked, inter, resCounter, hasBreaksBlock, oldState, resSym, hasResult)
+    collectWritten(tracked, oldWritten, branchWrites)
 
+  tracked.written.add branchWrites
   setLen(tracked.init, oldState)
   if not stringCase or lastSon(n).kind == nkElse:
     if hasResult and resCounter == n.len-1:
@@ -983,11 +1003,14 @@ proc trackIf(tracked: PEffects, n: PNode) =
 
   var inter: TIntersection = @[]
   var toCover = 0
+  var oldWritten = tracked.written.len
+  var branchWrites: seq[int] = @[]
   track(tracked, n[0][1])
   let hasBreaksBlock = breaksBlock(n[0][1])
   if hasBreaksBlock == bsNone:
     inc toCover
   addIdToIntersection(tracked, inter, resCounter, hasBreaksBlock, oldState, resSym, hasResult)
+  collectWritten(tracked, oldWritten, branchWrites)
 
   for i in 1..<n.len:
     let branch = n[i]
@@ -997,13 +1020,18 @@ proc trackIf(tracked: PEffects, n: PNode) =
     if branch.len > 1:
       addFact(tracked.guards, branch[0])
     setLen(tracked.init, oldState)
-    for i in 0..<branch.len:
-      track(tracked, branch[i])
+    if branch.len > 1:
+      track(tracked, branch[0])
+      # an `elif` condition runs before all the following branches:
+      oldWritten = tracked.written.len
+    track(tracked, branch.lastSon)
     let hasBreaksBlock = breaksBlock(branch.lastSon)
     if hasBreaksBlock == bsNone:
       inc toCover
     addIdToIntersection(tracked, inter, resCounter, hasBreaksBlock, oldState, resSym, hasResult)
+    collectWritten(tracked, oldWritten, branchWrites)
 
+  tracked.written.add branchWrites
   setLen(tracked.init, oldState)
   if lastSon(n).len == 1:
     if hasResult and resCounter == n.len:
@@ -1875,7 +1903,7 @@ proc setEffectsForProcType*(g: ModuleGraph; t: PType, n: PNode; s: PSym = nil) =
     let raisesSpec = effectSpec(n, wRaises)
     if not isNil(raisesSpec):
       effects[exceptionEffects] = raisesSpec
-    elif s != nil and (s.magic != mNone or {sfImportc, sfExportc} * s.flags == {sfImportc}):
+    elif s != nil and (s.magic != mNone or (sfImportc in s.flags and (sfExportc notin s.flags or sfCompilerProc in s.flags))):
       effects[exceptionEffects] = newNodeI(nkArgList, effects.info)
 
     let forbidsSpec = effectSpec(n, wForbids)
@@ -1887,12 +1915,12 @@ proc setEffectsForProcType*(g: ModuleGraph; t: PType, n: PNode; s: PSym = nil) =
       # Leaving this as nil would mean "unknown tags", which later widens
       # indirect calls to `RootEffect`.
       effects[tagEffects] = newNodeI(nkArgList, effects.info)
-    elif s != nil and (s.magic != mNone or {sfImportc, sfExportc} * s.flags == {sfImportc}):
+    elif s != nil and (s.magic != mNone or (sfImportc in s.flags and (sfExportc notin s.flags or sfCompilerProc in s.flags))):
       effects[tagEffects] = newNodeI(nkArgList, effects.info)
 
     if not isNil(forbidsSpec):
       effects[forbiddenEffects] = forbidsSpec
-    elif s != nil and (s.magic != mNone or {sfImportc, sfExportc} * s.flags == {sfImportc}):
+    elif s != nil and (s.magic != mNone or (sfImportc in s.flags and (sfExportc notin s.flags or sfCompilerProc in s.flags))):
       effects[forbiddenEffects] = newNodeI(nkArgList, effects.info)
 
     let requiresSpec = propSpec(n, wRequires)
@@ -1921,7 +1949,7 @@ proc initEffects(g: ModuleGraph; effects: PNode; s: PSym; c: PContext): TEffects
 
   result = TEffects(exc: effects[exceptionEffects], tags: effects[tagEffects],
             forbids: effects[forbiddenEffects], owner: s, ownerModule: s.getModule,
-            init: @[], locked: @[], graph: g, config: g.config, c: c,
+            init: @[], written: @[], locked: @[], graph: g, config: g.config, c: c,
             currentBlock: 1, optionsStack: @[(g.config.options, g.config.notes)]
   )
   result.guards.s = @[]

@@ -1,5 +1,19 @@
 # Nested iterator loops can bypass capture lifting
 
+## Status: retired in favor of the upstream fix
+
+Upstream fixed this defect independently in `220ab6e67fe9187f02dd04143d76d29f7cc48254` (nim-lang/Nim #26805, PR #26820).
+The 29 November 2026 upstream merge resolved the `liftForLoop` conflict by taking upstream's code; the local hunks from `3a9e11389` are no longer part of `compiler/lambdalifting.nim`.
+
+Upstream defers closure creation to `liftCapturedVars` only when the nested iterator is used from a routine other than its owner (`op.sym.skipGenericOwner != owner`).
+The local repair deferred it for every nested iterator.
+Before the merge, a compiler built from clean upstream `142437fc7e24ea65f8973e07811c7bc91c9a4c0d` passed all six combinations of [`tests/iter/tnestediteratorcapture.nim`](../../tests/iter/tnestediteratorcapture.nim) (C/C++ × ORC/ARC/refc), and the maintained compiler with the local repair passed upstream's `tests/closure/t26805.nim`.
+The merged compiler passes both.
+The local regression stays in the tree as additional coverage.
+See the [refresh record](../validation/2026-11-29-upstream-refresh/README.md).
+
+The remainder of this document describes the original local repair and its validation.
+
 ## Symptom and reproducer
 
 A nested iterator that captures an enclosing parameter can generate C containing an undeclared parameter when called by another nested closure iterator.

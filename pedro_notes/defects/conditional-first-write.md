@@ -85,6 +85,8 @@ for an unsafe first-write optimization.
 
 ## Correction
 
+This section describes the original local correction of 14 November 2026; see the reconciliation section for the current code.
+
 A separate `maybeInitialized` set records local symbols that have already been
 initialized or observed during this procedure's analysis. This conservative
 history survives branch and loop resets. `initVar` permits `nfFirstWrite` only
@@ -133,14 +135,27 @@ source hash is recorded. The first-write source hash tested here is
 The focused first-write test does not exercise throwing constructor fields; those
 have separate validation and must not be inferred to pass from these receipts.
 
+## Reconciliation with upstream #26725
+
+Upstream fixed the plain-assignment part of this defect in `a3e9c672dc5612852399a3f58dcec64029f47a02` (nim-lang/Nim #26725).
+It adds `TEffects.written`, the locals written on some path so far.
+The branches of an `if` or `case` each start from the state before the statement, and their union is kept afterwards, so `if c: x = a else: x = b` keeps both first writes.
+
+Upstream's change alone does not cover this document's field-write, `new` and address cases: a compiler built from clean upstream `142437fc7e24ea65f8973e07811c7bc91c9a4c0d` fails `tests/arc/tconditional_first_write.nim` at its ownership-balance assertion in all four matrix entries.
+
+The 29 November 2026 upstream merge therefore replaced the local `maybeInitialized` set with upstream's `written` and kept only the local additions upstream lacks.
+`markWritten` records a local in `written` from `useVarNoInitCheck` (field bases and escaped addresses) and from the `new` path that does not count as definite initialization.
+Ordinary assignments are recorded by upstream's code in `initVar`.
+The fork's remaining difference from upstream in `compiler/sempass2.nim` is `markWritten` and its two call sites.
+
+The merged compiler passes all four entries of `tests/arc/tconditional_first_write.nim` and both entries of upstream's `tests/arc/t26725.nim`.
+See the [refresh record](../validation/2026-11-29-upstream-refresh/README.md).
+
 ## Limits
 
-The possible-initialization history is intentionally conservative. In later
-mutually exclusive branches it may retain a sink into a default-valued
-destination where a more precise path-sensitive proof could omit that sink.
-Straight-line first writes retain their optimization. This change prioritizes
-correct ownership and does not replace the compiler's definite-initialization
-analysis with a new control-flow engine.
+Uses recorded through `useVarNoInitCheck` include plain reads, so a local that is read before an assignment in the same branch sequence keeps its sink where a more precise analysis could omit it.
+Mutually exclusive `if`/`case` branches no longer pessimize each other; that precision comes from upstream's branch handling.
+Straight-line first writes retain their optimization.
 
 The explicit-return shortcut and exception cleanup of staged constructor fields
 are separate defects and have separate corrections. The regression here uses
