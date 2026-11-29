@@ -27,7 +27,7 @@ and focused regression. Original November 10 investigation records remain under
 | Partial ORC collection loses older candidate entries | [Partial collection](orc-partial-candidate-loss.md) | Collector API ownership review |
 | A first-write marker ignores conditional initialization or an escaped address | [First-write ownership proof](conditional-first-write.md) | Native ownership regression expansion |
 | A throwing object field loses earlier staged owners | [Constructor-field unwind](constructor-field-unwind.md) | Native exception and retry controls |
-| Early loop lowering drops nested iterator captures | [Nested iterator capture](nested-iterator-capture.md) | Retained closure and iterator work |
+| Early loop lowering drops nested iterator captures (retired: fixed upstream by #26805) | [Nested iterator capture](nested-iterator-capture.md) | Retained closure and iterator work |
 | Indirect closure captures are inferred after routine types escape | [Indirect closure inference](indirect-closure-inference.md) | Retained closure work |
 | VM expression evaluation retains the owned result after copying it | [Expression result ownership](vm-expression-result-ownership.md) | Browser expression API validation |
 | Default embedded NimScript lacks system setup and callbacks | [NimScript initialization](interpreter-nimscript-initialization.md) | Browser `std/os` investigation |
@@ -50,6 +50,7 @@ the tested baseline and distinguish a defect from a language-policy question.
 | Default process-global AST comments outlive their source nodes | [Comment ownership](ast-comment-ownership.md) provides `nimCompilerOwnedComments` for embedding hosts; the default layout remains unchanged. Global clearing is still unsafe for live comments |
 | Aborting bytecode execution can skip interpreted local destructors | [Execution unwind limits](vm-execution-unwind.md); complete storage disposal remains necessary after terminal failure |
 | Long-lived expression contexts retain emitted compiler metadata | [Retained expressions](retained-semantic-expressions.md); VM result payloads are released, but bytecode/constants/specializations remain cached until context disposal |
+| Four `tests/compilerapi` regressions fail Testament's output comparison | [29 November refresh record](../validation/2026-11-29-upstream-refresh/README.md); compiler progress dots precede the expected line in the combined capture, while direct execution passes |
 | Reentrant host callbacks refresh VM execution budgets | Runtime lab `docs/host-exchange.md`; not part of the failure-cleanup correction |
 | Direct managed-global replacement loses the old payload | [Global replacement](../vm_interop/global_replacement.md); use an interpreted setter |
 | Foreign cstrings without registered readable spans become empty | [Foreign cstrings](../vm_interop/ffi_cstrings.md); no arbitrary external-string ownership contract has been added |

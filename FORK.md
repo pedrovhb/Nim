@@ -26,6 +26,15 @@ not overlap the local correction files. All individual local fix commits remain
 in history. The refresh is recorded under
 [`validation/2026-11-14-upstream-refresh/`](pedro_notes/validation/2026-11-14-upstream-refresh/).
 
+On 29 November 2026 upstream had advanced 64 commits to
+**`142437fc7e24ea65f8973e07811c7bc91c9a4c0d`** (Nim 2.4.3 development). The clean
+`devel` branch was fast-forwarded and merged into `pedro/devel` as **`f09c55203`**.
+Two files conflicted because upstream had fixed the same defects: its
+nested-iterator fix (#26805) replaces the local one, and its first-write
+tracking (#26725) is extended with the local cases it lacks. The refresh,
+its tests and the new Nimony pin are recorded under
+[`validation/2026-11-29-upstream-refresh/`](pedro_notes/validation/2026-11-29-upstream-refresh/).
+
 This is a local maintained fork. No personal GitHub remote has been created and
 no issue, pull request, comment, or branch has been published by this work.
 
@@ -71,7 +80,7 @@ have its own integration commit; that does not combine unrelated fixes.
 ## Executable and rebuilding
 
 The canonical executable is **`/bprojs/nim_repo/bin/nim`**. It is a release
-Nim 2.4.2 compiler built from the maintained source, with this checkout's matching
+Nim 2.4.3 compiler built from the maintained source, with this checkout's matching
 standard library and normal configuration discovery. The clean upstream
 comparison executable is `bin/nim-upstream`. Build products are ignored.
 
@@ -92,9 +101,10 @@ mv bin/nim-next bin/nim
 bin/nim --version
 ```
 
-The current checkout reuses its existing `dist/checksums` and `dist/nimony`
-dependency links, matching the pinned revisions in `koch.nim`. Their canonical
-sources remain in the guide toolchain. This build is a direct self-hosted build;
+`dist/checksums` links to the guide toolchain's source, which matches the pin in
+`koch.nim`. `dist/nimony` is an independent clone at `NimonyStableCommit`
+(`95afaa04c950bca65dd34054e39aba68956b14ff` since the 29 November refresh); the
+guide toolchain keeps the earlier Nimony revision. This build is a direct self-hosted build;
 it is not a complete `koch boot` fixed-point or cross-platform CI claim.
 The earlier build remains recorded in
 [`compiler-build.json`](pedro_notes/validation/2026-11-13/compiler-build.json).
@@ -114,7 +124,7 @@ records the input/output hashes and all 541 unchanged compiler/library/config
 source fingerprints. The previous executable is retained as
 `bin/nim-before-upstream-refresh`.
 
-The current installed compiler was rebuilt in two stages on 16 November from
+The compiler installed before the 29 November refresh was rebuilt in two stages on 16 November from
 **`9d28346b085255470124593736a4c83d4d989ebc`**, including the later closure-capture
 repairs and browser-embedding changes listed below. Its SHA256 is
 **`243cb93e51b7fa349e12a76ac33edec0a583c5e461bbf297003c904195925147`**.
@@ -123,6 +133,13 @@ records both stages, the bootstrap hash, exact commands and unchanged source
 fingerprints. The previous executable is retained as
 `bin/nim-before-embedding-repairs`. No additional upstream merge was performed
 for this continuation.
+
+The current installed compiler was rebuilt in two stages on 29 November from
+merge commit **`f09c55203e02caa65eed75d541ca77c05087340d`**. Its SHA256 is
+**`417578df8a73b6c747bfd53474b7bdde3de3cff6c82fb19878522f6dae28ae36`**. The
+previous executable is retained as `bin/nim-before-2.4.3-refresh`. The
+[refresh record](pedro_notes/validation/2026-11-29-upstream-refresh/README.md)
+lists the stage hashes and the category and focused test results.
 
 ## One correction per commit
 
@@ -143,9 +160,9 @@ for this continuation.
 | `205b9ea94` | Let embedding hosts own comments through AST nodes | [Comment ownership](pedro_notes/defects/ast-comment-ownership.md) |
 | `801a11467` | Release an initialized result before explicit return replacement | [Result overwrite](pedro_notes/defects/return-result-overwrite.md) |
 | `155b4a90e` | Preserve older candidates during partial ORC collection | [Partial collection](pedro_notes/defects/orc-partial-candidate-loss.md) |
-| `bf8e97bab` | Retain prior-ownership history when proving a first write | [First-write inference](pedro_notes/defects/conditional-first-write.md) |
+| `bf8e97bab` | Retain prior-ownership history when proving a first write; since `f09c55203` an extension of upstream's #26725 tracking | [First-write inference](pedro_notes/defects/conditional-first-write.md) |
 | `ca3cf214c` | Release staged constructor fields on exceptions, including setjmp | [Constructor field unwind](pedro_notes/defects/constructor-field-unwind.md) |
-| `3a9e11389` | Preserve nested iterator captures during early loop lowering | [Nested iterator capture](pedro_notes/defects/nested-iterator-capture.md) |
+| `3a9e11389` | Preserve nested iterator captures during early loop lowering; retired in `f09c55203` in favor of upstream #26805, regression kept | [Nested iterator capture](pedro_notes/defects/nested-iterator-capture.md) |
 | `557100b14` | Infer indirect closure captures before routine types escape | [Indirect closure inference](pedro_notes/defects/indirect-closure-inference.md) |
 | `b7812be76` | Release owned VM expression results after materialization | [Expression result ownership](pedro_notes/defects/vm-expression-result-ownership.md) |
 | `af32b5c21` | Initialize the complete NimScript environment for embedded interpreters | [NimScript initialization](pedro_notes/defects/interpreter-nimscript-initialization.md) |
@@ -225,6 +242,14 @@ with the unchanged fixture and identical native host executable. Its new
 [summary](pedro_notes/validation/2026-11-14-upstream-refresh/integration/final-summary.json)
 and [build/run receipt](pedro_notes/validation/2026-11-14-upstream-refresh/integration/final-build.json)
 record the current compiler and complete source comparison.
+
+The 29 November refresh to upstream `142437fc7` passed the `arc` (193), `closure`
+(37), `iter` (103), `destructor` (12), `init` (15) and `statictypes` (26) Testament
+categories with zero failures. It did not rerun the lab workflow or the
+96-lifetime measurement. Four `tests/compilerapi` files pass when executed
+directly but fail Testament's output comparison because of compiler progress
+dots; the [refresh record](pedro_notes/validation/2026-11-29-upstream-refresh/README.md)
+has the details.
 
 ## Runtime lab
 
