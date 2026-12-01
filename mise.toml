@@ -1,0 +1,3 @@
+[tasks.offline-archive]
+description = "Package the committed Nim sources and dependencies for an offline build"
+run = "bash tools/package_offline.sh"

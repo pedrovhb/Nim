@@ -79,6 +79,10 @@ have its own integration commit; that does not combine unrelated fixes.
 
 ## Executable and rebuilding
 
+Run `mise run offline-archive` to create `nim-offline-<commit>.tar.gz` in the checkout.
+The task packages the current Git commit and fetches its pinned bootstrap and tool sources.
+See `OFFLINE-BUILD.md` inside the archive for the destination machine's prerequisites and build commands.
+
 The canonical executable is **`/bprojs/nim_repo/bin/nim`**. It is a release
 Nim 2.4.3 compiler built from the maintained source, with this checkout's matching
 standard library and normal configuration discovery. The clean upstream
