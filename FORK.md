@@ -88,6 +88,8 @@ have its own integration commit; that does not combine unrelated fixes.
 The flake's default package builds the fork, its standard library, and the matching incremental compiler helpers for `x86_64-linux`.
 Run `nix build --no-link` in this checkout to build and smoke-test the installed compiler.
 Run `nix run . -- --version` to try it.
+The separate `nimble` output builds Nimble at the revision pinned by `koch.nim`, including its vendored dependencies.
+Run `nix run .#nimble -- --version` to try the package manager.
 
 In the NixOS flake, add the local Git input and share the host's package set:
 
@@ -104,6 +106,7 @@ Add `nim-fork` to the `outputs` argument list and include this module in the `mo
 ({ pkgs, ... }: {
   environment.systemPackages = [
     nim-fork.packages.${pkgs.stdenv.hostPlatform.system}.default
+    nim-fork.packages.${pkgs.stdenv.hostPlatform.system}.nimble
   ];
 })
 ```
@@ -112,7 +115,9 @@ Run `nix flake lock` in the NixOS repository when adding the input.
 After committing changes to the fork, run `nix flake update nim-fork` there to select the new revision.
 The local Git URL requires access to this checkout when fetching the locked source.
 After activation, `type -a nim` shows whether a user-installed command such as `~/.local/bin/nim` takes precedence over `/run/current-system/sw/bin/nim`.
-The package exposes `nim`; companion commands such as `nimble` and `nimsuggest` are separate.
+Nimble discovers `nim` on `PATH` and has the packaged compiler as a fallback.
+A project can select its own compiler through its Nimble lock file.
+Use `nimble --useSystemNim build` to build with the compiler on `PATH` even when the project locks Nim.
 
 ### Local checkout
 
