@@ -35,6 +35,10 @@ tracking (#26725) is extended with the local cases it lacks. The refresh,
 its tests and the new Nimony pin are recorded under
 [`validation/2026-11-29-upstream-refresh/`](pedro_notes/validation/2026-11-29-upstream-refresh/).
 
+On 6 December 2026 the fork merged 47 upstream commits through `afe528410` as `7ace25d32`.
+Upstream's return-assignment fix passes the fork's broader ownership regression.
+The [refresh record](pedro_notes/validation/2026-12-06-upstream-refresh.md) covers the resolution and verification.
+
 This is a local maintained fork. No personal GitHub remote has been created and
 no issue, pull request, comment, or branch has been published by this work.
 

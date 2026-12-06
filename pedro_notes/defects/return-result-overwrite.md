@@ -53,6 +53,10 @@ are allocator occupied-byte observations, not RSS measurements.
 
 ## Correction
 
+Upstream commit `9ab990ebf` (#26852) independently removed the same shortcut.
+A compiler built from pristine upstream `afe528410` passed this fork's regression with both the C and C++ backends under ARC and ORC.
+The fork takes upstream's implementation and keeps both regression files.
+
 Remove the unconditional `IsReturn` shortcut from `genSink`. A return assignment
 now follows the same destination-ownership and alias handling as an ordinary
 assignment. Existing proven-first-write, explicit declaration, and no-init
