@@ -83,6 +83,39 @@ have its own integration commit; that does not combine unrelated fixes.
 
 ## Executable and rebuilding
 
+### NixOS
+
+The flake's default package builds the fork, its standard library, and the matching incremental compiler helpers for `x86_64-linux`.
+Run `nix build --no-link` in this checkout to build and smoke-test the installed compiler.
+Run `nix run . -- --version` to try it.
+
+In the NixOS flake, add the local Git input and share the host's package set:
+
+```nix
+inputs.nim-fork = {
+  url = "git+file:///bprojs/nim_repo?ref=pedro/devel&shallow=1";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+```
+
+Add `nim-fork` to the `outputs` argument list and include this module in the `modules` list passed to `nixosSystem` for `pc`:
+
+```nix
+({ pkgs, ... }: {
+  environment.systemPackages = [
+    nim-fork.packages.${pkgs.stdenv.hostPlatform.system}.default
+  ];
+})
+```
+
+Run `nix flake lock` in the NixOS repository when adding the input.
+After committing changes to the fork, run `nix flake update nim-fork` there to select the new revision.
+The local Git URL requires access to this checkout when fetching the locked source.
+After activation, `type -a nim` shows whether a user-installed command such as `~/.local/bin/nim` takes precedence over `/run/current-system/sw/bin/nim`.
+The package exposes `nim`; companion commands such as `nimble` and `nimsuggest` are separate.
+
+### Local checkout
+
 Run `mise run offline-archive` to create `nim-offline-<commit>.tar.gz` in the checkout.
 The task packages the current Git commit and fetches its pinned bootstrap and tool sources.
 See `OFFLINE-BUILD.md` inside the archive for the destination machine's prerequisites and build commands.
