@@ -14,7 +14,7 @@ import
   wordrecg, ropes, msgs, idents, renderer, types, platform,
   magicsys, nversion, nimsets, semfold, modulepaths, importer,
   procfind, lookups, pragmas, semdata, semtypinst, sigmatch,
-  transf, vmdef, vm, aliases, cgmeth, lambdalifting,
+  transf, injectdestructors, vmdef, vm, aliases, cgmeth, lambdalifting,
   evaltempl, patterns, parampatterns, sempass2, linter, semmacrosanity,
   lowerings, plugins/active, lineinfos, int128,
   isolation_check, typeallowed, modulegraphs, enumtostr, concepts, astmsgs,
@@ -53,7 +53,7 @@ proc semOpAux(c: PContext, n: PNode)
 proc semParamList(c: PContext, n, genericParams: PNode, s: PSym)
 proc addParams(c: PContext, n: PNode, kind: TSymKind)
 proc maybeAddResult(c: PContext, s: PSym, n: PNode)
-proc tryExpr(c: PContext, n: PNode, flags: TExprFlags = {}): PNode
+proc tryExpr(c: PContext, n: PNode, flags: TExprFlags = {}; checkDestructors = false): PNode
 proc activate(c: PContext, n: PNode)
 proc semQuoteAst(c: PContext, n: PNode): PNode
 proc finishMethod(c: PContext, s: PSym)
@@ -864,7 +864,7 @@ proc preparePContext*(graph: ModuleGraph; module: PSym; idgen: IdGenerator): PCo
   result.semConstExpr = semConstExpr
   result.semExpr = semExpr
   result.semExprWithType = semExprWithType
-  result.semTryExpr = tryExpr
+  result.semTryExpr = proc (c: PContext, n: PNode, flags: TExprFlags = {}): PNode {.nimcall.} = tryExpr(c, n, flags)
   result.semTryConstExpr = tryConstExpr
   result.computeRequiresInit = computeRequiresInit
   result.semOperand = semOperand

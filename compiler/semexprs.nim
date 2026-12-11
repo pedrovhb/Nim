@@ -2583,7 +2583,193 @@ proc semQuoteAst(c: PContext, n: PNode): PNode =
      newTreeI(nkCall, n.info, quotes))
   result = semExpandToAst(c, result)
 
-proc tryExpr(c: PContext, n: PNode, flags: TExprFlags = {}): PNode =
+proc hasHookCheckTriggerType(g: ModuleGraph; t: PType): bool =
+  if t == nil: return false
+  let typ = t.skipTypes({tyGenericInst, tyAlias, tySink, tyVar, tyLent, tyDistinct})
+  if tfHasOwned in typ.flags or tfHasOwned in t.flags: return true
+  if hasDestructor(typ) or tfHasAsgn in typ.flags:
+    for kind in {attachedAsgn, attachedDup, attachedSink, attachedDestructor, attachedWasMoved}:
+      let op = getAttachedOp(g, typ, kind)
+      if op != nil and sfError in op.flags:
+        return true
+      if kind == attachedDestructor and op != nil and sfOverridden in op.flags:
+        return true
+    let orig = t.skipTypes({tyGenericInst, tyAlias, tySink, tyVar, tyLent})
+    if orig != typ:
+      for kind in {attachedAsgn, attachedDup, attachedSink, attachedDestructor, attachedWasMoved}:
+        let op = getAttachedOp(g, orig, kind)
+        if op != nil and sfError in op.flags:
+          return true
+  result = false
+
+proc needsCompilesDestructorCheck(g: ModuleGraph; n: PNode): bool =
+  if n == nil: return false
+  if n.typ != nil and hasHookCheckTriggerType(g, n.typ):
+    return true
+  case n.kind
+  of nkSym:
+    if n.sym.magic == mEnsureMove:
+      return true
+    if n.sym.typ != nil and hasHookCheckTriggerType(g, n.sym.typ):
+      return true
+  of nkProcDef, nkFuncDef, nkMethodDef, nkConverterDef, nkIteratorDef, nkLambda, nkDo:
+    if n.len > namePos and n[namePos].kind == nkSym and
+        sfInjectDestructors in n[namePos].sym.flags:
+      return needsCompilesDestructorCheck(g, n[bodyPos])
+  of {nkNone..nkNilLit} - {nkSym}, nkTypeOfExpr, nkTypeSection,
+      nkTemplateDef, nkMacroDef, nkImportStmt, nkExportStmt,
+      nkCommentStmt, nkMixinStmt, nkBindStmt:
+    return false
+  else:
+    for i in 0 ..< n.len:
+      if needsCompilesDestructorCheck(g, n[i]):
+        return true
+  result = false
+
+proc collectCompilesRoutines(g: ModuleGraph; n: PNode; visited: var IntSet;
+                             routines: var seq[PSym]) =
+  if n == nil: return
+  case n.kind
+  of nkProcDef, nkFuncDef, nkMethodDef, nkConverterDef, nkIteratorDef, nkLambda, nkDo:
+    if n.len > namePos and n[namePos].kind == nkSym:
+      let s = n[namePos].sym
+      if s.kind in {skProc, skFunc, skMethod, skConverter, skIterator} and
+          not (s.kind == skIterator and isInlineIterator(s.typ)) and
+          s.magic == mNone and
+          {sfCompileTime, sfForward, sfImportc, sfError, sfGeneratedOp} * s.flags == {} and
+          sfInjectDestructors in s.flags and
+          s.ast != nil and s.ast.len > bodyPos and s.ast[bodyPos].kind != nkEmpty and not s.ast.isGenericRoutine and
+          not visited.containsOrIncl(s.id):
+        routines.add s
+        collectCompilesRoutines(g, getBody(g, s), visited, routines)
+  of nkNone..nkNilLit, nkTypeOfExpr, nkTypeSection,
+      nkTemplateDef, nkMacroDef, nkImportStmt, nkExportStmt,
+      nkCommentStmt, nkMixinStmt, nkBindStmt:
+    discard
+  else:
+    for i in 0 ..< n.len:
+      collectCompilesRoutines(g, n[i], visited, routines)
+
+proc canInjectCompilesNode(n: PNode): bool =
+  if n == nil: return false
+  case n.kind
+  of nkEmpty, nkType, nkTypeOfExpr, nkImportStmt, nkExportStmt, nkTypeSection,
+      nkTemplateDef, nkMacroDef, nkClosedSymChoice, nkOpenSymChoice, nkYieldStmt:
+    return false
+  else:
+    if n.typ != nil and n.typ.kind in {tyTypeDesc, tyUntyped, tyTyped, tyGenericParam,
+        tyGenericBody, tyGenericInvocation, tyFromExpr, tyStatic}:
+      return false
+    result = true
+
+proc collectLocalOwners(n: PNode; owners: var IntSet) =
+  if n == nil: return
+  case n.kind
+  of nkProcDef, nkFuncDef, nkMethodDef, nkConverterDef, nkIteratorDef, nkLambda, nkDo:
+    if n.len > namePos and n[namePos].kind == nkSym:
+      let s = n[namePos].sym
+      if not owners.containsOrIncl(s.id) and n.len > bodyPos:
+        collectLocalOwners(n[bodyPos], owners)
+  of nkNone..nkNilLit, nkTypeOfExpr, nkTypeSection,
+      nkTemplateDef, nkMacroDef, nkImportStmt, nkExportStmt,
+      nkCommentStmt, nkMixinStmt, nkBindStmt:
+    discard
+  else:
+    for i in 0 ..< n.len:
+      collectLocalOwners(n[i], owners)
+
+proc capturesOuterLocal(n: PNode; localOwners: IntSet): bool =
+  if n == nil: return false
+  case n.kind
+  of nkSym:
+    let s = n.sym
+    if s.kind in {skVar, skLet, skParam, skForVar, skResult} and
+        sfGlobal notin s.flags and s.owner != nil and
+        s.owner.kind in routineKinds and s.owner.id notin localOwners:
+      return true
+  of nkProcDef, nkFuncDef, nkMethodDef, nkConverterDef, nkIteratorDef, nkLambda, nkDo:
+    if n.len > bodyPos:
+      return capturesOuterLocal(n[bodyPos], localOwners)
+  of {nkNone..nkNilLit} - {nkSym}, nkTypeOfExpr, nkTypeSection,
+      nkTemplateDef, nkMacroDef, nkImportStmt, nkExportStmt,
+      nkCommentStmt, nkMixinStmt, nkBindStmt:
+    return false
+  else:
+    for i in 0 ..< n.len:
+      if capturesOuterLocal(n[i], localOwners):
+        return true
+  result = false
+
+proc checkCompilesDestructors(c: PContext; n: PNode) =
+  var genericRoutines: seq[PSym] = @[]
+  var localRoutines: seq[PSym] = @[]
+  var visited = initIntSet()
+  var needCheck = needsCompilesDestructorCheck(c.graph, n)
+  for entry in c.generics:
+    let prc = entry.inst.sym
+    if prc != nil and prc.kind in {skProc, skFunc, skMethod, skConverter, skIterator} and
+        not (prc.kind == skIterator and isInlineIterator(prc.typ)) and
+        prc.magic == mNone and
+        {sfCompileTime, sfForward, sfImportc, sfError, sfGeneratedOp} * prc.flags == {} and
+        sfInjectDestructors in prc.flags and
+        prc.ast != nil and prc.ast.len > bodyPos and prc.ast[bodyPos].kind != nkEmpty and not prc.ast.isGenericRoutine and
+        not visited.containsOrIncl(prc.id):
+      let body = getBody(c.graph, prc)
+      if needsCompilesDestructorCheck(c.graph, body):
+        needCheck = true
+        genericRoutines.add prc
+  if not needCheck:
+    return
+  collectCompilesRoutines(c.graph, n, visited, localRoutines)
+
+  let oldGlobalDestructorsLen = c.graph.globalDestructors.len
+  let oldProcGlobalsLen = c.graph.procGlobals.len
+  let oldNotes = c.config.notes
+  c.config.notes = {}
+  try:
+    let owner = if c.p != nil and c.p.owner != nil: c.p.owner else: c.module
+    if canInjectCompilesNode(n) and
+        not (owner.kind == skIterator and isInlineIterator(owner.typ)) and
+        owner.kind notin {skMacro, skTemplate}:
+      let cloned = copyTree(n)
+      let transformed = transformStmt(c.graph, c.idgen, owner, cloned)
+      discard injectDestructorCalls(c.graph, c.idgen, owner, transformed)
+    for prc in genericRoutines:
+      let savedBody = copyTree(getBody(c.graph, prc))
+      let savedTransf = prc.transformedBody
+      try:
+        let tb = transformBody(c.graph, c.idgen, prc, {})
+        discard injectDestructorCalls(c.graph, c.idgen, prc, tb)
+      finally:
+        if prc.ast != nil and prc.ast.len > bodyPos:
+          prc.ast[bodyPos] = savedBody
+        prc.transformedBody = savedTransf
+    for prc in localRoutines:
+      let body = getBody(c.graph, prc)
+      var localOwners = initIntSet()
+      localOwners.incl(prc.id)
+      collectLocalOwners(body, localOwners)
+      let tflags =
+        if prc.skipGenericOwner.kind != skModule and not capturesOuterLocal(body, localOwners):
+          {force}
+        else:
+          {}
+      let savedBody = copyTree(body)
+      let savedTransf = prc.transformedBody
+      try:
+        let tb = transformBody(c.graph, c.idgen, prc, tflags)
+        discard injectDestructorCalls(c.graph, c.idgen, prc, tb)
+      finally:
+        if prc.ast != nil and prc.ast.len > bodyPos:
+          prc.ast[bodyPos] = savedBody
+        prc.transformedBody = savedTransf
+  finally:
+    c.config.notes = oldNotes
+    c.graph.globalDestructors.setLen(oldGlobalDestructorsLen)
+    c.graph.procGlobals.setLen(oldProcGlobalsLen)
+
+proc tryExpr(c: PContext, n: PNode, flags: TExprFlags = {};
+             checkDestructors = false): PNode =
   # watch out, hacks ahead:
   when defined(nimsuggest):
     # Remove the error hook so nimsuggest doesn't report errors there
@@ -2618,6 +2804,11 @@ proc tryExpr(c: PContext, n: PNode, flags: TExprFlags = {}): PNode =
     result = semExpr(c, n, flags)
     if result != nil and efNoSem2Check notin flags:
       trackStmt(c, c.module, result, isTopLevel = false)
+    if checkDestructors and result != nil and
+        c.config.errorCounter == oldErrorCount and
+        c.inGenericContext == 0 and
+        efNoSem2Check notin flags:
+      checkCompilesDestructors(c, result)
     if c.config.errorCounter != oldErrorCount:
       result = nil
   except ERecoverableError:
@@ -2644,7 +2835,7 @@ proc semCompiles(c: PContext, n: PNode, flags: TExprFlags): PNode =
   # we replace this node by a 'true' or 'false' node:
   if n.len != 2: return semDirectOp(c, n, flags)
 
-  result = newIntNode(nkIntLit, ord(tryExpr(c, n[1], flags) != nil))
+  result = newIntNode(nkIntLit, ord(tryExpr(c, n[1], flags, checkDestructors = true) != nil))
   result.info = n.info
   result.typ = getSysType(c.graph, n.info, tyBool)
 
