@@ -1,6 +1,6 @@
 discard """
   cmd: '''nim c --newruntime $file'''
-  errormsg: "'=copy' is not available for type <owned Button>; requires a copy because it's not the last read of ':envAlt.b'; routine: main"
+  errormsg: "'=copy' is not available for type <owned Button>; requires a copy because ':envAlt.b' is captured by a closure environment and cannot be moved; routine: main"
   line: 48
 """
 

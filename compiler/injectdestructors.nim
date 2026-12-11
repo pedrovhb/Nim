@@ -40,6 +40,7 @@ type
     idgen: IdGenerator
     body: PNode
     otherUsage: TLineInfo
+    otherUsageFor: PNode
     inUncheckedAssignSection: int
     inEnsureMove: int
 
@@ -133,6 +134,7 @@ proc isLastReadImpl(n: PNode; c: var Con; scope: var Scope): bool =
     if c.g[j].kind == use and c.g[j].n == n: break
     inc j
   c.otherUsage = unknownLineInfo
+  c.otherUsageFor = nil
   if j < c.g.len:
     var pcs = @[j+1]
     var marked = initIntSet()
@@ -162,6 +164,7 @@ proc isLastReadImpl(n: PNode; c: var Con; scope: var Scope): bool =
           of use:
             if c.g[pc].n.aliases(n) != no or n.aliases(c.g[pc].n) != no:
               c.otherUsage = c.g[pc].n.info
+              c.otherUsageFor = n
               return false
             inc pc
           of def:
@@ -172,6 +175,7 @@ proc isLastReadImpl(n: PNode; c: var Con; scope: var Scope): bool =
               # only partially writes to 's' --> can't sink 's', so this def reads 's'
               # or maybe writes to 's' --> can't sink 's'
               c.otherUsage = c.g[pc].n.info
+              c.otherUsageFor = n
               return false
             inc pc
         marked.incl oldPc
@@ -200,27 +204,82 @@ template isFullyUnpackedTuple(n: PNode): bool =
   (n.kind == nkSym and n.sym.kind == skTemp and
    n.sym.typ.kind == tyTuple and sfCursor notin n.sym.flags)
 
-proc checkForErrorPragma(c: Con; t: PType; ri: PNode; opname: string; inferredFromCopy = false) =
+proc isCapturedVar(n: PNode): bool =
+  let root = getRoot(n)
+  if root != nil: result = root.name.s[0] == ':'
+  else: result = false
+
+proc directRootSym(n: PNode): PSym =
+  ## Returns the root symbol of `n` without crossing pointer/ref dereferences
+  ## (matching `aliasanalysis.isAnalysableFieldAccess`).
+  var x = n
+  while true:
+    case x.kind
+    of PathKinds0 - {nkHiddenDeref, nkDerefExpr}:
+      x = x[0]
+    of PathKinds1:
+      x = x[1]
+    else:
+      break
+  result = if x.kind == nkSym: x.sym else: nil
+
+proc customErrorMsg(op: PSym): string =
+  result = ""
+  if op == nil: return
+  let pragmaNode = extractPragma(op)
+  if pragmaNode != nil:
+    for it in pragmaNode:
+      if whichPragma(it) == wError and it.safeLen == 2 and
+          it[1].kind in {nkStrLit..nkTripleStrLit}:
+        return it[1].strVal
+
+proc checkForErrorPragma(c: var Con; t: PType; ri: PNode; opname: string;
+                         inferredFromCopy = false; op: PSym = nil) =
   var m = "'" & opname & "' is not available for type <" & typeToString(t) & ">"
   if inferredFromCopy:
     m.add ", which is inferred from unavailable '=copy'"
 
   if (opname == "=" or opname == "=copy" or opname == "=dup") and
        ri != nil:
-    m.add "; requires a copy because it's not the last read of '"
-    m.add renderTree(ri)
-    m.add '\''
-    if c.otherUsage != unknownLineInfo:
-       # ri.comment.startsWith('\n'):
+    let hasOtherUsage = c.otherUsage != unknownLineInfo and
+      c.otherUsageFor != nil and
+      (c.otherUsageFor == ri or
+       exprStructuralEquivalent(c.otherUsageFor, ri, strictSymEquality = true))
+    let root = directRootSym(ri)
+    if hasOtherUsage:
+      m.add "; requires a copy because it's not the last read of '"
+      m.add renderTree(ri)
+      m.add '\''
       m.add "; another read is done here: "
       m.add c.graph.config $ c.otherUsage
-      #m.add c.graph.config $ c.g[parseInt(ri.comment[1..^1])].n.info
-    elif ri.kind == nkSym and ri.sym.kind == skParam and not isSinkType(ri.sym.typ):
-      m.add "; try to make "
+    elif root != nil and sfGlobal in root.flags:
+      m.add "; requires a copy because '"
       m.add renderTree(ri)
-      m.add " a 'sink' parameter"
+      m.add "' is a global and cannot be moved implicitly"
+      if root.kind == skVar:
+        m.add "; use 'move("
+        m.add renderTree(ri)
+        m.add ")' explicitly"
+    elif isCapturedVar(ri):
+      m.add "; requires a copy because '"
+      m.add renderTree(ri)
+      m.add "' is captured by a closure environment and cannot be moved"
+    else:
+      m.add "; requires a copy because it's not the last read of '"
+      m.add renderTree(ri)
+      m.add '\''
+      if ri.kind == nkSym and ri.sym.kind == skParam and not isSinkType(ri.sym.typ):
+        m.add "; try to make "
+        m.add renderTree(ri)
+        m.add " a 'sink' parameter"
   m.add "; routine: "
   m.add c.owner.name.s
+  let customMsg = customErrorMsg(op)
+  if customMsg.len > 0:
+    m.add "; "
+    m.add customMsg
+  c.otherUsage = unknownLineInfo
+  c.otherUsageFor = nil
   #m.add "\n\n"
   #m.add renderTree(c.body, {renderIds})
   localError(c.graph.config, ri.info, errGenerated, m)
@@ -298,10 +357,10 @@ proc genOp(c: var Con; t: PType; kind: TTypeAttachedOp; dest, ri: PNode): PNode 
       echo "destructor is ", op.id, " ", op.ast
   if sfError in op.flags:
     if ri != nil:
-      checkForErrorPragma(c, t, ri, AttachedOpToStr[kind])
+      checkForErrorPragma(c, t, ri, AttachedOpToStr[kind], op = op)
     else:
       # uses the lineinfos of `dest` is `ri` is not available
-      checkForErrorPragma(c, t, dest, AttachedOpToStr[kind])
+      checkForErrorPragma(c, t, dest, AttachedOpToStr[kind], op = op)
   c.genOp(op, dest)
 
 proc genDestroy(c: var Con; dest: PNode): PNode =
@@ -496,7 +555,7 @@ proc genWasMoved(c: var Con, n: PNode): PNode =
   let op = getAttachedOp(c.graph, n.typ, attachedWasMoved)
   if op != nil:
     if sfError in op.flags:
-      c.checkForErrorPragma(n.typ, n, "=wasMoved")
+      c.checkForErrorPragma(n.typ, n, "=wasMoved", op = op)
     result = genOp(c, op, n)
   else:
     result = newNodeI(nkCall, n.info)
@@ -558,11 +617,6 @@ proc destructiveMoveVar(n: PNode; c: var Con; s: var Scope): PNode =
     result.add wasMovedCall
     result.add tempAsNode
 
-proc isCapturedVar(n: PNode): bool =
-  let root = getRoot(n)
-  if root != nil: result = root.name.s[0] == ':'
-  else: result = false
-
 proc passCopyToSink(n: PNode; c: var Con; s: var Scope; hint = true): PNode =
   let nTyp = n.typ.skipTypes(tyUserTypeClasses)
   if not hasDestructorOrAsgn(c, nTyp):
@@ -579,12 +633,12 @@ proc passCopyToSink(n: PNode; c: var Con; s: var Scope; hint = true): PNode =
   let op = getAttachedOp(c.graph, typ, attachedDup)
   if op != nil and tfHasOwned notin typ.flags and not vmManagesItself(c, op, typ):
     if sfError in op.flags:
-      c.checkForErrorPragma(nTyp, n, "=dup")
+      c.checkForErrorPragma(nTyp, n, "=dup", op = op)
     else:
       let copyOp = getAttachedOp(c.graph, typ, attachedAsgn)
       if copyOp != nil and sfError in copyOp.flags and
          sfOverridden notin op.flags:
-        c.checkForErrorPragma(nTyp, n, "=dup", inferredFromCopy = true)
+        c.checkForErrorPragma(nTyp, n, "=dup", inferredFromCopy = true, op = copyOp)
 
     let src = p(n, c, s, normal)
     var newCall = newTreeIT(nkCall, src.info, src.typ,
