@@ -1,7 +1,7 @@
 import sem, cgen, modulegraphs, ast, llstream, parser, msgs,
        lineinfos, reorder, options, semdata, cgendata, modules, pathutils,
        packages, syntaxes, depends, vm, pragmas, idents, lookups, wordrecg, modulepaths,
-       liftdestructors, nifgen
+       liftdestructors, nifgen, transf, injectdestructors, types, astalgo
 
 when not defined(nimKochBootstrap):
   import vmdef
@@ -21,8 +21,93 @@ import std/[syncio, objectdollar, assertions, tables, strutils, strtabs, sets, i
 import renderer
 import ic/replayer
 
+type
+  CheckModuleEntry = tuple[module: PSym, idgen: IdGenerator, stmts: PNode]
+
+var
+  checkModuleEntries: seq[CheckModuleEntry]
+
 proc setPipeLinePass*(graph: ModuleGraph; pass: PipelinePass) =
   graph.pipelinePass = pass
+
+proc canCheckRoutineDestructors(s: PSym): bool =
+  if s == nil or s.kind notin {skProc, skFunc, skMethod, skConverter, skIterator}:
+    return false
+  if s.kind == skIterator and isInlineIterator(s.typ):
+    return false
+  if s.magic != mNone:
+    return false
+  if {sfCompileTime, sfForward, sfImportc, sfError, sfGeneratedOp} * s.flags != {}:
+    return false
+  if s.typ == nil or s.ast == nil or
+      s.ast.len <= bodyPos or s.ast[bodyPos].kind == nkEmpty or
+      s.ast.isGenericRoutine or containsGenericType(s.typ):
+    return false
+  result = true
+
+proc collectCheckRoutines(graph: ModuleGraph; n: PNode; visited: var IntSet;
+                          queue: var seq[PSym]) =
+  if n == nil: return
+  case n.kind
+  of nkSym:
+    let s = n.sym
+    if canCheckRoutineDestructors(s):
+      let m = s.getModule
+      if m != nil and (sfFromGeneric in s.flags or
+          graph.config.belongsToProjectPackage(m) or sfMainModule in m.flags):
+        if not visited.containsOrIncl(s.id):
+          queue.add s
+  of nkProcDef, nkFuncDef, nkMethodDef, nkConverterDef, nkIteratorDef, nkLambda, nkDo:
+    if n.len > namePos and n[namePos].kind == nkSym:
+      let s = n[namePos].sym
+      if canCheckRoutineDestructors(s) and not visited.containsOrIncl(s.id):
+        queue.add s
+  of {nkNone..nkNilLit} - {nkSym}, nkTypeOfExpr, nkTypeSection,
+      nkTemplateDef, nkMacroDef, nkImportStmt, nkExportStmt,
+      nkCommentStmt, nkMixinStmt, nkBindStmt:
+    discard
+  else:
+    for i in 0 ..< n.len:
+      collectCheckRoutines(graph, n[i], visited, queue)
+
+proc runCheckDestructors(graph: ModuleGraph; entries: seq[CheckModuleEntry]) =
+  if graph.config.errorCounter > 0 or entries.len == 0:
+    return
+  let oldGlobalDestructorsLen = graph.globalDestructors.len
+  let oldProcGlobalsLen = graph.procGlobals.len
+  var visited = initIntSet()
+  var queue: seq[PSym] = @[]
+  try:
+    for entry in entries:
+      if entry.stmts == nil or entry.stmts.kind == nkEmpty:
+        continue
+      collectCheckRoutines(graph, entry.stmts, visited, queue)
+      if sfInjectDestructors in entry.module.flags:
+        try:
+          let transformed = transformStmt(graph, entry.idgen, entry.module, entry.stmts)
+          discard injectDestructorCalls(graph, entry.idgen, entry.module, transformed)
+        except ERecoverableError:
+          discard
+    var idx = 0
+    while idx < queue.len:
+      let prc = queue[idx]
+      inc idx
+      let body = getBody(graph, prc)
+      let prevLen = queue.len
+      collectCheckRoutines(graph, body, visited, queue)
+      let hasNested = queue.len > prevLen
+      if sfInjectDestructors in prc.flags or hasNested:
+        let m = prc.getModule
+        let idgen = if m != nil: idGeneratorFromModule(m) else: entries[0].idgen
+        try:
+          let tb = transformBody(graph, idgen, prc, {useCache})
+          if sfInjectDestructors in prc.flags:
+            discard injectDestructorCalls(graph, idgen, prc, tb)
+        except ERecoverableError:
+          discard
+  finally:
+    graph.globalDestructors.setLen(oldGlobalDestructorsLen)
+    graph.procGlobals.setLen(oldProcGlobalsLen)
 
 proc processPipeline(graph: ModuleGraph; semNode: PNode; bModule: PPassContext): PNode =
   case graph.pipelinePass
@@ -512,6 +597,10 @@ proc semCycleGroup(graph: ModuleGraph; root: var CycleMember): PNode =
       # the module is about to be closed and its code generated, which can
       # require the deferred bodies of the other modules:
       for p in m.ctx.cyclePartners: drainBodyTasks(p)
+      if graph.pipelinePass == SemPass and graph.config.cmd == cmdCheck and
+          not graph.config.ideActive and optWasNimscript notin graph.config.globalOptions and
+          (graph.config.belongsToProjectPackage(m.module) or sfMainModule in m.module.flags):
+        checkModuleEntries.add (m.module, m.idgen, semNode)
       let top = processPipeline(graph, semNode, m.bModule)
       if top != nil and m.topLevelStmts != nil:
         m.topLevelStmts.add top
@@ -582,6 +671,10 @@ proc processPipelineModuleImpl(graph: ModuleGraph; module: PSym; idgen: IdGenera
         semNode = semCycleGroup(graph, root)
       else:
         semNode = semWithPContext(ctx, sl)
+      if graph.pipelinePass == SemPass and graph.config.cmd == cmdCheck and
+          not graph.config.ideActive and optWasNimscript notin graph.config.globalOptions and
+          (graph.config.belongsToProjectPackage(module) or sfMainModule in module.flags):
+        checkModuleEntries.add (module, idgen, semNode)
       let top = processPipeline(graph, semNode, bModule)
       if top != nil and topLevelStmts != nil:
         topLevelStmts.add top
@@ -832,6 +925,9 @@ proc compilePipelineProject*(graph: ModuleGraph; projectFileIdx = InvalidFileIdx
   graph.config.mainPackageId = packSym.getPackageId
   graph.importStack.add projectFile
 
+  let prevCheckEntries = move checkModuleEntries
+  defer:
+    checkModuleEntries = prevCheckEntries
   if projectFile == systemFileIdx:
     graph.withinSystem = true
     discard graph.compilePipelineModule(projectFile, {sfMainModule, sfSystemModule})
@@ -869,3 +965,6 @@ proc compilePipelineProject*(graph: ModuleGraph; projectFileIdx = InvalidFileIdx
   else:
     graph.compilePipelineSystemModule()
     discard graph.compilePipelineModule(projectFile, {sfMainModule})
+  if graph.pipelinePass == SemPass and graph.config.cmd == cmdCheck and
+      not graph.config.ideActive and optWasNimscript notin graph.config.globalOptions:
+    runCheckDestructors(graph, checkModuleEntries)
