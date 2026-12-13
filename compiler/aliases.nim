@@ -23,7 +23,7 @@ type
 
   PartFlag* = enum
     pfStructural    ## use structural prefix-chain detection and tree-walk
-    pfBidirectional ## also check reverse direction per field in nkObjConstr
+    pfBidirectional ## check constructor reads, including indices and nested object fields
     pfReads         ## `a` is an expression that is evaluated while `b` is
                     ## written: decide by the locations `a` reads (see
                     ## `readMayAlias`) instead of the type of `a`
@@ -163,6 +163,114 @@ proc typesOverlap(a, b: PType): bool =
   let b = b.skipTypes(abstractInst + {tyVar, tyLent})
   result = isPartOf(a, b) != arNo or isPartOf(b, a) != arNo
 
+proc readRoot(n: PNode): PNode =
+  ## The symbol that `n` reads if `n` is a plain read that cannot raise:
+  ## fields and constant array indexes of a symbol, or of what a `var`
+  ## parameter points to. nil otherwise.
+  case n.kind
+  of nkSym:
+    result = n
+  of nkHiddenDeref:
+    # only for a `var` parameter the type of the location is the type of the
+    # parameter; a `ref` or `ptr` parameter points to a location elsewhere
+    if n[0].kind == nkSym and n[0].sym.kind == skParam and
+        n[0].sym.typ.skipTypes(abstractInst).kind in {tyVar, tyLent}:
+      result = n[0]
+    else:
+      result = nil
+  of nkDotExpr:
+    result = readRoot(n[0])
+  of nkBracketExpr:
+    let k = n[0].typ.skipTypes(abstractInst).kind
+    if k == tyTuple or (k == tyArray and n[1].kind in nkLiterals):
+      result = readRoot(n[0])
+    else:
+      result = nil
+  of nkHiddenStdConv, nkHiddenSubConv:
+    result = readRoot(n[1])
+  else:
+    result = nil
+
+proc hasIndirection(t: PType): bool =
+  t.kind in {tyRef, tyPtr, tyPointer, tyProc, tyVar, tyLent, tyOpenArray,
+             tyVarargs, tySequence, tyString, tyCstring}
+
+type ConstructorWrites = object
+  unknown: bool
+  targets: seq[PType]
+
+proc includeWrites(w: var ConstructorWrites; n: PNode) =
+  ## A func can mutate its var arguments. Keep their types separate so a
+  ## write to an unrelated counter doesn't force a copy of a large array.
+  ## A call through an unknown routine or pointer may modify any source.
+  if w.unknown or n.isCompileTimeOnlyNode: return
+  case n.kind
+  of nkCallKinds:
+    let fn = n[0]
+    # A compiler-generated plain duplication only reads its operand. A
+    # generated move reset for a sequence writes the descriptor, not the
+    # elements that it used to point at.
+    if fn.kind == nkSym and sfGeneratedOp in fn.sym.flags and sfOverridden notin fn.sym.flags:
+      if fn.sym.name.s == AttachedOpToStr[attachedDup] and n.typ != nil and
+          not hasDestructor(n.typ):
+        for arg in sonsFrom(n, 1): w.includeWrites(arg)
+        return
+      if fn.sym.name.s == AttachedOpToStr[attachedWasMoved] and n.len == 2 and
+          n[1].skipAddr.typ.skipTypes(abstractInst).kind == tySequence:
+        w.targets.add n[1].skipAddr.typ
+        w.includeWrites(n[1])
+        return
+    if fn.kind != nkSym or fn.sym.kind notin routineKinds or
+        (fn.sym.magic == mNone and sfNoSideEffect notin fn.sym.flags):
+      w.unknown = true
+      return
+    let t = fn.sym.typ
+    if t == nil:
+      w.unknown = true
+      return
+    for i in 1..<t.len:
+      let param = t[i].skipTypes(abstractInst)
+      if param.kind == tyVar:
+        w.targets.add param.elementType
+      if searchTypeFor(if param.kind == tyVar: param.elementType else: param,
+                       hasIndirection):
+        w.unknown = true
+        return
+  of nkAsgn, nkFastAsgn, nkSinkAsgn, nkAsmStmt, nkPragma:
+    w.unknown = true
+    return
+  of nkSym, nkEmpty, nkType, nkCharLit..nkNilLit, nkLambdaKinds:
+    return
+  else: discard
+  # A declaration introduces a fresh location, but its initializer can
+  # still mutate an earlier source. Skip type expressions and field names.
+  for it in sonsFrom(n, ord(n.kind in {nkObjConstr, nkExprColonExpr})):
+    w.includeWrites(it)
+
+proc constructorValue*(it: PNode): PNode =
+  if it.kind == nkExprColonExpr: it[1] else: it
+
+proc delayableReads*(n: PNode; owner: PSym): seq[bool] =
+  ## Both sink lowering and native codegen can stage a later expression
+  ## before an earlier plain read. Only defer reads stable across that move.
+  ## The caller must still check overlap with the destination.
+  result = newSeq[bool](n.len)
+  var later = ConstructorWrites()
+  for i in countdown(n.len - 1, ord(n.kind == nkObjConstr)):
+    if nfPreventCg in n[i].flags: continue
+    let value = constructorValue(n[i])
+    if value.isInertValue: continue
+    if later.unknown: break
+    let root = readRoot(value)
+    if root != nil and root.sym.kind in {skVar, skLet, skTemp, skParam} and
+        root.sym.owner == owner and {sfGlobal, sfThread, sfVolatile} * root.sym.flags == {}:
+      result[i] = true
+      for target in later.targets:
+        if typesOverlap(root.sym.typ, target):
+          result[i] = false
+          break
+    if i > ord(n.kind == nkObjConstr): later.includeWrites(value)
+
 proc isStackSlot(s: PSym; freshLocals: bool): bool =
   ## `s` is a local of the current routine that nothing can point to. With
   ## `freshLocals` the location is reached through a parameter: it existed
@@ -215,7 +323,7 @@ proc readMayAlias(n: PNode; t: PType; freshLocals = false): bool =
   ## #26904): `x.f` for a local `x` reads the stack slot of `x`, which is not
   ## part of any object behind a pointer, whatever the type of `x.f` is.
   ## A call is a new value; what a callee reads on its own (globals, closures)
-  ## is not covered here.
+  ## is not covered here, see `needsStaging` in `ccgexprs`.
   if n == nil or n.isCompileTimeOnlyNode: return false
   case n.kind
   of nkDotExpr, nkCheckedFieldExpr, nkObjUpConv, nkObjDownConv, nkBracketExpr,
@@ -346,9 +454,10 @@ proc isPartOf*(a, b: PNode; flags: set[PartFlag] = {}): TAnalysisResult =
   ## * Unrecognised node kinds are traversed recursively.
   ##
   ## When `pfBidirectional` is set:
+  ## * A subscript expression can read the destination independently of
+  ##   the indexed location, as in `a = [1, other[a[0]]]`.
   ## * In `nkObjConstr` the reverse direction `isPartOf(value, a)` is also
-  ##   checked per field value so that reads hidden behind calls/closures
-  ##   are detected.
+  ##   checked per field value for reads through pointers.
   ##
   ## cases:
   ##
@@ -384,6 +493,10 @@ proc isPartOf*(a, b: PNode; flags: set[PartFlag] = {}): TAnalysisResult =
   # merely because its type occurs in the referenced object.
   if a.kind in {nkCharLit..nkNilLit} or b.kind in {nkCharLit..nkNilLit}:
     return arNo
+
+  if pfBidirectional in flags and b.kind == nkBracketExpr and b.len > 1 and
+      isPartOf(a, b[1], flags) != arNo:
+    return arMaybe
 
   if a.kind == b.kind:
     case a.kind

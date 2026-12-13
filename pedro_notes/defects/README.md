@@ -27,6 +27,7 @@ and focused regression. Original November 10 investigation records remain under
 | Partial ORC collection loses older candidate entries | [Partial collection](orc-partial-candidate-loss.md) | Collector API ownership review |
 | A first-write marker ignores conditional initialization or an escaped address | [First-write ownership proof](conditional-first-write.md) | Native ownership regression expansion |
 | A throwing object field loses earlier staged owners | [Constructor-field unwind](constructor-field-unwind.md) | Native exception and retry controls |
+| Constructor assignment exposes partial writes and reordered reads | [Constructor assignment](constructor-assignment.md) | Upstream #26712 and #26946 |
 | Early loop lowering drops nested iterator captures (retired: fixed upstream by #26805) | [Nested iterator capture](nested-iterator-capture.md) | Retained closure and iterator work |
 | Indirect closure captures are inferred after routine types escape | [Indirect closure inference](indirect-closure-inference.md) | Retained closure work |
 | VM expression evaluation retains the owned result after copying it | [Expression result ownership](vm-expression-result-ownership.md) | Browser expression API validation |

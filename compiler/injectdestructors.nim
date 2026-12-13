@@ -19,7 +19,7 @@ import
   lineinfos, parampatterns, sighashes, liftdestructors, optimizer,
   varpartitions, aliasanalysis, dfa, wordrecg
 
-from aliases import isInertValue, isPartOf, TAnalysisResult
+from aliases import isInertValue, delayableReads, constructorValue
 
 import std/[strtabs, tables, strutils, intsets]
 
@@ -406,116 +406,101 @@ proc deepAliases(dest, ri: PNode): bool =
 
 proc genWasMoved(c: var Con, n: PNode): PNode
 
-proc readRoot(n: PNode): PNode =
-  ## The symbol that `n` reads if `n` is a plain read that cannot raise:
-  ## fields and constant array indexes of a symbol, or of what a `var`
-  ## parameter points to. nil otherwise.
-  case n.kind
-  of nkSym:
-    result = n
-  of nkHiddenDeref:
-    # only for a `var` parameter the type of the location is the type of the
-    # parameter; a `ref` or `ptr` parameter points to a location elsewhere
-    if n[0].kind == nkSym and n[0].sym.kind == skParam and
-        n[0].sym.typ.skipTypes(abstractInst).kind in {tyVar, tyLent}:
-      result = n[0]
-    else:
-      result = nil
-  of nkDotExpr:
-    result = readRoot(n[0])
-  of nkBracketExpr:
-    let k = n[0].typ.skipTypes(abstractInst).kind
-    if k == tyTuple or (k == tyArray and n[1].kind in nkLiterals):
-      result = readRoot(n[0])
-    else:
-      result = nil
-  of nkHiddenStdConv, nkHiddenSubConv:
-    result = readRoot(n[1])
-  else:
-    result = nil
+proc canInterruptConstructor(n: PNode): bool =
+  if n.kind == nkRaiseStmt or (n.kind in nkCallKinds and canRaise(n[0])):
+    return true
+  if n.kind notin routineDefs:
+    for i in 0..<n.safeLen:
+      if canInterruptConstructor(n[i]): return true
+  result = false
 
-proc readableAfterDestroy(c: Con; dest, value: PNode): bool =
-  ## Whether `value` can still be evaluated after `=destroy(dest)`, in the
-  ## constructor of `dest = T(f: value)`: it is a plain read without hooks
-  ## of a local or a parameter. A local lives on the stack, `=destroy(dest)`
-  ## cannot free it. A parameter cannot point into memory that `dest` owns:
-  ## a call like `g(d.s[0], d)` violates the aliasing rules (which Nimony
-  ## enforces). The in place construction reads it before it writes `dest`
-  ## if they overlap (bug #26867).
-  if value.typ == nil or hasDestructor(c, value.typ): return false
-  let root = readRoot(value)
-  if root == nil or {sfGlobal, sfThread} * root.sym.flags != {}: return false
-  case root.sym.kind
-  of skVar, skLet, skTemp, skParam:
-    result = root.sym.owner == c.owner
-  else:
-    result = false
+proc needsFieldCleanup(c: Con; fields: PNode): bool =
+  ## Native codegen can isolate the destination, but its temporaries are
+  ## too late for destructor injection. Protect an earlier owned value if
+  ## a later expression can raise, even on a first write.
+  var ownsValue = false
+  for it in sonsFrom(fields, ord(fields.kind == nkObjConstr)):
+    if nfPreventCg in it.flags: continue
+    let v = constructorValue(it)
+    if ownsValue and canInterruptConstructor(v): return true
+    if v.typ != nil and not isInertValue(v) and hasDestructor(c, v.typ):
+      ownsValue = true
+  result = false
+
+proc stageFields(c: var Con; s: var Scope; fields, body: PNode;
+                 owners: var seq[PNode]): PNode =
+  let delayable = delayableReads(fields, c.owner)
+  result = copyNode(fields)
+  if fields.kind == nkObjConstr: result.add fields[0]
+  for i in ord(fields.kind == nkObjConstr)..<fields.len:
+    let it = fields[i]
+    let v = constructorValue(it)
+    if nfPreventCg in it.flags or v.typ == nil or isEmptyType(v.typ) or isInertValue(v):
+      result.add it
+      continue
+    let owns = hasDestructor(c, v.typ) and not (it.kind == nkExprColonExpr and
+      it[0].kind == nkSym and sfCursor in it[0].sym.flags)
+    if not owns and delayable[i]:
+      result.add it
+      continue
+    let tmp = c.getTemp(s, v.typ, v.info, needsInit = owns)
+    if owns:
+      # Introduced after sempass2. Preserve writes across a setjmp unwind.
+      if c.graph.config.exc == excSetjmp: tmp.sym.incl sfVolatile
+      s.final.add c.genDestroy(tmp)
+      s.needsTry = true
+      owners.add tmp
+    body.add newTree(nkFastAsgn, tmp, v)
+    if it.kind == nkExprColonExpr:
+      let field = shallowCopy(it)
+      for j in 0..<it.len: field[j] = it[j]
+      field[1] = tmp
+      result.add field
+    else:
+      result.add tmp
 
 proc genSink(c: var Con; s: var Scope; dest, ri: PNode; flags: set[MoveOrCopyFlag] = {}): PNode =
-  if (c.inLoopCond == 0 and (isFullyUnpackedTuple(dest) or IsDecl in flags or
-      (isAnalysableFieldAccess(dest, c.owner) and isFirstWrite(dest, c)))) or
-      isNoInit(dest):
-    # optimize sink call into a bitwise memcopy
-    result = newTree(nkFastAsgn, dest, ri)
+  let firstWrite = (c.inLoopCond == 0 and (isFullyUnpackedTuple(dest) or IsDecl in flags or
+    (isAnalysableFieldAccess(dest, c.owner) and isFirstWrite(dest, c)))) or isNoInit(dest)
+  let t = dest.typ.skipTypes({tyGenericInst, tyAlias, tySink})
+  # Resolve the canonical hook for structurally equal types (bug #26680).
+  let op = if firstWrite: nil else: findOp(c, t, attachedSink)
+  let inPlace = op != nil and sfOverridden notin op.flags and ri.kind == nkObjConstr and
+    t.kind == tyObject and sameType(t, ri.typ.skipTypes({tyGenericInst, tyAlias, tySink}))
+  let seqLiteral = ri.kind in nkCallKinds and ri.len == 2 and ri[0].kind == nkSym and
+    ri[0].sym.magic == mArrToSeq and ri[1].kind == nkBracket
+  let fields = if seqLiteral: ri[1] else: ri
+  let aggregate = fields.kind in {nkBracket, nkTupleConstr} or
+    (fields.kind == nkObjConstr and t.kind == tyObject)
+  var body: PNode = nil
+  var owners: seq[PNode] = @[]
+  var value = ri
+  if inPlace or (aggregate and needsFieldCleanup(c, fields)):
+    # Avoid a whole object temporary (bug #26417). Keep each staged
+    # owner live until all siblings have evaluated and the sink succeeds.
+    body = newNodeI(nkStmtList, dest.info)
+    value = stageFields(c, s, fields, body, owners)
+    if seqLiteral:
+      value = newTreeIT(ri.kind, ri.info, ri.typ, ri[0], value)
+    if inPlace: body.add c.genDestroy(dest)
+
+  if firstWrite or inPlace:
+    result = newTree(nkFastAsgn, dest, value)
+  elif op != nil:
+    result = c.genOp(t, attachedSink, dest, ri)
+    result.add value
+  elif deepAliases(dest, value):
+    # Preserve aliased sources until the replacement is complete.
+    let tmp = c.getTemp(s, dest.typ, dest.info, needsInit = false)
+    result = newTree(nkStmtList, newTree(nkFastAsgn, tmp, dest), newTree(nkFastAsgn, dest, value),
+                     c.genDestroy(tmp))
   else:
-    let t = dest.typ.skipTypes({tyGenericInst, tyAlias, tySink})
-    # like `genOp`, fall back to the canonical type: a structurally equal
-    # duplicate of `t` may not have its own hooks (bug #26680). Without the
-    # `=sink` the fallback below destroys `dest` before `ri` is evaluated.
-    let op = findOp(c, t, attachedSink)
-    if op != nil and sfOverridden notin op.flags and ri.kind == nkObjConstr and
-        t.kind == tyObject and sameType(t, ri.typ.skipTypes({tyGenericInst, tyAlias, tySink})):
-      # `=sink(dest, T(f: v))` would construct the (potentially huge) object
-      # in a temporary first (bug #26417). Instead evaluate the field values
-      # into temporaries, then `=destroy(dest)` and construct in place. All
-      # reads of `dest` and all exceptions happen before the destruction.
-      result = newNodeI(nkStmtList, dest.info)
-      var constr = copyNode(ri)
-      var stagedOwnedFields: seq[PNode] = @[]
-      constr.add ri[0]
-      for i in 1..<ri.len:
-        let it = ri[i]
-        # an inert value like `default(T)` is constructed in place: a
-        # temporary for a huge field overflows the stack (bug #26707)
-        if it.kind == nkExprColonExpr and not isInertValue(it[1]) and
-            not readableAfterDestroy(c, dest, it[1]):
-          let ownsField = hasDestructor(c, it[1].typ)
-          let tmp = c.getTemp(s, it[1].typ, it[1].info, needsInit = ownsField)
-          if ownsField:
-            # These owners are created after sempass2's volatility analysis.
-            if c.graph.config.exc == excSetjmp:
-              tmp.sym.incl sfVolatile
-            # A later field can raise before ownership reaches the destination.
-            # Initialize every staged owner so the scope cleanup is safe even
-            # when evaluation stops before this particular field is reached.
-            s.final.add c.genDestroy(tmp)
-            s.needsTry = true
-            stagedOwnedFields.add tmp
-          result.add newTree(nkFastAsgn, tmp, it[1])
-          let field = shallowCopy(it)
-          for j in 0..<it.len: field[j] = it[j]
-          field[1] = tmp
-          constr.add field
-        else:
-          constr.add it
-      result.add c.genDestroy(dest)
-      result.add newTree(nkFastAsgn, dest, constr)
-      for tmp in stagedOwnedFields:
-        result.add c.genWasMoved(tmp)
-    elif op != nil:
-      result = c.genOp(t, attachedSink, dest, ri)
-      result.add ri
-    else:
-      # the default is to use combination of `=destroy(dest)` and
-      # and copyMem(dest, source). This is efficient.
-      if deepAliases(dest, ri):
-        # consider: x = x + y, it is wrong to destroy the destination first!
-        # tmp to support self assignments
-        let tmp = c.getTemp(s, dest.typ, dest.info, needsInit = false)
-        result = newTree(nkStmtList, newTree(nkFastAsgn, tmp, dest), newTree(nkFastAsgn, dest, ri),
-                         c.genDestroy(tmp))
-      else:
-        result = newTree(nkStmtList, c.genDestroy(dest), newTree(nkFastAsgn, dest, ri))
+    result = newTree(nkStmtList, c.genDestroy(dest), newTree(nkFastAsgn, dest, value))
+
+  if body != nil:
+    body.add result
+    for tmp in owners: body.add c.genWasMoved(tmp)
+    result = body
 
 proc isCriticalLink(dest: PNode): bool {.inline.} =
   #[

@@ -1898,6 +1898,77 @@ proc genFieldObjConstr(p: BProc; ty: PType; useTemp, isRef: bool; nField: PNode;
   else:
     expr(p, val, tmp2)
 
+proc mayCallOrRaise(p: BProc; n: PNode): bool =
+  ## Whether evaluating `n` can run code that reads a location it does not
+  ## mention (a call that is not a side effect free routine) or can raise.
+  ## Defects are ignored here, like for `preventNrvo`.
+  if n.isCompileTimeOnlyNode: return false
+  case n.kind
+  of nkCallKinds:
+    let fn = n.firstSon
+    if fn.kind == nkSym and fn.sym.magic != mNone:
+      # magics do not run user code that could read the destination
+      discard
+    elif fn.kind == nkSym and sfNoSideEffect in fn.sym.flags and
+        not canRaiseDisp(p, fn):
+      discard
+    else:
+      return true
+  of nkRaiseStmt:
+    return true
+  of nkSym, nkEmpty, nkType, nkNilLit, nkCharLit..nkUInt64Lit,
+      nkFloatLit..nkFloat128Lit, nkStrLit..nkTripleStrLit, nkLambdaKinds,
+      nkProcDef, nkFuncDef, nkMethodDef, nkConverterDef, nkIteratorDef,
+      nkMacroDef, nkTemplateDef:
+    return false
+  of nkObjConstr:
+    # the first son is the type; after a template expansion it can be a
+    # generic invocation such as `G[int]` that looks like a call (bug #26907)
+    for it in sonsFrom(n, 1):
+      if mayCallOrRaise(p, it): return true
+    return false
+  else:
+    discard
+  result = false
+  for it in sons(n):
+    if mayCallOrRaise(p, it): return true
+
+proc readsDest(dest, value: PNode): bool =
+  # A structural read (a[1] in a swap) or a read through a different
+  # pointer to this storage. Keep pfReads local to the reverse check.
+  isPartOf(dest, value, {pfStructural, pfBidirectional}) != arNo or
+    isPartOf(value, dest, {pfStructural, pfReads}) != arNo
+
+proc needsStaging(p: BProc; d: TLoc; n: PNode): bool =
+  # A nested field's synthetic location carries the RHS itself. The
+  # enclosing constructor already checked the actual destination (#26112).
+  if d.k == locNone or d.lode == nil or d.lode == n: return false
+  let root = getRoot(d.lode)
+  let observable = d.k != locTemp and
+    ((root != nil and {sfAddrTaken, sfGlobal, sfThread} * root.flags != {}) or
+     locationEscapes(p, d.lode, p.nestedTryStmts.len > 0 or p.withinTryWithExcept > 0))
+  for it in sonsFrom(n, ord(n.kind == nkObjConstr)):
+    if nfPreventCg in it.flags: continue
+    let value = constructorValue(it)
+    if not isInertValue(value) and
+        (readsDest(d.lode, value) or (observable and mayCallOrRaise(p, value))):
+      return true
+  result = false
+
+proc stageConstructor(p: BProc; d: TLoc; n: PNode): seq[TLoc] =
+  ## Evaluate in source order before writing the destination (#26712).
+  ## A different field may alias it without making a large, independent
+  ## read unsafe (#26923). Keep such reads in place.
+  let delayable = delayableReads(n, p.prc)
+  result = newSeq[TLoc](n.len)
+  for i in ord(n.kind == nkObjConstr)..<n.len:
+    if nfPreventCg in n[i].flags: continue
+    let v = constructorValue(n[i])
+    if v.isInertValue or (v.typ != nil and isEmptyType(v.typ)): continue
+    if delayable[i] and not readsDest(d.lode, v): continue
+    result[i] = getTemp(p, v.typ)
+    expr(p, v, result[i])
+
 proc genObjConstr(p: BProc, e: PNode, d: var TLoc) =
   # inheritance in C++ does not allow struct initialization so
   # we skip this step here:
@@ -1919,33 +1990,19 @@ proc genObjConstr(p: BProc, e: PNode, d: var TLoc) =
   # - the destination is not a writable location (d.k == locNone)
   # - the constructed type differs from the destination type (subtype
   #   assignments need the genAssignment path for ObjectAssignmentDefect)
-  # - the constructor's field values may alias the destination (isPartOf)
+  # - an openArray field needs a conversion while the destination is observable
   var useTemp =
         isRef or
         d.k == locNone or
         (d.t != nil and not sameBackendType(t, d.t.skipTypes(abstractInstOwned)))
-  # If only aliasing prevents the construction in place, the field values are
-  # evaluated into field sized temporaries first instead of constructing the
-  # whole (potentially huge) object in a temporary (bug #26417).
   var hoisted: seq[TLoc] = @[]
-  # The reverse check (`pfBidirectional`) is required: a field value can read
-  # the destination through another `var` parameter or a pointer (bug
-  # #26687). It is decided by the roots of the locations the values read, so a
-  # read of a local or of an unrelated parameter does not count (bug #26904).
-  if not useTemp and isPartOf(d.lode, e, {pfStructural, pfBidirectional}) != arNo:
+  if not useTemp and needsStaging(p, d, e):
     for it in sonsFrom(e, 1):
       if it.firstSon.typ.skipTypes(abstractVar).kind in {tyOpenArray, tyVarargs}:
         useTemp = true
         break
     if not useTemp:
-      for it in sonsFrom(e, 1):
-        let val = it.secondSon
-        if nfPreventCg in it.flags or isInertValue(val):
-          hoisted.add default(TLoc)
-        else:
-          var v = getTemp(p, val.typ)
-          expr(p, val, v)
-          hoisted.add v
+      hoisted = stageConstructor(p, d, e)
 
   var tmp: TLoc = default(TLoc)
   var r: Rope
@@ -1980,7 +2037,7 @@ proc genObjConstr(p: BProc, e: PNode, d: var TLoc) =
     if it.safeLen == 3 and optFieldCheck in p.options:
       check = son(it, 2)
     genFieldObjConstr(p, ty, useTemp, isRef, it.firstSon, it.secondSon, check, d, r, e.info,
-                      if hoisted.len > 0: hoisted[i-1] else: default(TLoc))
+                      if hoisted.len > 0: hoisted[i] else: default(TLoc))
 
   if useTemp:
     if d.k == locNone:
@@ -1988,16 +2045,11 @@ proc genObjConstr(p: BProc, e: PNode, d: var TLoc) =
     else:
       genAssignment(p, d, tmp, {})
 
-proc lhsDoesAlias(a, b: PNode): bool =
-  result = false
-  for y in sons(b):
-    if isPartOf(a, y) != arNo: return true
-
 proc genSeqConstr(p: BProc, n: PNode, d: var TLoc) =
   var arr: TLoc
   var tmp: TLoc = default(TLoc)
-  # bug #668
-  let doesAlias = lhsDoesAlias(d.lode, n)
+  # The sequence descriptor is small regardless of the number of elements.
+  let doesAlias = needsStaging(p, d, n)
   let dest = if doesAlias: addr(tmp) else: addr(d)
   if doesAlias:
     tmp = getTemp(p, n.typ)
@@ -3298,30 +3350,22 @@ proc genTupleConstr(p: BProc, n: PNode, d: var TLoc) =
     let t = n.typ
     discard getTypeDesc(p.module, t) # so that any fields are initialized
 
-    var tmp: TLoc = default(TLoc)
-    # bug #16331
-    let doesAlias = lhsDoesAlias(d.lode, n)
-    let dest = if doesAlias: addr(tmp) else: addr(d)
-    if doesAlias:
-      tmp = getTemp(p, n.typ)
-    elif d.k == locNone:
+    var hoisted: seq[TLoc] = @[]
+    if d.k == locNone:
       d = getTemp(p, n.typ)
+    elif needsStaging(p, d, n):
+      hoisted = stageConstructor(p, d, n)
 
     for i, ni in isons(n):
-      var it = ni
-      if it.kind == nkExprColonExpr: it = it.secondSon
-      # Do not produce code for void types
+      let it = constructorValue(ni)
       if it.typ != nil and isEmptyType(it.typ): continue
-      rec = initLoc(locExpr, it, dest[].storage)
-      rec.snippet = dotField(rdLoc(dest[]), "Field" & rope(i))
+      rec = initLoc(locExpr, it, d.storage)
+      rec.snippet = dotField(rdLoc(d), "Field" & rope(i))
       rec.flags.incl(lfEnforceDeref)
-      expr(p, it, rec)
-
-    if doesAlias:
-      if d.k == locNone:
-        d = tmp
+      if hoisted.len > 0 and hoisted[i].k != locNone:
+        genAssignment(p, rec, hoisted[i], {})
       else:
-        genAssignment(p, d, tmp, {})
+        expr(p, it, rec)
 
 proc isConstClosure(n: PNode): bool {.inline.} =
   result = n.firstSon.kind == nkSym and isRoutine(n.firstSon.sym) and
@@ -3361,12 +3405,19 @@ proc genClosure(p: BProc, n: PNode, d: var TLoc) =
 proc genArrayConstr(p: BProc, n: PNode, d: var TLoc) =
   var arr: TLoc
   if not handleConstExpr(p, n, d):
-    if d.k == locNone: d = getTemp(p, n.typ)
+    var hoisted: seq[TLoc] = @[]
+    if d.k == locNone:
+      d = getTemp(p, n.typ)
+    elif needsStaging(p, d, n):
+      hoisted = stageConstructor(p, d, n)
     for i, ni in isons(n):
       arr = initLoc(locExpr, lodeTyp elemType(skipTypes(n.typ, abstractInst)), d.storage)
       let lit = cIntLiteral(i)
       arr.snippet = subscript(rdLoc(d), lit)
-      expr(p, ni, arr)
+      if hoisted.len > 0 and hoisted[i].k != locNone:
+        genAssignment(p, arr, hoisted[i], {})
+      else:
+        expr(p, ni, arr)
 
 proc genComplexConst(p: BProc, sym: PSym, d: var TLoc) =
   requestConstImpl(p, sym)

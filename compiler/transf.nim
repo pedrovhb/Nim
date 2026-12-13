@@ -428,6 +428,10 @@ proc transformAsgn(c: PTransf, n: PNode): PNode =
     let val = if field.kind == nkExprColonExpr: field[1] else: field
     let def = newTransNode(nkIdentDefs, field.info, 3)
     def[0] = newTemp(c, val.typ, field.info)
+    # These owners are created after sempass2. Their destructors still
+    # need the values written before a later field raises via longjmp.
+    if c.graph.config.exc == excSetjmp and hasDestructor(val.typ):
+      def[0].sym.incl sfVolatile
     def[1] = newNodeI(nkEmpty, field.info)
     def[2] = transform(c, val)
     letSection[i] = def
