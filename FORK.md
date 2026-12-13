@@ -39,8 +39,12 @@ On 6 December 2026 the fork merged 47 upstream commits through `afe528410` as `7
 Upstream's return-assignment fix passes the fork's broader ownership regression.
 The [refresh record](pedro_notes/validation/2026-12-06-upstream-refresh.md) covers the resolution and verification.
 
-This is a local maintained fork. No personal GitHub remote has been created and
-no issue, pull request, comment, or branch has been published by this work.
+On 13 December 2026 the fork merged 48 upstream commits through `e7bc11389` as `a0f4ffea7`.
+The [refresh record](pedro_notes/validation/2026-12-13-upstream-refresh.md) covers the Nimble pin and the constructor conflict.
+The fork maintains [constructor assignment protection](pedro_notes/defects/constructor-assignment.md) separately after upstream reverted #26728.
+
+The personal remote `origin` points to [pedrovhb/Nim](https://github.com/pedrovhb/Nim).
+The maintained branch tracks `origin/pedro/devel`.
 
 ## Defects and history
 
@@ -180,7 +184,7 @@ fingerprints. The previous executable is retained as
 `bin/nim-before-embedding-repairs`. No additional upstream merge was performed
 for this continuation.
 
-The current installed compiler was rebuilt in two stages on 29 November from
+The compiler installed on 29 November was rebuilt in two stages from
 merge commit **`f09c55203e02caa65eed75d541ca77c05087340d`**. Its SHA256 is
 **`417578df8a73b6c747bfd53474b7bdde3de3cff6c82fb19878522f6dae28ae36`**. The
 previous executable is retained as `bin/nim-before-2.4.3-refresh`. The
