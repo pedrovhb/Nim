@@ -576,6 +576,7 @@ type
     projectPath*: AbsoluteDir # holds a path like /home/alice/projects/nim/compiler/
     projectFull*: AbsoluteFile # projectPath/projectName
     projectIsStdin*: bool # whether we're compiling from stdin
+    isCodegenChild*: bool # we are the codegen subprocess spawned by `spawnCodegenSubprocess`
     stdinFile*: AbsoluteFile # Filename to use in messages for stdin
     lastMsgWasDot*: set[StdOrrKind] # the last compiler message was a single '.'
     projectMainIdx*: FileIndex # the canonical path id of the main module
@@ -1153,6 +1154,14 @@ proc pathSubs*(conf: ConfigRef; p, config: string): string =
     "projectpath", conf.projectPath.string,
     "projectdir", conf.projectPath.string,
     "nimcache", getNimcacheDir(conf).string]).expandTilde
+
+proc pathSubs*(conf: ConfigRef; p, config, base: string): string =
+  ## Like `pathSubs`, but a relative path is resolved against `base`. For a
+  ## path with `$` variables this happens after the substitution, so that
+  ## e.g. `build/$projectname` also becomes absolute (#26296).
+  result = pathSubs(conf, if isAbsolute(p) or '$' in p: p else: base / p, config)
+  if '$' in p and not isAbsolute(result):
+    result = base / result
 
 iterator nimbleSubs*(conf: ConfigRef; p: string): string =
   let pl = p.toLowerAscii

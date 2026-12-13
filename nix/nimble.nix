@@ -5,13 +5,13 @@ let
 in
 stdenv.mkDerivation {
   pname = "nimble";
-  version = "0.28.0";
+  version = "0.28.1";
   src = fetchFromGitHub {
     owner = "nim-lang";
     repo = "nimble";
     rev = revision;
     fetchSubmodules = true;
-    hash = "sha256-etfX6IA32QTbklyD09hPefwAtG4UW256hHZnZpEIGHQ=";
+    hash = "sha256-m7acrvS3xj/e7ewwwmSbWXjaEiriyDShw2+yZAGkFO4=";
   };
 
   nativeBuildInputs = [ makeWrapper ];
