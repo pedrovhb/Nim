@@ -1776,10 +1776,32 @@ macro getCustomPragmaVal*(n: typed, cp: typed{nkSym}): untyped =
   let pragmaNode = customPragmaNode(n)
   for p in pragmaNode:
     if p.kind in nnkPragmaCallKinds and p.len > 0 and p[0].kind == nnkSym and p[0] == cp:
-      if p.len == 2 or (p.len == 3 and p[1].kind == nnkSym and p[1].symKind == nskType):
+      let impl = p[0].getImpl
+      if impl.kind in RoutineNodes and impl.len > 3 and impl[3].kind == nnkFormalParams:
+        let def = impl[3]
+        var paramNames: seq[NimNode]
+        var paramDefaults: seq[NimNode]
+        for i in 1 ..< def.len:
+          let identDef = def[i]
+          let defaultVal = identDef[^1]
+          for j in 0 ..< identDef.len - 2:
+            paramNames.add identDef[j]
+            paramDefaults.add defaultVal
+        if paramNames.len == 1 and p.len >= 2:
+          result = p[1]
+        elif paramNames.len == 1 and p.len == 1 and paramDefaults[0].kind != nnkEmpty:
+          result = paramDefaults[0]
+        else:
+          result = newTree(nnkPar)
+          for i, key in paramNames:
+            if i + 1 < p.len:
+              result.add newTree(nnkExprColonExpr, key, p[i + 1])
+            elif paramDefaults[i].kind != nnkEmpty:
+              result.add newTree(nnkExprColonExpr, key, paramDefaults[i])
+      elif p.len == 2 or (p.len == 3 and p[1].kind == nnkSym and p[1].symKind == nskType):
         result = p[1]
       else:
-        let def = p[0].getImpl[3]
+        let def = impl[3]
         result = newTree(nnkPar)
         for i in 1 ..< def.len:
           let key = def[i][0]
