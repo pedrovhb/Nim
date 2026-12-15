@@ -1,6 +1,6 @@
 # Expression concepts retain a previous candidate's layout
 
-**Status:** reproduced compiler correctness defect, high-confidence source diagnosis. Covers the original `sizeof-predicate` report and newly demonstrated alignment and composite-type variants. Both tested revisions behave the same.
+**Status:** FIXED on `pedro/devel` (see [`pedro_notes/defects/concept-layout-cache.md`](../defects/concept-layout-cache.md) and `tests/concepts/tconcept_layout_cache.nim`). Original diagnosis preserved below: Covers the original `sizeof-predicate` report and newly demonstrated alignment and composite-type variants. Both tested revisions behave the same.
 
 ## Reduced observation
 

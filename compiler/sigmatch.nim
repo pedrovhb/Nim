@@ -877,6 +877,59 @@ proc typeRangeRel(f, a: PType): TTypeRelation {.noinline.} =
     checkRange(firstFloat(a), lastFloat(a), firstFloat(f), lastFloat(f))
 
 
+proc typeUsesSlot(t, slot: PType; seen: var IntSet): bool =
+  if t == nil: return false
+  if t == slot: return true
+  if seen.containsOrIncl(t.id): return false
+  for child in t.kids:
+    if typeUsesSlot(child, slot, seen):
+      return true
+  result = false
+
+proc cloneSlotType(c: PContext; t, oldSlot, newSlot: PType;
+                   typeMap: var Table[ItemId, PType]): PType =
+  if t == nil: return nil
+  if t == oldSlot: return newSlot
+  if t.itemId in typeMap: return typeMap[t.itemId]
+  var seen = initIntSet()
+  if not typeUsesSlot(t, oldSlot, seen):
+    return t
+  result = copyType(t, c.idgen, t.owner)
+  result.size = szUncomputedSize
+  result.align = szUncomputedSize
+  result.paddingAtEnd = 0
+  typeMap[t.itemId] = result
+  for i in 0 ..< result.len:
+    result[i] = cloneSlotType(c, result[i], oldSlot, newSlot, typeMap)
+
+proc cloneConceptBody(c: PContext; n: PNode; oldSlot, newSlot: PType;
+                      typeMap: var Table[ItemId, PType];
+                      symMap: var Table[ItemId, PSym]): PNode =
+  if n == nil: return nil
+  case n.kind
+  of nkNone..nkNilLit:
+    result = copyNode(n)
+    if result.kind == nkSym:
+      let oldSym = result.sym
+      if oldSym.itemId in symMap:
+        result.sym = symMap[oldSym.itemId]
+      elif oldSym.typ != nil:
+        let newTyp = cloneSlotType(c, oldSym.typ, oldSlot, newSlot, typeMap)
+        if newTyp != oldSym.typ:
+          let newSym = copySym(oldSym, c.idgen)
+          newSym.typ = newTyp
+          symMap[oldSym.itemId] = newSym
+          result.sym = newSym
+    if result.typ != nil:
+      result.typ = cloneSlotType(c, result.typ, oldSlot, newSlot, typeMap)
+  else:
+    result = copyNode(n)
+    if result.typ != nil:
+      result.typ = cloneSlotType(c, result.typ, oldSlot, newSlot, typeMap)
+    newSeq(result.sons, n.len)
+    for i in 0 ..< n.len:
+      result[i] = cloneConceptBody(c, n[i], oldSlot, newSlot, typeMap, symMap)
+
 proc matchUserTypeClass*(m: var TCandidate; ff, a: PType): PType =
   var
     c = m.c
@@ -884,7 +937,8 @@ proc matchUserTypeClass*(m: var TCandidate; ff, a: PType): PType =
     body = typeClass.n[3]
     matchedConceptContext = TMatchedConcept()
     prevMatchedConcept = c.matchedConcept
-    prevCandidateType = typeClass[0][0]
+    candidateSlot = typeClass[0]
+    prevCandidateType = candidateSlot[0]
 
   if prevMatchedConcept != nil:
     matchedConceptContext.prev = prevMatchedConcept
@@ -893,13 +947,23 @@ proc matchUserTypeClass*(m: var TCandidate; ff, a: PType): PType =
       localError(m.c.graph.config, body.info, $body & " too nested for type matching")
       return nil
 
+  let freshSlot = copyType(candidateSlot, c.idgen, candidateSlot.owner)
+  freshSlot[0] = a
+  freshSlot.size = szUncomputedSize
+  freshSlot.align = szUncomputedSize
+  freshSlot.paddingAtEnd = 0
+
+  var typeMap = initTable[ItemId, PType]()
+  var symMap = initTable[ItemId, PSym]()
+  let freshBody = cloneConceptBody(c, body, candidateSlot, freshSlot, typeMap, symMap)
+
   openScope(c)
   matchedConceptContext.candidateType = a
-  typeClass[0][0] = a
+  candidateSlot[0] = a
   c.matchedConcept = addr(matchedConceptContext)
   defer:
     c.matchedConcept = prevMatchedConcept
-    typeClass[0][0] = prevCandidateType
+    candidateSlot[0] = prevCandidateType
     closeScope(c)
 
   var typeParams: seq[(PSym, PType)] = @[]
@@ -967,7 +1031,7 @@ proc matchUserTypeClass*(m: var TCandidate; ff, a: PType): PType =
       if oldWriteHook != nil: oldWriteHook msg
       diagnostics.add msg
 
-  var checkedBody = c.semTryExpr(c, body.copyTree, flags)
+  var checkedBody = c.semTryExpr(c, freshBody, flags)
 
   if collectDiagnostics:
     m.c.config.writelnHook = oldWriteHook
