@@ -4,7 +4,7 @@ The original reports grouped several failures around associated types and callba
 
 ## 1. Explicit concrete associated parameters become nested typedescs
 
-**Status:** confirmed representation defect; high-confidence source diagnosis.
+**Status:** FIXED on `pedro/devel` (see [`pedro_notes/defects/concept-explicit-generic-param.md`](../defects/concept-explicit-generic-param.md) and `tests/concepts/tconcept_explicit_generic_param.nim`). Original diagnosis preserved below:
 
 Original: [shared-binding/repro.nim](repros/shared-binding/repro.nim). Minimal matrix: [binding_matrix.nim](repros/investigation/binding_matrix.nim).
 

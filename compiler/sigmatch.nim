@@ -1004,7 +1004,7 @@ proc matchUserTypeClass*(m: var TCandidate; ff, a: PType): PType =
           param.typ = if typ.isMetaType:
                         newTypeS(tyInferred, c, typ)
                       else:
-                        makeTypeDesc(c, typ)
+                        typ
 
         typeParams.add((param, typ))
 
