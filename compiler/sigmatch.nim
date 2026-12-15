@@ -1017,6 +1017,45 @@ proc tryResolvingStaticExpr(c: var TCandidate, n: PNode,
     return nil
   result = c.c.semExpr(c.c, instantiated)
 
+proc checkedStaticAdd(a, b: BiggestInt; res: var BiggestInt): bool {.inline.} =
+  if (b > 0 and a > high(BiggestInt) - b) or (b < 0 and a < low(BiggestInt) - b):
+    return false
+  res = a + b
+  true
+
+proc checkedStaticSub(a, b: BiggestInt; res: var BiggestInt): bool {.inline.} =
+  if (b > 0 and a < low(BiggestInt) + b) or (b < 0 and a > high(BiggestInt) + b):
+    return false
+  res = a - b
+  true
+
+proc checkedStaticMul(a, b: BiggestInt; res: var BiggestInt): bool {.inline.} =
+  if a == 0 or b == 0:
+    res = 0
+    return true
+  if (a == -1 and b == low(BiggestInt)) or (b == -1 and a == low(BiggestInt)):
+    return false
+  if a > 0:
+    if b > 0:
+      if a > high(BiggestInt) div b: return false
+    else:
+      if b < low(BiggestInt) div a: return false
+  else:
+    if b > 0:
+      if a < low(BiggestInt) div b: return false
+    else:
+      if a < high(BiggestInt) div b: return false
+  res = a * b
+  true
+
+proc checkedStaticExactDiv(a, b: BiggestInt; res: var BiggestInt): bool {.inline.} =
+  if b == 0 or (a == low(BiggestInt) and b == -1):
+    return false
+  if a mod b != 0:
+    return false
+  res = a div b
+  true
+
 proc inferStaticParam*(c: var TCandidate, lhs: PNode, rhs: BiggestInt): bool =
   # This is a simple integer arithimetic equation solver,
   # capable of deriving the value of a static parameter in
@@ -1037,33 +1076,39 @@ proc inferStaticParam*(c: var TCandidate, lhs: PNode, rhs: BiggestInt): bool =
   #   in the TCandidate.
   #
   if lhs.kind in nkCallKinds and lhs[0].kind == nkSym:
+    var next: BiggestInt = 0
     case lhs[0].sym.magic
     of mAddI, mAddU, mInc, mSucc:
       if lhs[1].kind == nkIntLit:
-        return inferStaticParam(c, lhs[2], rhs - lhs[1].intVal)
+        if checkedStaticSub(rhs, lhs[1].intVal, next):
+          return inferStaticParam(c, lhs[2], next)
       elif lhs[2].kind == nkIntLit:
-        return inferStaticParam(c, lhs[1], rhs - lhs[2].intVal)
+        if checkedStaticSub(rhs, lhs[2].intVal, next):
+          return inferStaticParam(c, lhs[1], next)
 
     of mDec, mSubI, mSubU, mPred:
       if lhs[1].kind == nkIntLit:
-        return inferStaticParam(c, lhs[2], lhs[1].intVal - rhs)
+        if checkedStaticSub(lhs[1].intVal, rhs, next):
+          return inferStaticParam(c, lhs[2], next)
       elif lhs[2].kind == nkIntLit:
-        return inferStaticParam(c, lhs[1], rhs + lhs[2].intVal)
+        if checkedStaticAdd(rhs, lhs[2].intVal, next):
+          return inferStaticParam(c, lhs[1], next)
 
     of mMulI, mMulU:
       if lhs[1].kind == nkIntLit:
-        if lhs[1].intVal != 0 and rhs mod lhs[1].intVal == 0:
-          return inferStaticParam(c, lhs[2], rhs div lhs[1].intVal)
+        if checkedStaticExactDiv(rhs, lhs[1].intVal, next):
+          return inferStaticParam(c, lhs[2], next)
       elif lhs[2].kind == nkIntLit:
-        if lhs[2].intVal != 0 and rhs mod lhs[2].intVal == 0:
-          return inferStaticParam(c, lhs[1], rhs div lhs[2].intVal)
+        if checkedStaticExactDiv(rhs, lhs[2].intVal, next):
+          return inferStaticParam(c, lhs[1], next)
 
     of mDivI, mDivU:
       if lhs[1].kind == nkIntLit:
-        if rhs != 0 and lhs[1].intVal mod rhs == 0:
-          return inferStaticParam(c, lhs[2], lhs[1].intVal div rhs)
+        if checkedStaticExactDiv(lhs[1].intVal, rhs, next):
+          return inferStaticParam(c, lhs[2], next)
       elif lhs[2].kind == nkIntLit:
-        return inferStaticParam(c, lhs[1], lhs[2].intVal * rhs)
+        if lhs[2].intVal != 0 and checkedStaticMul(lhs[2].intVal, rhs, next):
+          return inferStaticParam(c, lhs[1], next)
 
     of mShlI:
       if lhs[2].kind == nkIntLit:
@@ -1078,7 +1123,8 @@ proc inferStaticParam*(c: var TCandidate, lhs: PNode, rhs: BiggestInt): bool =
         return inferStaticParam(c, lhs[1], ashr(rhs, lhs[2].intVal))
 
     of mUnaryMinusI:
-      return inferStaticParam(c, lhs[1], -rhs)
+      if rhs != low(BiggestInt):
+        return inferStaticParam(c, lhs[1], -rhs)
 
     of mUnaryPlusI:
       return inferStaticParam(c, lhs[1], rhs)

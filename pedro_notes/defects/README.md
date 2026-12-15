@@ -36,6 +36,7 @@ and focused regression. Original November 10 investigation records remain under
 | Core VM registration forces native process dependencies into embeddings | [Optional process support](vm-optional-processes.md) | Emscripten linking and VM capability controls |
 | Source parsing, resolution and diagnostics require native storage | [Compiler source provider](compiler-source-provider.md) | Memory-map source-tree acceptance fixture |
 | `getCustomPragmaVal` truncates grouped multi-argument custom pragmas | [Custom pragma grouped params](custom-pragma-grouped-params.md) | Benchmark v2 audit (NIM-Q02) |
+| Static inference solves `N div 0` to `0` and crashes with `SIGFPE` on signed overflow | [Static inference overflow/div0](static-inference-div-zero-overflow.md) | Benchmark v2 audit (NIM-Q08 follow-up) |
 
 Use `git log --oneline -- pedro_notes/defects/<name>.md` to find the exact local
 fix and subsequent validation updates. Changes that only record validation or
