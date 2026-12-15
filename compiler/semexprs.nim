@@ -478,7 +478,9 @@ proc semConv(c: PContext, n: PNode; flags: TExprFlags = {}, expectedType: PType 
   maybeLiftType(targetType, c, n[0].info)
 
   if targetType.kind in {tySink, tyLent} or isOwnedSym(c, n[0]):
-    let baseType = semTypeNode(c, n[1], nil).skipTypes({tyTypeDesc})
+    var baseType = semTypeNode(c, n[1], nil)
+    if baseType.kind == tyTypeDesc and tfUnresolved notin baseType.flags:
+      baseType = baseType.skipTypes({tyTypeDesc})
     var t: PType
     if targetType.kind == tyOwned and not ownedRefsEnabled(c):
       t = baseType # `owned` is erased when the feature is off

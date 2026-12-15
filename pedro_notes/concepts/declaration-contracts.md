@@ -1,6 +1,6 @@
 # Declaration concept signatures: modes, effects, and compatibility policy
 
-**Status:** all reported mismatches reproduced on both revisions. The source causes are clear; some intended compatibility rules need maintainer agreement before a fix is designed.
+**Status:** fixed locally on `pedro/devel` (see [concept-decl-contracts.md](../defects/concept-decl-contracts.md)). Concept-required mode modifiers (`var`, `sink`, `lent`, `owned`), `sink Self`/`lent Self` command syntax, and explicit effect/purity contracts (`raises`, `noSideEffect`, `func`, `gcsafe`, `tags`, `forbids`) are now enforced in `compiler/concepts.nim` and `compiler/semexprs.nim`, while unannotated concept slots preserve existing one-way compatibility (e.g. `tconceptsv2.nim` `RawWriter` and `seq`/`array` `[]` returning `var`/`lent`).
 
 ## Modes and writable results
 

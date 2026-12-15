@@ -12,7 +12,7 @@
 ## section has been implemented.
 
 import ast, semdata, lookups, lineinfos, idents, msgs, renderer, types,
-  layeredtable, semtypinst
+  layeredtable, semtypinst, options
 
 import std/sets
 
@@ -235,9 +235,41 @@ proc matchConceptToImpl(c: PContext, f, potentialImpl: PType; m: var MatchCon): 
   m.bindings = oldBindings
   m.marker.excl pair
 
+proc hasEffectListSpec(formal: PType): bool =
+  if formal.n != nil and formal.n.len > 0 and
+      formal.n[0].kind == nkEffectList and formal.n[0].len > 0:
+    let spec = formal.n[0]
+    for idx in [exceptionEffects, tagEffects, forbiddenEffects]:
+      if idx < spec.len and not spec[idx].isNil and spec[idx].kind != nkArgList:
+        return true
+  result = false
+
+proc matchEffects(c: PContext; formal, actual: PType;
+                  candidateKind = skProc): bool =
+  let
+    needNoSideEffect = tfNoSideEffect in formal.flags
+    needGcSafe = tfThread in formal.flags and optThreadAnalysis in c.config.globalOptions
+    needEffectList = hasEffectListSpec(formal)
+  if not needNoSideEffect and not needGcSafe and not needEffectList:
+    return true
+  if candidateKind in {skTemplate, skMacro}:
+    return false
+  if formal.kind != tyProc or actual.kind != tyProc:
+    return false
+  if needNoSideEffect and tfNoSideEffect notin actual.flags:
+    return false
+  if needGcSafe and actual.flags * {tfThread, tfNoSideEffect} == {}:
+    return false
+  if needEffectList:
+    when useEffectSystem:
+      if compatibleEffects(formal, actual) != efCompat:
+        return false
+  result = true
+
 proc cmpConceptDefs(c: PContext, fn, an: PNode, m: var MatchCon): bool=
   if fn.kind != an.kind:
-    return false
+    if not (fn.kind in {nkProcDef, nkFuncDef} and an.kind in {nkProcDef, nkFuncDef}):
+      return false
   if fn[namePos].sym.name != an[namePos].sym.name:
     return false
   let
@@ -245,23 +277,25 @@ proc cmpConceptDefs(c: PContext, fn, an: PNode, m: var MatchCon): bool=
     at = an.defSignatureType
   if ft.len != at.len:
     return false
-  
+  if not matchEffects(c, ft, at):
+    return false
+
+  let savedBindings = m.bindings
+  m.bindings = m.bindings.newTypeMapLayer()
   for i in 1 ..< ft.n.len:
-    m.bindings = m.bindings.newTypeMapLayer()
-    
     let aType = at.n[i].typ
     let fType = ft.n[i].typ
-    
+
     if aType.isSelf and fType.isSelf:
       continue
-    
+
     if not matchType(c, fType, aType, m):
-      m.bindings.setToPreviousLayer()
+      m.bindings = savedBindings
       return false
-  result = true
   if not matchReturnType(c, ft.returnType, at.returnType, m):
-    m.bindings.setToPreviousLayer()
-    result = false
+    m.bindings = savedBindings
+    return false
+  result = true
 
 proc conceptsMatch(c: PContext, fc, ac: PType; m: var MatchCon): MatchKind =
   # XXX: In the future this may need extra parameters to carry info for container types
@@ -305,6 +339,8 @@ proc matchType(c: PContext; fo, ao: PType; m: var MatchCon): bool =
   var
     a = ao
     f = fo
+  if f.isSelf and a.isSelf:
+    return true
   if a.isSelf:
     if m.magic in {mArrPut, mArrGet}:
       return false
@@ -477,8 +513,33 @@ proc matchType(c: PContext; fo, ao: PType; m: var MatchCon): bool =
     if bindParam(c, m, ao, bf):
       when logBindings: echo " ^ reverse binding"
 
+const
+  requiredParamModifiers = {tyVar, tySink, tyLent, tyOwned}
+
 proc checkConstraint(c: PContext; f, a: PType; m: var MatchCon): bool =
-  result = matchType(c, f, a, m) or matchType(c, a, f, m)
+  let
+    ef = f.skipTypes({tyAlias, tyInferred})
+    ea = a.skipTypes({tyAlias, tyInferred})
+  if ef.kind in requiredParamModifiers:
+    # A mode modifier required by the concept (`var`, `sink`, `lent`, `owned`)
+    # must also be present on the candidate; the reverse comparison below must
+    # not bypass it by stripping `ef`'s modifier.
+    if ea.kind == ef.kind:
+      return checkConstraint(c, ef.elementType, ea.elementType, m)
+    elif m.magic == mArrPut and ef.kind == tyVar:
+      return checkConstraint(c, ef.elementType, ea, m)
+    else:
+      return false
+  let savedBindings = m.bindings
+  m.bindings = m.bindings.newTypeMapLayer()
+  if matchType(c, f, a, m):
+    return true
+  m.bindings = savedBindings
+  m.bindings = m.bindings.newTypeMapLayer()
+  if matchType(c, a, f, m):
+    return true
+  m.bindings = savedBindings
+  result = false
 
 proc matchReturnType(c: PContext; f, a: PType; m: var MatchCon): bool =
   ## Like 'matchType' but with extra logic dealing with proc return types
@@ -494,32 +555,37 @@ proc matchSym(c: PContext; candidate: PSym, n: PNode; m: var MatchCon): bool =
   ## Checks if 'candidate' matches 'n' from the concept body. 'n' is a nkProcDef
   ## or similar.
 
-  # watch out: only add bindings after a completely successful match.
-  m.bindings = m.bindings.newTypeMapLayer()
-
+  let formalType = defSignatureType(n)
   let can = candidate.typ.n
-  let con = defSignatureType(n).n
+  let con = formalType.n
   if can.len < con.len:
     # too few arguments, cannot be a match:
     return false
-  
+
   if can.len > con.len:
     # too many arguments (not optional)
     for i in con.len ..< can.len:
       if can[i].sym.ast == nil:
         return false
-  
+
+  if not matchEffects(c, formalType, candidate.typ, candidate.kind):
+    return false
+
+  # watch out: only add bindings after a completely successful match.
+  let savedBindings = m.bindings
+  m.bindings = m.bindings.newTypeMapLayer()
+
   when defined(debugConcepts):
     echo "considering: ", renderTree(candidate.procDefSignature), " ", candidate.magic
-  
+
   let common = min(can.len, con.len)
   for i in 1 ..< common:
     if not checkConstraint(c, con[i].typ, can[i].typ, m):
-      m.bindings.setToPreviousLayer()
+      m.bindings = savedBindings
       return false
-  
-  if not matchReturnType(c, n.defSignatureType.returnType, candidate.typ.returnType, m):
-    m.bindings.setToPreviousLayer()
+
+  if not matchReturnType(c, formalType.returnType, candidate.typ.returnType, m):
+    m.bindings = savedBindings
     return false
 
   # all other parameters have to be optional parameters:
@@ -527,7 +593,7 @@ proc matchSym(c: PContext; candidate: PSym, n: PNode; m: var MatchCon): bool =
     assert can[i].kind == nkSym
     if can[i].sym.ast == nil:
       # has too many arguments one of which is not optional:
-      m.bindings.setToPreviousLayer()
+      m.bindings = savedBindings
       return false
 
   return true

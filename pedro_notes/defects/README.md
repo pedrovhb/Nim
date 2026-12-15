@@ -39,6 +39,7 @@ and focused regression. Original November 10 investigation records remain under
 | Static inference solves `N div 0` to `0` and crashes with `SIGFPE` on signed overflow | [Static inference overflow/div0](static-inference-div-zero-overflow.md) | Benchmark v2 audit (NIM-Q08 follow-up) |
 | Expression concepts retain cached layout across candidate matches | [Concept layout cache](concept-layout-cache.md) | Benchmark v2 audit (NIM-Q06) |
 | Explicit concrete generic arguments to expression concepts wrap in `typedesc` | [Explicit generic concept param](concept-explicit-generic-param.md) | Benchmark v2 audit (NIM-Q07) |
+| Declaration concepts ignore directional mode modifiers, `sink`/`lent Self`, and effect/purity contracts | [Declaration concept contracts](concept-decl-contracts.md) | Benchmark v2 audit (NIM-Q05) |
 
 Use `git log --oneline -- pedro_notes/defects/<name>.md` to find the exact local
 fix and subsequent validation updates. Changes that only record validation or
