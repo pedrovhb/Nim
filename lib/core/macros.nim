@@ -1760,15 +1760,24 @@ macro getCustomPragmaVal*(n: typed, cp: typed{nkSym}): untyped =
   ## Expands to value of custom pragma `cp` of expression `n` which is expected
   ## to be `nnkDotExpr`, a proc or a type.
   ##
+  ## Single-parameter custom pragmas expand directly to the single argument
+  ## value (including compound or generic types and defaulted single
+  ## parameters). Multi-parameter custom pragmas — including grouped parameter
+  ## declarations such as `template rangeBound(lo, hi: int) {.pragma.}` — expand
+  ## to a named tuple containing every parameter name and its supplied or
+  ## default value.
+  ##
   ## See also `hasCustomPragma`_.
   ##
   ##   ```nim
   ##   template serializationKey(key: string) {.pragma.}
+  ##   template rangeBound(lo, hi: int) {.pragma.}
   ##   type
   ##     MyObj {.serializationKey: "mo".} = object
-  ##       myField {.serializationKey: "mf".}: int
+  ##       myField {.serializationKey: "mf", rangeBound(0, 255).}: int
   ##   var o: MyObj
   ##   assert(o.myField.getCustomPragmaVal(serializationKey) == "mf")
+  ##   assert(o.myField.getCustomPragmaVal(rangeBound) == (lo: 0, hi: 255))
   ##   assert(o.getCustomPragmaVal(serializationKey) == "mo")
   ##   assert(MyObj.getCustomPragmaVal(serializationKey) == "mo")
   ##   ```

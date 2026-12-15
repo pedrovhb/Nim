@@ -5,6 +5,15 @@ upstream base, individual defect fixes, and current validation. This packet is
 the preserved historical investigation; its dates and original observations
 remain unchanged below.
 
+**Current `pedro/devel` status (December 2026):** Many of the compiler and
+stdlib defects analyzed below have since been fixed on `pedro/devel` — including
+the December 11 move-only diagnostics for `nim check` and `system.compiles`
+(`90e3941a3`, `675b5f4f8`, `bdf3ff89e`) and the December 15 stdlib,
+static-inference, and concept fixes (`f49cb758d`..`7c0e34c30`). See
+[`defects/README.md`](defects/README.md) for the complete index of integrated
+fixes and [`concepts/README.md`](concepts/README.md) for the current concept
+status matrix, unlocked patterns, and remaining open items.
+
 This packet records the initial investigation of reports under `/bprojs/nim_agent_guides/defects/` against the requested source checkout `/bprojs/nim_repo/`. It contains source traces, reduced programs, successful controls, observed outputs, fix considerations, compatibility risks and proposed contribution boundaries. **The initial round applied no fixes and made no upstream submissions.**
 
 The subsequent minimal-fix round is indexed in [prepared_prs/README.md](prepared_prs/README.md), with independent PR branches, validation and complete suggested descriptions. The investigation findings below describe their original baseline; prepared patches live in the separate worktrees listed in that index.

@@ -1,6 +1,6 @@
 # Declaration concept signatures: modes, effects, and compatibility policy
 
-**Status:** fixed locally on `pedro/devel` (see [concept-decl-contracts.md](../defects/concept-decl-contracts.md)). Concept-required mode modifiers (`var`, `sink`, `lent`, `owned`), `sink Self`/`lent Self` command syntax, and explicit effect/purity contracts (`raises`, `noSideEffect`, `func`, `gcsafe`, `tags`, `forbids`) are now enforced in `compiler/concepts.nim` and `compiler/semexprs.nim`, while unannotated concept slots preserve existing one-way compatibility (e.g. `tconceptsv2.nim` `RawWriter` and `seq`/`array` `[]` returning `var`/`lent`).
+**Status:** **FIXED** on `pedro/devel` in commit `6f38611ba0` (see [concept-decl-contracts.md](../defects/concept-decl-contracts.md) and regression test `tests/concepts/tconcept_decl_contracts.nim`). Concept-required directional mode modifiers (`var`, `sink`, `lent`, `owned`), `sink Self`/`lent Self` command syntax (`compiler/semexprs.nim::semConv`), explicit effect/purity contracts (`raises`, `noSideEffect`, `func`, `gcsafe`, `tags`, `forbids`), and concept-subset overload disambiguation are now enforced in `compiler/concepts.nim`, while unannotated concept slots preserve existing one-way compatibility (e.g. `tconceptsv2.nim` `RawWriter` and `seq`/`array` `[]` returning `var`/`lent`). Original November 10 investigation preserved below.
 
 ## Modes and writable results
 

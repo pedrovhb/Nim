@@ -1,6 +1,10 @@
 # Expression concepts retain a previous candidate's layout
 
-**Status:** FIXED on `pedro/devel` (see [`pedro_notes/defects/concept-layout-cache.md`](../defects/concept-layout-cache.md) and `tests/concepts/tconcept_layout_cache.nim`). Original diagnosis preserved below: Covers the original `sizeof-predicate` report and newly demonstrated alignment and composite-type variants. Both tested revisions behave the same.
+**Status:** **FIXED** on `pedro/devel` in commit `7989659fc3` (see [`pedro_notes/defects/concept-layout-cache.md`](../defects/concept-layout-cache.md) and `tests/concepts/tconcept_layout_cache.nim`). Per-match candidate slot isolation eliminates cross-match `sizeof`/`alignof` and wrapper cache contamination across `concept x`, `concept type T`, `tuple`, `array`, and generic-object (`Pair[typeof(x)]`) forms.
+
+**Remaining open quirk (`concept var x; sizeof(x)`):** In an expression concept with an explicit `var` dummy (`type SmallVar = concept var x; sizeof(x) <= 8`), the retained `tyVar` wrapper causes `sizeof(x)` to evaluate `sizeof(tyVar)` (target pointer size, e.g. `8` bytes on 64-bit) rather than the dereferenced value's size (so a 16-byte `array[2, int]` still matches `<= 8`). **Workaround:** write `sizeof(typeof(x))` (or use `concept x` when a `var` dummy wrapper is not required).
+
+Original November 10 diagnosis preserved below: Covers the original `sizeof-predicate` report and newly demonstrated alignment and composite-type variants. Both tested revisions behave the same.
 
 ## Reduced observation
 

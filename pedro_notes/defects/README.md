@@ -27,7 +27,10 @@ and focused regression. Original November 10 investigation records remain under
 | Partial ORC collection loses older candidate entries | [Partial collection](orc-partial-candidate-loss.md) | Collector API ownership review |
 | A first-write marker ignores conditional initialization or an escaped address | [First-write ownership proof](conditional-first-write.md) | Native ownership regression expansion |
 | A throwing object field loses earlier staged owners | [Constructor-field unwind](constructor-field-unwind.md) | Native exception and retry controls |
-| Constructor assignment exposes partial writes and reordered reads | [Constructor assignment](constructor-assignment.md) | Upstream #26712 and #26946 |
+| Move-only errors misreport globals, closures, and custom `{.error.}` messages | Commit `90e3941a3` + `tests/destructor/terror_closure_moveonly.nim` | Move-only diagnostic hardening |
+| `nim check` skips destructor injection and misses move-only `{.error.}` copies | Commit `675b5f4f8` + `tests/destructor/tnimcheck_moveonly.nim` | Move-only `nim check` coverage |
+| `system.compiles` misses `{.error.}` on ARC/ORC `=copy`/`=dup` hooks | Commit `bdf3ff89e` + `tests/compiles/tcompiles_moveonly.nim` | Move-only `compiles(...)` coverage (NIM-Q01) |
+| Constructor assignment exposes partial writes and reordered reads | [Constructor assignment](constructor-assignment.md) (`4ecdf0c17`) | Upstream #26712 and #26946 |
 | Early loop lowering drops nested iterator captures (retired: fixed upstream by #26805) | [Nested iterator capture](nested-iterator-capture.md) | Retained closure and iterator work |
 | Indirect closure captures are inferred after routine types escape | [Indirect closure inference](indirect-closure-inference.md) | Retained closure work |
 | VM expression evaluation retains the owned result after copying it | [Expression result ownership](vm-expression-result-ownership.md) | Browser expression API validation |
@@ -35,12 +38,12 @@ and focused regression. Original November 10 investigation records remain under
 | Retained contexts lack a public expression semantic operation | [Retained expressions](retained-semantic-expressions.md) | Overloaded browser Call adapter |
 | Core VM registration forces native process dependencies into embeddings | [Optional process support](vm-optional-processes.md) | Emscripten linking and VM capability controls |
 | Source parsing, resolution and diagnostics require native storage | [Compiler source provider](compiler-source-provider.md) | Memory-map source-tree acceptance fixture |
-| `getCustomPragmaVal` truncates grouped multi-argument custom pragmas | [Custom pragma grouped params](custom-pragma-grouped-params.md) | Benchmark v2 audit (NIM-Q02) |
-| Static inference solves `N div 0` to `0` and crashes with `SIGFPE` on signed overflow | [Static inference overflow/div0](static-inference-div-zero-overflow.md) | Benchmark v2 audit (NIM-Q08 follow-up) |
-| Expression concepts retain cached layout across candidate matches | [Concept layout cache](concept-layout-cache.md) | Benchmark v2 audit (NIM-Q06) |
-| Explicit concrete generic arguments to expression concepts wrap in `typedesc` | [Explicit generic concept param](concept-explicit-generic-param.md) | Benchmark v2 audit (NIM-Q07) |
-| Declaration concepts ignore directional mode modifiers, `sink`/`lent Self`, and effect/purity contracts | [Declaration concept contracts](concept-decl-contracts.md) | Benchmark v2 audit (NIM-Q05) |
-| Expression concepts skip concept-local type arguments in explicit generic callees (`helper[T](...)`) | [Explicit generic concept callee](concept-explicit-generic-callee.md) | Benchmark v2 audit (`expression-binding.md` #2) |
+| `getCustomPragmaVal` truncates grouped multi-argument custom pragmas | [Custom pragma grouped params](custom-pragma-grouped-params.md) (`f49cb758d`) | Benchmark v2 audit (NIM-Q02) |
+| Static inference solves `N div 0` to `0` and crashes with `SIGFPE` on signed overflow | [Static inference overflow/div0](static-inference-div-zero-overflow.md) (`7e6e6e256`) | Benchmark v2 audit (NIM-Q08 follow-up) |
+| Expression concepts retain cached layout across candidate matches | [Concept layout cache](concept-layout-cache.md) (`7989659fc`) | Benchmark v2 audit (NIM-Q06) |
+| Explicit concrete generic arguments to expression concepts wrap in `typedesc` | [Explicit generic concept param](concept-explicit-generic-param.md) (`1eda719d3`) | Benchmark v2 audit (NIM-Q07) |
+| Declaration concepts ignore directional mode modifiers, `sink`/`lent Self`, and effect/purity contracts | [Declaration concept contracts](concept-decl-contracts.md) (`6f38611ba`) | Benchmark v2 audit (NIM-Q05) |
+| Expression concepts skip concept-local type arguments in explicit generic callees (`helper[T](...)`) | [Explicit generic concept callee](concept-explicit-generic-callee.md) (`7c0e34c30`) | Benchmark v2 audit (`expression-binding.md` #2) |
 
 Use `git log --oneline -- pedro_notes/defects/<name>.md` to find the exact local
 fix and subsequent validation updates. Changes that only record validation or
@@ -64,7 +67,9 @@ the tested baseline and distinguish a defect from a language-policy question.
 | Generic `toLit` object fields lack the VM's resolved field symbols | [Object conversion](../vm_interop/object_literals.md); the lab's typed bridge resolves field symbols |
 | Public string callbacks encounter a GC-safety effect chain | [Callback effects](../vm_interop/callback_effects.md); the abandoned two-hook attempt is preserved as research |
 | VM process environment tables are still not forwarded | [Process-argument fix boundary](vm-execcmdex-strings.md) |
-| Concept/static argument issues with representation or policy implications | [Original division plan](../PR_PLAN.md) and [concept investigations](../concepts/README.md) |
+| Expression concept `concept var x` evaluates `sizeof(x)` as pointer size (`tyVar`) | [Layout cache](../concepts/layout-cache.md) and [receiver modes](../concepts/semantics-and-docs.md); workaround: `sizeof(typeof(x))` |
+| Named constrained generic parameter `proc named[Item; Input: Reader[Item]](input: var Input): Item` loses expression-concept context | [Expression binding #3](../concepts/expression-binding.md#3-a-named-constrained-type-loses-the-associated-invocation-context); workaround: direct `Reader[Item]` parameter or fixed `Reader[int]` |
+| Remaining concept design/policy boundaries and static-argument range/identity questions | [Concept status & boundaries](../concepts/README.md) (`semantics-and-docs.md`: bind-once persistence, expression refinement dispatch, inline `genericHead(...)[...]`, witness freezing, backtracking) and [static arguments](../runtime_generics/static-arguments.md) |
 | Base64 leading whitespace and URI IPv6 bracket handling | Earlier Hegel reproducers in `/bprojs/hegel_nim/scratch/real_projects/stdlib_formats/`; no prepared Nim fix commit was found |
 
 The prepared Nimble offline-registry fix is a different repository's change and

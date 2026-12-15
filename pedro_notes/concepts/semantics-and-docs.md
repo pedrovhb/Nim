@@ -1,6 +1,6 @@
 # Concept semantics, documented promises, and limitations
 
-All original observations in this report persist at both `6c76449e` and `a6e1c7df`. Some merit compiler fixes; others primarily need a precise language contract.
+All original observations in this report persisted at both `6c76449e` and `a6e1c7df`. On `pedro/devel`, `NIM-DOC-CONCEPT-001` (subset specificity in `doc/manual.md`) is **FIXED** in commit `c42a620dd`; the remaining items below remain open contract/design boundaries (see [concepts/README.md](README.md) for the current status across all concept investigations).
 
 ## Receiver modes: an unmodified dummy is not immutable
 
@@ -23,7 +23,9 @@ This is not merely an immutable-versus-mutable ordinary call test. The experimen
 
 There is also a source-level normalization concern: `typeRel` strips an outer var wrapper into `a`, but its alias recursion checks `aOrig`; an alias immediately beneath var can therefore remain visible to concrete formal-type branches. The object branch additionally avoids `reduceToBase(a)` under the concept type-lowering rule. A var formal recursively compares the inner alias, and a generic formal takes another path. Those paths explain why calling a concrete value-taking operation can differ from a generic value-taking operation.
 
-**Classification:** keep the contract question open, with a concrete normalization candidate. Do not call the result either a proven bug or an unequivocally intentional rejection. Before patching, ask whether `concept var x` means an exact modifier-sensitive signature constraint or an ordinary mutable-expression witness. Whichever rule is chosen, test concrete/generic implementations, object/scalar arguments, `var` returns and writable use, explicit `type` dummies, ref/ptr dummies, and overload choice.
+**Additional `sizeof(x)` consequence (confirmed open on `pedro/devel`):** Because `concept var x` retains the `tyVar` wrapper on `x`, `sizeof(x)` inside a `concept var x` body evaluates `sizeof(tyVar)` (target pointer size, e.g. `8` bytes on 64-bit) rather than the dereferenced candidate value's size — even after the layout-cache isolation fix (`7989659fc3`). Workaround: write `sizeof(typeof(x))` to measure the underlying candidate type, or use `concept x` when an explicit `var` dummy wrapper is not needed.
+
+**Classification:** keep the contract question open, with a concrete normalization candidate. Do not call the result either a proven bug or an unequivocally intentional rejection. Before patching, ask whether `concept var x` means an exact modifier-sensitive signature constraint or an ordinary mutable-expression witness. Whichever rule is chosen, test concrete/generic implementations, object/scalar arguments, `var` returns and writable use, explicit `type` dummies, ref/ptr dummies, `sizeof(x)` vs `sizeof(typeof(x))`, and overload choice.
 
 A documentation clarification about ordinary dummies being variables can proceed independently.
 
@@ -148,7 +150,7 @@ explicit string: true
 
 This is a search-strategy limitation. Global backtracking could add exponential work, order-sensitive diagnostics, and binding-rollback complexity; the solver also needs a policy if several complete assignments work. Prefer explicit associated types/coherent operation families for users unless upstream deliberately expands the search semantics. Regression work for unrelated fixes should ensure existing successful explicit bindings keep working.
 
-## NIM-DOC-CONCEPT-001: subset specificity is reversed in the manual
+## NIM-DOC-CONCEPT-001: subset specificity is reversed in the manual (**FIXED** in `c42a620dd`)
 
 [subset_order.nim](repros/subset_order.nim) prints `SizedReadable`: the declaration concept requiring both read and len wins over read alone.
 

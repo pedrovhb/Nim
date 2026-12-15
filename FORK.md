@@ -219,6 +219,16 @@ lists the stage hashes and the category and focused test results.
 | `e69c296b2` | Expose compiler expression checking in retained contexts | [Retained expressions](pedro_notes/defects/retained-semantic-expressions.md) |
 | `ce04444a4` | Exclude process dependencies from selected VM embedding builds | [Optional process support](pedro_notes/defects/vm-optional-processes.md) |
 | `9d28346b0` | Let embedding hosts supply compiler source storage | [Source provider](pedro_notes/defects/compiler-source-provider.md) |
+| `90e3941a3` | Improve move-only diagnostics for globals, closures, and custom `{.error.}` hooks | Commit + `tests/destructor/terror_closure_moveonly.nim` |
+| `675b5f4f8` | Run destructor injection during `nim check` for move-only diagnostics | Commit + `tests/destructor/tnimcheck_moveonly.nim` |
+| `bdf3ff89e` | Check destructor and move-only hook errors inside `system.compiles` | Commit + `tests/compiles/tcompiles_moveonly.nim` |
+| `4ecdf0c17` | Preserve constructor assignment reads and ownership without copying unrelated fields | [Constructor assignment](pedro_notes/defects/constructor-assignment.md) |
+| `f49cb758d` | Fix `macros.getCustomPragmaVal` for grouped parameters and 1-arg compound pragmas | [Custom pragma grouped params](pedro_notes/defects/custom-pragma-grouped-params.md) |
+| `7e6e6e256` | Guard zero denominators and signed overflow in static parameter inference | [Static inference overflow/div0](pedro_notes/defects/static-inference-div-zero-overflow.md) |
+| `7989659fc` | Isolate per-match candidate type slots in expression concept matching | [Concept layout cache](pedro_notes/defects/concept-layout-cache.md) |
+| `1eda719d3` | Bind concrete expression concept type parameters directly without extra `typedesc` | [Explicit generic concept param](pedro_notes/defects/concept-explicit-generic-param.md) |
+| `6f38611ba` | Enforce directional modes, `sink`/`lent Self`, and effect/purity contracts in declaration concepts | [Declaration concept contracts](pedro_notes/defects/concept-decl-contracts.md) |
+| `7c0e34c30` | Bind concept-local arguments in explicit generic callees (`helper[T](...)`) | [Explicit generic concept callee](pedro_notes/defects/concept-explicit-generic-callee.md) |
 
 The first six commits preserve the earlier prepared changes, each with a focused
 defect note. `047bd0a72` separately preserves the original research and establishes
@@ -300,6 +310,18 @@ categories with zero failures. It did not rerun the lab workflow or the
 directly but fail Testament's output comparison because of compiler progress
 dots; the [refresh record](pedro_notes/validation/2026-11-29-upstream-refresh/README.md)
 has the details.
+
+On 15 December 2026, after integrating the six stdlib, static-inference, and
+concept fixes (`f49cb758d` through `7c0e34c30`), a 3-stage self-hosted release
+rebuild (`-d:release --mm:orc`) reached bit-identical stage 2 and stage 3
+binaries (`cmp` exit 0) and passed Testament on the C target across `concepts`
+(58 passed, 0 failed, 4 skipped), `tconcept_layout_cache` on C++ (1 passed, 0
+failed, 1 skipped), `statictypes` (24 passed, 0 failed, 3 skipped), `pragmas`
+(50 passed, 0 failed, 1 skipped), `compiles` (6 passed, 0 failed), `destructor`
+(`--valgrind:off`: 120 passed, 0 failed, 7 skipped), `tgenast` (2 passed), and
+`tmacros` (2 passed). On `arc` (`--valgrind:off`), 198 passed and 12 skipped,
+with the only 2 failures both being `tasyncorc.nim` failing to bind hardcoded
+port 8080 (`Address already in use`) in the container environment.
 
 ## Runtime lab
 

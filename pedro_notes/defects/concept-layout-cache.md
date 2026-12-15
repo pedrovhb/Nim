@@ -40,3 +40,14 @@ one another.
 - Rebuilt `bin/nim` (`-d:release --mm:orc`) and validated:
   - `bin/testament --nim:bin/nim r tests/concepts/tconcept_layout_cache.nim` (C and C++ PASS)
   - `bin/testament --nim:bin/nim --targets:c cat concepts` (full category PASS, 0 failures)
+
+## Remaining limitation
+
+When an expression concept declares an explicit `var` dummy (`concept var x`),
+the compiler retains a `tyVar` wrapper around the candidate slot (see
+[`pedro_notes/concepts/semantics-and-docs.md`](../concepts/semantics-and-docs.md)).
+As a result, `sizeof(x)` inside `concept var x` evaluates `sizeof(tyVar)` (the
+target pointer size, e.g. `8` bytes on 64-bit targets) rather than the
+dereferenced value size. Use `sizeof(typeof(x))` to inspect the candidate
+value's size inside a `concept var x` body (or use `concept x` when an explicit
+`var` dummy wrapper is not needed).

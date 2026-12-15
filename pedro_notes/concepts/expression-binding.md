@@ -4,7 +4,7 @@ The original reports grouped several failures around associated types and callba
 
 ## 1. Explicit concrete associated parameters become nested typedescs
 
-**Status:** FIXED on `pedro/devel` (see [`pedro_notes/defects/concept-explicit-generic-param.md`](../defects/concept-explicit-generic-param.md) and `tests/concepts/tconcept_explicit_generic_param.nim`). Original diagnosis preserved below:
+**Status:** **FIXED** on `pedro/devel` in commit `1eda719d32` (see [`pedro_notes/defects/concept-explicit-generic-param.md`](../defects/concept-explicit-generic-param.md) and `tests/concepts/tconcept_explicit_generic_param.nim`). Concrete generic concept arguments now bind directly as `skType` without an extra `makeTypeDesc` wrapper, unlocking `seq[int] is HasSeq[int]`, named aliases `Fixed = HasSeq[int]`, nested containers, and partial explicit generic concept arguments. Original diagnosis preserved below:
 
 Original: [shared-binding/repro.nim](repros/shared-binding/repro.nim). Minimal matrix: [binding_matrix.nim](repros/investigation/binding_matrix.nim).
 
@@ -43,7 +43,7 @@ Regression scope should cover arrays, tuples, options/user generic containers, n
 
 ## 2. Explicit generic callees lose concept-local names
 
-**Status:** FIXED on `pedro/devel` (see [`pedro_notes/defects/concept-explicit-generic-callee.md`](../defects/concept-explicit-generic-callee.md) and `tests/concepts/tconcept_explicit_generic_callee.nim`). Original diagnosis preserved below:
+**Status:** **FIXED** on `pedro/devel` in commit `7c0e34c301` (see [`pedro_notes/defects/concept-explicit-generic-callee.md`](../defects/concept-explicit-generic-callee.md) and `tests/concepts/tconcept_explicit_generic_callee.nim`). `compiler/semgnrc.nim::semGenericStmt` now binds concept-local type/expression arguments inside `nkBracketExpr` callees (`helper[T](act)`, `helper[typeof(x)](act)`, static generic args, and indexed concept variables `x[0](1)`) while preserving deferred lookup for unresolved routine heads. Original diagnosis preserved below:
 
 Original: [typedesc-callback/repro.nim](repros/typedesc-callback/repro.nim). Forced diagnostic: [typedesc_forced.nim](repros/investigation/typedesc_forced.nim). Reduced forms: [typedesc_forms.nim](repros/investigation/typedesc_forms.nim).
 
@@ -76,7 +76,7 @@ This deserves a standalone semantic-prepass PR. Effect tests belong here only as
 
 ## 3. A named constrained type loses the associated invocation context
 
-**Status:** reproduced compiler-inference failure with a source-derived route; no patch or internal instrumentation was used to prove a completed repair.
+**Status:** **OPEN** on `pedro/devel` (not yet fixed; distinct from #1 `1eda719d32` and #2 `7c0e34c301`). Reproduced compiler-inference failure where `proc named[Item; Input: Reader[Item]](input: var Input): Item` loses the expression-concept invocation context and reports `Reader: undeclared identifier: 'Item'`. **Workaround:** use a direct concept parameter `proc direct[Item](input: var Reader[Item]): Item`, or constrain with a concrete associated type `proc fixed[Input: Reader[int]](input: var Input): int`.
 
 Original: [associated-parameter/repro.nim](repros/associated-parameter/repro.nim), with direct-parameter [control](repros/associated-parameter/control.nim). [associated_forms.nim](repros/investigation/associated_forms.nim) gives:
 

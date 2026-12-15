@@ -66,10 +66,16 @@ Checking a project
 
 `nim check` parses and type checks the project and reports every error it
 finds; it does not stop at the first one. So that it stays fast enough for
-editors and other tools that run it often, it does not run the passes that
-prepare the code for a backend. Errors that only those passes report are not
-shown by `nim check`, for example a copy of a type whose `=copy` hook is
-`{.error.}`, and some index checks on constants. `nim c` reports them.
+editors and other tools that run it often, it skips most backend-preparation
+and code-generation passes. Errors that only those passes report, such as some
+index checks on constants or backend-specific checks, are reported by `nim c`
+rather than `nim check`.
+
+On this fork (`pedro/devel`), `nim check` (outside IDE suggest mode, NimScript,
+and `nim m`) also runs destructor injection once semantic checking succeeds so
+copies of move-only types whose `=copy` or `=dup` hook is marked `{.error.}`
+are reported directly, and `system.compiles` performs a scoped destructor/hook
+check for move-only expressions.
 
 List of warnings
 ----------------
