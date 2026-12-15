@@ -43,7 +43,7 @@ Regression scope should cover arrays, tuples, options/user generic containers, n
 
 ## 2. Explicit generic callees lose concept-local names
 
-**Status:** reproduced source-level preprocessing hole. It is not an exception-effect mismatch.
+**Status:** FIXED on `pedro/devel` (see [`pedro_notes/defects/concept-explicit-generic-callee.md`](../defects/concept-explicit-generic-callee.md) and `tests/concepts/tconcept_explicit_generic_callee.nim`). Original diagnosis preserved below:
 
 Original: [typedesc-callback/repro.nim](repros/typedesc-callback/repro.nim). Forced diagnostic: [typedesc_forced.nim](repros/investigation/typedesc_forced.nim). Reduced forms: [typedesc_forms.nim](repros/investigation/typedesc_forms.nim).
 

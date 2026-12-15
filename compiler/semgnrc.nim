@@ -438,6 +438,27 @@ proc semGenericStmt(c: PContext, n: PNode,
     elif fn.kind == nkDotExpr:
       result[0] = fuzzyLookup(c, fn, flags, ctx, mixinContext, inCall = true)
       first = 1
+    elif fn.kind == nkBracketExpr and withinConcept in flags:
+      # Preserve the explicit generic callee while binding concept-local
+      # symbols in its generic arguments and resolving an in-scope head
+      # (leaving unresolved heads deferred for late/mixed-in lookup).
+      if fn.len > 0:
+        let head = fn[0]
+        let hs = qualifiedLookUp(c, head, {})
+        if hs != nil:
+          if hs.kind in {skProc, skFunc, skMethod, skIterator, skConverter, skTemplate, skMacro}:
+            incl(hs.flagsImpl, sfUsed)
+            let whichChoice = if hs.id in ctx.toBind: scClosed
+                              elif hs.isMixedIn: scForceOpen
+                              else: scOpen
+            fn[0] = symChoice(c, head, hs, whichChoice)
+          else:
+            fn[0] = semGenericStmt(c, head, flags, ctx)
+        elif head.kind == nkDotExpr:
+          fn[0] = fuzzyLookup(c, head, flags, ctx, mixinContext, inCall = true)
+      for i in 1..<fn.len:
+        fn[i] = semGenericStmt(c, fn[i], flags, ctx)
+      first = 1
     # Consider 'when declared(globalsSlot): ThreadVarSetValue(globalsSlot, ...)'
     # in threads.nim: the subtle preprocessing here binds 'globalsSlot' which
     # is not exported and yet the generic 'threadProcWrapper' works correctly.

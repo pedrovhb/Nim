@@ -40,6 +40,7 @@ and focused regression. Original November 10 investigation records remain under
 | Expression concepts retain cached layout across candidate matches | [Concept layout cache](concept-layout-cache.md) | Benchmark v2 audit (NIM-Q06) |
 | Explicit concrete generic arguments to expression concepts wrap in `typedesc` | [Explicit generic concept param](concept-explicit-generic-param.md) | Benchmark v2 audit (NIM-Q07) |
 | Declaration concepts ignore directional mode modifiers, `sink`/`lent Self`, and effect/purity contracts | [Declaration concept contracts](concept-decl-contracts.md) | Benchmark v2 audit (NIM-Q05) |
+| Expression concepts skip concept-local type arguments in explicit generic callees (`helper[T](...)`) | [Explicit generic concept callee](concept-explicit-generic-callee.md) | Benchmark v2 audit (`expression-binding.md` #2) |
 
 Use `git log --oneline -- pedro_notes/defects/<name>.md` to find the exact local
 fix and subsequent validation updates. Changes that only record validation or
