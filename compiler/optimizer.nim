@@ -27,7 +27,9 @@ import std/[strutils, intsets, tables]
 # argument, and removing the reset itself isn't always legal. Check the
 # lowered scope, before optimization, only for locations with an error hook.
 type
-  BuiltinDefects* = TableRef[pointer, seq[PType]]
+  BuiltinDefects* = ref object
+    checks: Table[pointer, seq[PType]] # by lowered node
+    base: PType # `Defect`, which a `raises` list never mentions
   State = enum
     unreachable, empty, live, escaped # join with max: one live path needs cleanup
   Slot = object
@@ -99,14 +101,14 @@ proc builtinDefects*(g: ModuleGraph; body: PNode; options: TOptions): BuiltinDef
   # Codegen inserts these checks around expressions. Neither the callee's
   # effects nor canRaise(fn) describes them. Resolve options in lexical order
   # once, before walking individual scopes, loop back edges and finally paths.
-  let defects = newTable[pointer, seq[PType]]()
+  let defects = BuiltinDefects(base: sysTypeFromName(g, body.info, "Defect"))
   var opts = options
   var stack: seq[TOptions]
   var uncheckedAssign = false
 
   proc visit(n: PNode) =
     template raises(name: string) =
-      defects.mgetOrPut(cast[pointer](n), @[]).add sysTypeFromName(g, n.info, name)
+      defects.checks.mgetOrPut(cast[pointer](n), @[]).add sysTypeFromName(g, n.info, name)
     case n.kind
     of nkPragma:
       for i, p in n:
@@ -196,7 +198,7 @@ proc addExit(exits: var seq[Exit]; path: Exit) =
       return
   exits.add path
 
-proc addRaises(exits: var seq[Exit]; fn: PNode; state: State) =
+proc addRaises(exits: var seq[Exit]; fn: PNode; state: State; defect: PType) =
   # As in ccgcalls.canRaiseDisp, the runtime helpers inserted by lowering
   # (notably raiseDefect in a bare except) don't propagate an exception.
   if fn.kind == nkSym and fn.sym.magic == mNone:
@@ -213,13 +215,17 @@ proc addRaises(exits: var seq[Exit]; fn: PNode; state: State) =
             effects[exceptionEffects].len > 0:
           for exc in effects[exceptionEffects]:
             exits.addExit Exit(kind: nkRaiseStmt, state: state, exception: exc.typ)
+          # Defects are deliberately omitted from `raises` (see
+          # sempass2.addRaiseEffect). A handler for the listed exceptions
+          # doesn't catch them.
+          exits.addExit Exit(kind: nkRaiseStmt, state: state, exception: defect)
           return
     exits.addExit Exit(kind: nkRaiseStmt, state: state)
-  elif fn.kind == nkSym and fn.sym.kind in routineKinds and fn.sym.magic == mNone:
-    # Defects are deliberately omitted from `raises`. Only sfNeverRaises
-    # rules out a Defect in a routine with an empty exception list. This
-    # includes generated hooks with an object assignment check (#7002).
-    exits.addExit Exit(kind: nkRaiseStmt, state: state)
+  elif fn.kind != nkSym or fn.sym.magic == mNone:
+    # Only sfNeverRaises rules out a Defect behind an empty exception list.
+    # This includes generated hooks with an object assignment check (#7002)
+    # and any value of a procedure type, whose target is unknown here.
+    exits.addExit Exit(kind: nkRaiseStmt, state: state, exception: defect)
 
 proc handlerInput(paths: var seq[Exit]; branch: PNode): State =
   # An exception known only by a base class may take a more specific
@@ -277,7 +283,7 @@ proc track(slot: Slot; n: PNode; input: State; exits: var seq[Exit]): State =
     elif n.len == 2 and n[0].kind == nkSym and
         (magic in {mWasMoved, mMove} or n[0].sym == slot.wasMoved) and
         n[1].skipHiddenAddr.kind == nkSym and n[1].skipHiddenAddr.sym == slot.sym:
-      exits.addRaises(n[0], result)
+      exits.addRaises(n[0], result, slot.defects.base)
       if result != escaped: result = empty
     else:
       let t = if n[0].typ != nil: n[0].typ.skipTypes(abstractInst) else: nil
@@ -305,7 +311,7 @@ proc track(slot: Slot; n: PNode; input: State; exits: var seq[Exit]): State =
           if t[i].kind == tyVar and getRoot(n[i]) == slot.sym:
             writes = true
       if writes and result != unreachable: result = max(result, live)
-      exits.addRaises(n[0], result)
+      exits.addRaises(n[0], result, slot.defects.base)
   of nkAsgn, nkFastAsgn, nkSinkAsgn:
     # Evaluating the address (including index and field checks) precedes
     # the RHS. Only a completed store gives the destination a new value.
@@ -391,12 +397,16 @@ proc track(slot: Slot; n: PNode; input: State; exits: var seq[Exit]): State =
     step(n[1][0]) # same `when nimvm` branch as destructor injection
   of nkPragmaBlock:
     step(n.lastSon)
+  of nkObjConstr:
+    # The type can be an unresolved generic application such as `Option[T]`,
+    # which has the shape of a call without a callee to consult.
+    for i in 1..<n.len: step(n[i])
   else:
     for child in n: step(child)
 
   # A check runs after evaluating its operands. Keep empty paths too:
   # a checked later argument can interrupt a pending sink transfer.
-  for exc in slot.defects.getOrDefault(cast[pointer](n)):
+  for exc in slot.defects.checks.getOrDefault(cast[pointer](n)):
     exits.addExit Exit(kind: nkRaiseStmt, state: result, exception: exc)
 
 proc needsDestroy*(body: PNode; sym, wasMoved: PSym; defects: BuiltinDefects): bool =

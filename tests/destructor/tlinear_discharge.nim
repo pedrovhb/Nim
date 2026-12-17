@@ -37,9 +37,15 @@ proc caught(cond: bool) =
   var l: LinearTicket
   try:
     discard risky(cond)
-  except ValueError:
+  except ValueError, Defect: # `raises` never lists a Defect
     discard
   discard redeem(l)
+
+proc callback(cb: proc() {.raises: [].}): int =
+  var l = LinearTicket(id: 4)
+  try: cb()
+  except Defect: discard
+  result = redeem(l)
 
 proc probe(t: sink LinearTicket, cond: bool) =
   # The expression doesn't own the enclosing procedure's sink parameter.
@@ -79,6 +85,18 @@ proc probe(t: sink LinearTicket, cond: bool) =
     ))
     doAssert not compiles((
       var l = LinearTicket()
+      try: discard risky(cond)
+      except ValueError: discard
+      discard redeem(l)
+    ))
+    doAssert compiles((
+      var l = LinearTicket()
+      try: discard risky(cond)
+      except CatchableError, Defect: discard
+      discard redeem(l)
+    ))
+    doAssert not compiles((
+      var l = LinearTicket()
       while cond:
         wasMoved(l)
         break
@@ -100,6 +118,8 @@ proc probe(t: sink LinearTicket, cond: bool) =
   wasMoved(t)
 
 main()
+doAssert callback(proc() = discard) == 4
+doAssert callback(proc() = raise newException(Defect, "not in raises")) == 4
 for cond in [true, false]:
   branches(cond)
   caught(cond)

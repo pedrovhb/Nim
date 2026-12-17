@@ -63,6 +63,30 @@ proc beforeDefect() =
   fail()
   discard redeem(l)
 
+proc listed(d: int): int {.raises: [ValueError].} =
+  if d < 0: raise newException(ValueError, "negative")
+  result = 10 div d
+
+proc listedOnly(d: int) =
+  var l = LinearTicket() #[tt.Error
+      ^ '=destroy' is not available for type <LinearTicket>; routine: listedOnly; LinearTicket must be redeemed]#
+  try: discard listed(d)
+  except ValueError: discard
+  discard redeem(l)
+
+proc indirect(cb: proc() {.raises: [].}) =
+  var l = LinearTicket() #[tt.Error
+      ^ '=destroy' is not available for type <LinearTicket>; routine: indirect; LinearTicket must be redeemed]#
+  cb()
+  discard redeem(l)
+
+proc indirectListed(cb: proc() {.raises: [ValueError].}) =
+  var l = LinearTicket() #[tt.Error
+      ^ '=destroy' is not available for type <LinearTicket>; routine: indirectListed; LinearTicket must be redeemed]#
+  try: cb()
+  except ValueError: discard
+  discard redeem(l)
+
 unused()
 partial(true)
 earlyReturn(false)
@@ -73,3 +97,6 @@ partialSink(LinearTicket(), true)
 onlyField(LinearTicket())
 doubleUse()
 beforeDefect()
+listedOnly(0)
+indirect(fail)
+indirectListed(proc() {.raises: [ValueError].} = discard)
