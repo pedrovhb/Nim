@@ -62,13 +62,33 @@ jobs:
           archives=(nim-linux-x64.tar.xz nim-linux-arm64.tar.xz)
           notes="Linux x86-64 and ARM64 toolchains from $GITHUB_SHA. [Installation and VM embedding]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/tools/pedro_release/README.md)"
 
+          # Create lightweight tags explicitly. A failed release request can
+          # leave a tag behind, so check the exact ref before retrying.
+          ensure_tag() {
+            local name=$1 current
+            current=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$name" \
+              --jq ".[] | select(.ref == \"refs/tags/$name\") | .object.sha")
+            if [[ -z $current ]]; then
+              gh api --method POST "repos/$GH_REPO/git/refs" \
+                -f ref="refs/tags/$name" -f sha="$GITHUB_SHA" --silent
+            elif [[ $current != "$GITHUB_SHA" ]]; then
+              if [[ $name != pedro-nightly ]]; then
+                echo "Unexpected commit $current for $name" >&2
+                exit 1
+              fi
+              gh api --method PATCH "repos/$GH_REPO/git/refs/tags/pedro-nightly" \
+                -f sha="$GITHUB_SHA" -F force=true --silent
+            fi
+          }
+
           # A retry must keep both releases on the original build's bytes.
+          ensure_tag "$tag"
           if gh release view "$tag" --json id >/dev/null; then
             gh release download "$tag" --clobber
             sha256sum "${archives[@]}" | diff -u SHA256SUMS -
           else
             sha256sum "${archives[@]}" > SHA256SUMS
-            gh release create "$tag" --target "$GITHUB_SHA" --prerelease \
+            gh release create "$tag" --verify-tag --prerelease \
               --title "Nim pedro/devel ${GITHUB_SHA:0:12}" --notes "$notes" \
               "${archives[@]}" SHA256SUMS
           fi
@@ -81,11 +101,11 @@ jobs:
           if gh release view pedro-nightly --json id >/dev/null; then
             gh release upload pedro-nightly "${archives[@]}" --clobber
             gh release upload pedro-nightly SHA256SUMS --clobber
-            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/pedro-nightly" \
-              -f sha="$GITHUB_SHA" -F force=true --silent
+            ensure_tag pedro-nightly
             gh release edit pedro-nightly --notes "$notes"
           else
-            gh release create pedro-nightly --target "$GITHUB_SHA" --prerelease \
+            ensure_tag pedro-nightly
+            gh release create pedro-nightly --verify-tag --prerelease \
               --title "Nim pedro/devel nightly" --notes "$notes" \
               "${archives[@]}" SHA256SUMS
           fi
