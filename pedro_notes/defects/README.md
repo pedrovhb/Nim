@@ -48,6 +48,7 @@ and focused regression. Original November 10 investigation records remain under
 | Nested `compiles` can reuse a failed generic instantiation | [Generic procedure cache](compiles-proc-cache.md) (`94c6403b1`) | Upstream generic cache review |
 | The VM rejects indexing through a matched expression concept | [VM concept indexing](vm-concept-indexing.md) (`063ee9765`) | Runtime VM lab sequence indexing probe |
 | An unavailable destructor rejects a fully consumed local or sink parameter | [Linear value discharge](linear-discharge.md) (`a3c6622eb`) | Move-only hook diagnostics and scope cleanup |
+| `nim doc` crashes on an inlined iterator's unchecked example | [Runnable examples in `compiles`](runnable-examples-compiles.md) (`7398449c8`) | Documentation CI while indexing `rst.nim` |
 
 Use `git log --oneline -- pedro_notes/defects/<name>.md` to find the exact local
 fix and subsequent validation updates. Changes that only record validation or

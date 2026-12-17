@@ -252,6 +252,7 @@ lists the stage hashes and the category and focused test results.
 | `94c6403b1` | Remove speculative generic procedures from all lookup indexes after `compiles` | [Generic procedure cache](pedro_notes/defects/compiles-proc-cache.md) |
 | `063ee9765` | Index the concrete container matched by an expression concept in the VM | [VM concept indexing](pedro_notes/defects/vm-concept-indexing.md) |
 | `a3c6622eb` | Accept linear values consumed on every scope exit | [Linear value discharge](pedro_notes/defects/linear-discharge.md) |
+| `7398449c8` | Keep documentation examples out of lowered `compiles` probes | [Runnable examples in `nim doc`](pedro_notes/defects/runnable-examples-compiles.md) |
 
 The first six commits preserve the earlier prepared changes, each with a focused
 defect note. `047bd0a72` separately preserves the original research and establishes
