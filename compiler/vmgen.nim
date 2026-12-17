@@ -1129,7 +1129,7 @@ proc genCheckedObjAccessAux(c: PCtx; n: PNode): Loc =
 
 proc genIndexLoc(c: PCtx; n: PNode; write: bool): Loc =
   result = default(Loc)
-  let arrType = exprType(n[0]).skipTypes(abstractVarRange+{tyOwned}-{tyTypeDesc})
+  let arrType = exprType(n[0]).skipTypes(abstractVarRange+tyUserTypeClasses-{tyTypeDesc})
   case arrType.kind
   of tyTuple:
     result = genLoc(c, n[0])
