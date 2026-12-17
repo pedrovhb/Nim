@@ -86,3 +86,9 @@ Overwriting an existing value, abandoning a temporary and destroying a global re
 An explicitly exposed address can permit writes through aliases, so this analysis conservatively retains the obligation.
 It relies on the compiler's available call effects and trusts explicit `move` and `wasMoved` operations.
 It does not enforce a general prohibition on reading a moved-from slot.
+
+Direct `wasMoved(x)` and `` `=wasMoved`(x) `` are intentional escape hatches, including from a module other than the type's definition.
+The compiler treats them as an explicit discharge without calling `=destroy` or `redeem`.
+Consequently, `{.error.}` on `=destroy` prevents accidental drops but cannot enforce `redeem` as the only way to consume a value.
+Code that requires `redeem` for an external obligation must keep that obligation in an API or runtime protocol rather than relying solely on the destructor pragma.
+`tests/destructor/tlinear_public_escape.nim` records this cross-module contract for both calls and verifies that an ordinary undisposed value still fails `compiles`.
