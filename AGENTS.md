@@ -6,6 +6,12 @@ tracking branch. Use this checkout for compiler development. Existing historical
 PR branches and linked worktrees preserve earlier preparations; do not create
 additional checkouts or worktrees for new work.
 
+Before rebuilding Nim on Linux x86-64 or ARM64, check whether an existing compiler or a [prebuilt release](https://github.com/pedrovhb/Nim/releases/tag/pedro-nightly) covers the task.
+For revision-sensitive work, look for `pedro-<full commit SHA>` and verify the archive's `REVISION` before use.
+Keep the bundled compiler, sources and standard library together.
+Rebuild when testing local compiler changes or when no release matches the required revision or flags.
+See [installation and VM embedding](tools/pedro_release/README.md).
+
 Keep one defect fix per commit. Include the implementation, focused regression,
 and a document under `pedro_notes/defects/` in that commit. Record the symptom,
 reproducer, expected and observed behavior, cause, change, validation, and limits.

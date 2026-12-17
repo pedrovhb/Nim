@@ -6,6 +6,15 @@ This repository contains the Nim compiler, Nim's stdlib, tools, and documentatio
 For more information about Nim, including downloads and documentation for
 the latest release, check out [Nim's website][nim-site] or [bleeding edge docs](https://nim-lang.github.io/Nim/).
 
+## Prebuilt Linux toolchains for Pedro's fork
+
+On Linux x86-64 and ARM64, you can use [the latest successful `pedro/devel` build](https://github.com/pedrovhb/Nim/releases/tag/pedro-nightly) without bootstrapping Nim.
+Each archive includes the compiler, Nimble, matching compiler sources and standard library, static libffi and a runnable VM embedding example.
+See [installation and VM embedding](tools/pedro_release/README.md) for checksum verification and setup.
+
+For a specific revision, look for `pedro-<full commit SHA>` in [the fork's releases](https://github.com/pedrovhb/Nim/releases) and check the archive's `REVISION` file.
+Build from source to test unpublished compiler changes.
+
 ## Community
 
 [![Join the IRC chat][badge-nim-irc]][nim-irc]
