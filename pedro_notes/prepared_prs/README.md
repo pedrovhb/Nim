@@ -1,5 +1,12 @@
 # Prepared Nim and Nimble PR branches — 10 November 2026
 
+The six Nim changes are integrated into `pedro/devel`.
+Their original branch names and worktree paths below are historical.
+Use the [exported patches](#commits-and-review-files) to inspect the original diffs.
+The Nimble worktree belongs to a separate repository.
+
+## Original preparation
+
 Seven independent PR branches are prepared across two rounds. The latest [Nim implementation round](nim-code-round2.md) adds VM process-argument forwarding and pending-channel-message destruction. The first round supplied the static-inference guards, Nimble offline fix and three documentation corrections. Substantial compiler representation and language-policy work remains deferred.
 
 Each selected change has its own independent branch and worktree. The linked notes contain the proposed title, complete suggested PR description, scope, validation and review evidence. Investigation notes are kept out of the upstream commits.

@@ -12,7 +12,7 @@ On 13 November 2026 the upstream branch was fetched and fast-forwarded from
 **`b27dcb4f70883978e984e427cc24b64eeb7c875f`**, tag **`v2.4.2`**.
 That is 12 upstream commits. The maintained branch starts at this base and
 assembles the earlier individually prepared patches with their defect documents.
-The original branches remain available as historical contribution preparations.
+The [preparation archive](pedro_notes/prepared_prs/README.md) preserves the original patches and validation records.
 
 The initial ownership continuation checked the remote at 00:43 UTC on
 14 November 2026 and still found that head. A later check at 15:24 in
@@ -44,7 +44,7 @@ The [refresh record](pedro_notes/validation/2026-12-13-upstream-refresh.md) cove
 The fork maintains [constructor assignment protection](pedro_notes/defects/constructor-assignment.md) separately after upstream reverted #26728.
 
 The personal remote `origin` points to [pedrovhb/Nim](https://github.com/pedrovhb/Nim).
-The maintained branch tracks `origin/pedro/devel`.
+The maintained branch tracks `origin/pedro/devel`, the fork's default branch.
 
 ## Defects and history
 

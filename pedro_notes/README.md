@@ -16,7 +16,8 @@ status matrix, unlocked patterns, and remaining open items.
 
 This packet records the initial investigation of reports under `/bprojs/nim_agent_guides/defects/` against the requested source checkout `/bprojs/nim_repo/`. It contains source traces, reduced programs, successful controls, observed outputs, fix considerations, compatibility risks and proposed contribution boundaries. **The initial round applied no fixes and made no upstream submissions.**
 
-The subsequent minimal-fix round is indexed in [prepared_prs/README.md](prepared_prs/README.md), with independent PR branches, validation and complete suggested descriptions. The investigation findings below describe their original baseline; prepared patches live in the separate worktrees listed in that index.
+The [preparation archive](prepared_prs/README.md) contains the exported patches, validation and suggested PR descriptions from the subsequent minimal-fix round.
+The investigation findings below describe their original baseline.
 
 ## Start here
 

@@ -2,9 +2,9 @@
 
 The canonical checkout is `/bprojs/nim_repo`, branch `pedro/devel`. The `upstream`
 remote is `https://github.com/nim-lang/nim`; local `devel` is the clean upstream
-tracking branch. Use this checkout for compiler development. Existing historical
-PR branches and linked worktrees preserve earlier preparations; do not create
-additional checkouts or worktrees for new work.
+tracking branch. Use this checkout for compiler development.
+Find the original PR patches in [the preparation archive](pedro_notes/prepared_prs/README.md).
+Do not create additional checkouts or worktrees for new work.
 
 Before rebuilding Nim on Linux x86-64 or ARM64, check whether an existing compiler or a [prebuilt release](https://github.com/pedrovhb/Nim/releases/tag/pedro-nightly) covers the task.
 For revision-sensitive work, look for `pedro-<full commit SHA>` and verify the archive's `REVISION` before use.
