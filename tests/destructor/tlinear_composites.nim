@@ -20,6 +20,18 @@ var redeemed: int
 proc `=destroy`(w: var AutoRedeem) =
   redeemed = redeem(move(w.t))
 
+proc take(w: sink Wrap, n: int): int =
+  result = redeem(unwrap(w)) + n
+
+proc wrapped(d: Positive): int =
+  var t = LinearTicket(id: 1)
+  result = take(Wrap(t: t), 10 div d)
+
+proc wrappedLater(d: int): int =
+  let n = 10 div d # fails before the ticket exists
+  var t = LinearTicket(id: 1)
+  result = take(Wrap(t: t), n)
+
 proc probe() =
   # Keep the probes local so p.a can be moved into redeem.
   static:
@@ -50,4 +62,6 @@ proc probe() =
   var a = AutoRedeem(t: LinearTicket(id: 43))
 
 probe()
+doAssert wrapped(5) == 3
+doAssert wrappedLater(2) == 6
 doAssert redeemed == 43

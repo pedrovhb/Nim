@@ -248,6 +248,28 @@ proc handlerInput(paths: var seq[Exit]; branch: PNode): State =
     if caught or possible: result = max(result, path.state)
     if caught: paths.del i
 
+proc owns(t, part: PType; seen: var IntSet): bool =
+  ## Whether a value of type `t` stores a `part` by value, so that an
+  ## argument of type `t` can carry a moved `part` to a sink parameter.
+  let t = t.skipTypes({tyGenericInst, tyAlias, tySink, tyDistinct})
+  if sameType(t, part): return true
+  case t.kind
+  of tyTuple, tyArray, tySequence:
+    for elem in t.kids:
+      if owns(elem, part, seen): return true
+    result = false
+  of tyObject:
+    if seen.containsOrIncl(t.id): return false
+    proc fields(n: PNode; part: PType; seen: var IntSet): bool =
+      if n.kind == nkSym: return owns(n.sym.typ, part, seen)
+      result = false
+      for child in n:
+        if fields(child, part, seen): return true
+    result = (t.baseClass != nil and owns(t.baseClass, part, seen)) or
+      (t.n != nil and fields(t.n, part, seen))
+  else:
+    result = false
+
 proc isFalse(n: PNode): bool =
   n.kind == nkSym and n.sym.kind == skEnumField and n.sym.position == 0 or
     n.kind == nkIntLit and n.intVal == 0
@@ -303,9 +325,11 @@ proc track(slot: Slot; n: PNode; input: State; exits: var seq[Exit]): State =
         else:
           step(n[i])
         if i > 0 and i < params:
-          if before == live and result == empty and isSinkTypeForParam(t[i]) and
-              sameType(t[i].skipTypes({tySink}), slot.sym.typ.skipTypes({tySink})):
-            pendingSink = true
+          if before == live and result == empty and isSinkTypeForParam(t[i]):
+            # A constructor or a nested call can wrap the moved value.
+            var seen = initIntSet()
+            if owns(t[i], slot.sym.typ.skipTypes({tySink}), seen):
+              pendingSink = true
           # Mutating magics such as `inc` don't wrap var arguments in
           # nkHiddenAddr. Check the formal after evaluating all arguments.
           if t[i].kind == tyVar and getRoot(n[i]) == slot.sym:

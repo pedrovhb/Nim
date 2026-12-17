@@ -31,9 +31,28 @@ proc dropHolder() =
   var h = Holder(hasTicket: true, t: LinearTicket()) #[tt.Error
       ^ '=destroy' is not available for type <Holder>; routine: dropHolder; LinearTicket must be redeemed]#
 
+proc take(w: sink Wrap, n: int) =
+  var w = w
+  discard redeem(move(w.t))
+  wasMoved(w)
+
+proc wrap(t: sink LinearTicket): Wrap = Wrap(t: t)
+
+proc pendingWrap(d: int) =
+  var t = LinearTicket(id: 1) #[tt.Error
+      ^ '=destroy' is not available for type <LinearTicket>; routine: pendingWrap; LinearTicket must be redeemed]#
+  take(Wrap(t: t), 10 div d)
+
+proc pendingResult(d: int) =
+  var t = LinearTicket(id: 1) #[tt.Error
+      ^ '=destroy' is not available for type <LinearTicket>; routine: pendingResult; LinearTicket must be redeemed]#
+  take(wrap(t), 10 div d)
+
 dropWrap()
 dropSecond()
 dropTuple()
 dropArray()
 dropOption()
 dropHolder()
+pendingWrap(0)
+pendingResult(0)
