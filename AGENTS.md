@@ -24,8 +24,12 @@ patched results. Prefer Nim/NimScript for reusable project tooling. Keep generat
 products in ignored build directories. Use the repository's test conventions.
 
 Use native Astra delegates. Coordinate non-overlapping file ownership in this
-shared checkout; the coordinator owns Git branch changes, staging, and commits.
-Do not rewrite historical branch tips or publish changes unless the user asks.
+shared checkout; the coordinator owns Git branch changes, staging, commits, and pushes.
+Do not rewrite historical branch tips unless the user asks.
+
+Unless the user requests otherwise, integrate completed, verified work into `pedro/devel`, push it to `origin/pedro/devel`, and verify the remote tip.
+Do not leave finished work on an isolated branch or only in local commits.
+If push authorization is missing, ask for it before reporting the task complete.
 
 The guide repository's pinned source remains a historical comparison toolchain.
 Do not overwrite it or unrelated in-progress guide work. The runtime lab is
