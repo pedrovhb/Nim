@@ -1,3 +1,12 @@
+[tasks.build]
+description = "Build and smoke-test bin/nim-local"
+usage = 'arg "[tests]" var=#true help="Testament files or categories to run after the build, e.g. tests/destructor/tlinear_discharge.nim compiles"'
+quiet = true
+run = '''
+if [ -x bin/nim ]; then bootstrap=bin/nim; else bootstrap=nim; fi
+exec "$bootstrap" e --hints:off --skipUserCfg --skipParentCfg --noNimblePath tools/pedro_build.nims{% for test in usage.tests %} {{ test | quote }}{% endfor %}
+'''
+
 [tasks.offline-archive]
 description = "Package the committed Nim sources and dependencies for an offline build"
 run = "bash tools/package_offline.sh"

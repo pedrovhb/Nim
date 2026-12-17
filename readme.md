@@ -13,7 +13,8 @@ Each archive includes the compiler, Nimble, matching compiler sources and standa
 See [installation and VM embedding](tools/pedro_release/README.md) for checksum verification and setup.
 
 For a specific revision, look for `pedro-<full commit SHA>` in [the fork's releases](https://github.com/pedrovhb/Nim/releases) and check the archive's `REVISION` file.
-Build from source to test unpublished compiler changes.
+For unpublished compiler changes, run `mise run build` in a [prepared checkout](FORK.md#local-checkout) and use `bin/nim-local`.
+Add test files or category names to run them with the new compiler, for example `mise run build tests/destructor/tlinear_discharge.nim compiles`.
 
 ## Community
 

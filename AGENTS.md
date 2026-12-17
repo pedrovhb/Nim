@@ -12,6 +12,11 @@ Keep the bundled compiler, sources and standard library together.
 Rebuild when testing local compiler changes or when no release matches the required revision or flags.
 See [installation and VM embedding](tools/pedro_release/README.md).
 
+For local compiler changes, run `mise run build` and use `bin/nim-local` for verification.
+Pass test files or category names to the same command, for example `mise run build tests/destructor/tlinear_discharge.nim compiles`.
+The task runs two release stages and a smoke test, keeps logs in `build/pedro-local/`, and preserves `bin/nim`.
+See [local builds](FORK.md#local-checkout) for prerequisites and scope.
+
 Keep one defect fix per commit. Include the implementation, focused regression,
 and a document under `pedro_notes/defects/` in that commit. Record the symptom,
 reproducer, expected and observed behavior, cause, change, validation, and limits.

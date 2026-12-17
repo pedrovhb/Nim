@@ -140,31 +140,35 @@ Running `tools/pedro_release/build.sh` in a development checkout would replace `
 
 ### Local checkout
 
+Run `mise run build` to build and smoke-test **`bin/nim-local`**.
+The [NimScript task](tools/pedro_build.nims) uses `bin/nim` as its bootstrap when present and falls back to `nim` on `PATH`.
+It leaves the bootstrap, your installed tools and the upstream comparison compiler `bin/nim-upstream` in place.
+
+```sh
+mise run build
+bin/nim-local --version
+```
+
+Pass one or more test files or category names to build and run Testament with the same candidate.
+
+```sh
+mise run build tests/destructor/tlinear_discharge.nim tests/destructor/tlinear_leaks.nim
+mise run build destructor compiles
+```
+
+The task expects a compatible Nim compiler, a native C toolchain and the `dist/checksums` and `dist/nimony` dependencies pinned by `koch.nim`.
+The maintained checkout already has these dependencies.
+On a fresh checkout, `nix build --no-link` builds the [Nix package](#nixos) with its own bootstrap and dependencies in the Nix store.
+
+The first release build compiles the working tree and the second uses that compiler to rebuild itself.
+Both use ORC, the checkout's `lib`, separate Nim caches, and eight parallel C compilation jobs.
+The smoke test runs `nim check` and compiles and runs a small program to verify standard library discovery.
+Build commands, output and test logs are in `build/pedro-local/`.
+For the packaged toolchain with static libffi, use a [Linux binary release](#linux-binary-releases).
+
 Run `mise run offline-archive` to create `nim-offline-<commit>.tar.gz` in the checkout.
 The task packages the current Git commit and fetches its pinned bootstrap and tool sources.
 See `OFFLINE-BUILD.md` inside the archive for the destination machine's prerequisites and build commands.
-
-The canonical executable is **`/bprojs/nim_repo/bin/nim`**. It is a release
-Nim 2.4.3 compiler built from the maintained source, with this checkout's matching
-standard library and normal configuration discovery. The clean upstream
-comparison executable is `bin/nim-upstream`. Build products are ignored.
-
-From the checkout, rebuild with an existing compatible compiler. Two stages
-ensure that the compiler's own native code is emitted using the ownership
-corrections, as well as containing the corrected lowering implementation:
-
-```sh
-bin/nim c -d:release --mm:orc --skipUserCfg --skipParentCfg --noNimblePath \
-  --parallelBuild:8 --lib:lib \
-  --nimcache:pedro_notes/.build/fork/stage1-cache \
-  --out:bin/nim-stage1 compiler/nim.nim
-bin/nim-stage1 c -d:release --mm:orc --skipUserCfg --skipParentCfg --noNimblePath \
-  --parallelBuild:8 --lib:lib \
-  --nimcache:pedro_notes/.build/fork/stage2-cache \
-  --out:bin/nim-next compiler/nim.nim
-mv bin/nim-next bin/nim
-bin/nim --version
-```
 
 `dist/checksums` links to the guide toolchain's source, which matches the pin in
 `koch.nim`. `dist/nimony` is an independent clone at `NimonyStableCommit`
