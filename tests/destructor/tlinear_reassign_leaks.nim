@@ -27,6 +27,19 @@ proc overwriteCall() =
   ^ '=destroy' is not available for type <LinearTicket>; routine: overwriteCall; LinearTicket must be redeemed]#
   discard redeem(l)
 
+proc overwriteLoop() =
+  var t = LinearTicket()
+  discard redeem(t)
+  var done = false
+  while true:
+    var fresh = LinearTicket(id: ord(done))
+    t = move(fresh) #[tt.Error
+    ^ '=destroy' is not available for type <LinearTicket>; routine: overwriteLoop; LinearTicket must be redeemed]#
+    if done: break
+    done = true
+  discard redeem(t)
+
 overwriteLive()
 overwriteMaybe(true)
 overwriteCall()
+overwriteLoop()

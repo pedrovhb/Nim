@@ -52,6 +52,17 @@ proc lastRead() =
   l = other
   doAssert redeem(l) == 13
 
+proc transferLoop() =
+  var t = LinearTicket()
+  discard redeem(t)
+  var done = false
+  while true:
+    var fresh = LinearTicket(id: ord(done))
+    t = move(fresh)
+    doAssert redeem(t) == ord(done)
+    if done: break
+    done = true
+
 static:
   doAssert compiles((proc() =
     var l = LinearTicket(id: 1)
@@ -78,6 +89,17 @@ static:
     discard redeem(other)
     discard redeem(l)
   ))
+  doAssert not compiles((proc() =
+    var t = LinearTicket()
+    discard redeem(t)
+    var done = false
+    while true:
+      var fresh = LinearTicket(id: ord(done))
+      t = move(fresh)
+      if done: break
+      done = true
+    discard redeem(t)
+  ))
 
 reused()
 both(true)
@@ -87,3 +109,4 @@ fromCall()
 rhsDischarges()
 transfer()
 lastRead()
+transferLoop()

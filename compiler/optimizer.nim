@@ -254,6 +254,10 @@ proc track(slot: Slot; n: PNode; input: State; exits: var seq[Exit]): State =
     let state = if slot.probeAfterRhs: slot.track(n[^1], input, exits)
                 else: input
     slot.probeState[] = max(slot.probeState[], state)
+    # The generated sink becomes a first write. Record its precondition
+    # above, but carry the new value around any loop back edge. A separate
+    # pre-overwrite destructor already has an assignment following it.
+    if slot.probeAfterRhs and state != unreachable: return max(state, live)
     return state
   result = input
   template step(child: PNode) =
