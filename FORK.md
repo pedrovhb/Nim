@@ -123,6 +123,18 @@ Nimble discovers `nim` on `PATH` and has the packaged compiler as a fallback.
 A project can select its own compiler through its Nimble lock file.
 Use `nimble --useSystemNim build` to build with the compiler on `PATH` even when the project locks Nim.
 
+### Linux binary releases
+
+Pushes to `pedrovhb/Nim` on `pedro/devel` run [the Linux release workflow](.github/workflows/pedro_release.yml).
+Both native builds must pass the [unpacked toolchain check](tools/pedro_release/check.sh) before publication.
+Each successful push gets a `pedro-<full commit SHA>` prerelease with x86-64 and ARM64 archives and `SHA256SUMS`.
+Only the current branch head updates [pedro-nightly](https://github.com/pedrovhb/Nim/releases/tag/pedro-nightly).
+Use a commit release for a fixed set of assets, since the nightly files are replaced individually.
+
+See [installation and VM embedding](tools/pedro_release/README.md) for the bundled host example and compiler options.
+The workflow uses `koch boot` and `koch tools` in a fresh runner checkout.
+Running `tools/pedro_release/build.sh` in a development checkout would replace `bin/nim` and update dependency checkouts.
+
 ### Local checkout
 
 Run `mise run offline-archive` to create `nim-offline-<commit>.tar.gz` in the checkout.

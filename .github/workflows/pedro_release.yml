@@ -1,0 +1,91 @@
+name: Pedro's Linux toolchain
+
+on:
+  push:
+    branches: [pedro/devel]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'pedrovhb/Nim' && github.ref == 'refs/heads/pedro/devel' && !github.event.deleted
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bootstrap Nim and build the tools
+        run: bash tools/pedro_release/build.sh
+      - name: Package and test the relocated toolchain
+        run: |
+          bash tools/pedro_release/package.sh
+          bash tools/pedro_release/check.sh build/nim-linux-${{ matrix.arch }}.tar.xz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: build/nim-linux-${{ matrix.arch }}.tar.xz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: pedro-linux-releases
+      queue: max
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: linux-*
+          merge-multiple: true
+      - name: Publish the commit and advance nightly for the branch head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -u
+          tag="pedro-$GITHUB_SHA"
+          archives=(nim-linux-x64.tar.xz nim-linux-arm64.tar.xz)
+          notes="Linux x86-64 and ARM64 toolchains from $GITHUB_SHA. [Installation and VM embedding]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/tools/pedro_release/README.md)"
+
+          # A retry must keep both releases on the original build's bytes.
+          if gh release view "$tag" --json id >/dev/null; then
+            gh release download "$tag" --clobber
+            sha256sum "${archives[@]}" | diff -u SHA256SUMS -
+          else
+            sha256sum "${archives[@]}" > SHA256SUMS
+            gh release create "$tag" --target "$GITHUB_SHA" --prerelease \
+              --title "Nim pedro/devel ${GITHUB_SHA:0:12}" --notes "$notes" \
+              "${archives[@]}" SHA256SUMS
+          fi
+
+          head=$(gh api "repos/$GH_REPO/git/ref/heads/pedro/devel" --jq .object.sha)
+          if [[ $head != "$GITHUB_SHA" ]]; then
+            echo "Branch moved to $head. Leaving nightly unchanged."
+            exit 0
+          fi
+          if gh release view pedro-nightly --json id >/dev/null; then
+            gh release upload pedro-nightly "${archives[@]}" --clobber
+            gh release upload pedro-nightly SHA256SUMS --clobber
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/pedro-nightly" \
+              -f sha="$GITHUB_SHA" -F force=true --silent
+            gh release edit pedro-nightly --notes "$notes"
+          else
+            gh release create pedro-nightly --target "$GITHUB_SHA" --prerelease \
+              --title "Nim pedro/devel nightly" --notes "$notes" \
+              "${archives[@]}" SHA256SUMS
+          fi
