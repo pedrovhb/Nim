@@ -2786,13 +2786,11 @@ proc checkCompilesDestructors(c: PContext; n: PNode) =
     c.graph.procGlobals.setLen(oldProcGlobalsLen)
 
 proc clearCompilesInstantiationCache(c: PContext) =
-  for instPair in c.generics.items:
-    let symInsts = addr c.graph.procInstCache[instPair.genericSym.itemId]
-    for i, symInst in symInsts[]:
-      if symInst == instPair.inst:
-        assert symInst.compilesId == c.compilesContextId
-        delete(symInsts[], i)
-        break
+  # Undo additions in reverse so they normally come off the end of each bucket.
+  for i in countdown(c.generics.high, 0):
+    let pair = c.generics[i]
+    assert pair.inst.compilesId == c.compilesContextId
+    c.graph.removeProcInst(pair.genericSym, pair.inst)
 
 proc tryExpr(c: PContext, n: PNode, flags: TExprFlags = {};
              checkDestructors = false): PNode =
