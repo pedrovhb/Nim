@@ -413,6 +413,11 @@ proc checkMoves(c: var Con; lowered: PNode; isFragment: bool) =
     else:
       c.checkForErrorPragma(t, dest, "=destroy", op = op)
       overwriteErrors.add dest.sym
+      if not replaceSink:
+        # The rejected call has no body to run. Leaving it in the tree
+        # would also report every staged field it could interrupt.
+        call.kind = nkEmpty
+        call.sons.setLen 0
   for (body, dest, op) in c.moveChecks:
     let t = dest.typ.skipTypes({tyGenericInst, tyAlias, tySink})
     if dest.sym notin overwriteErrors and
@@ -484,8 +489,11 @@ proc stageFields(c: var Con; s: var Scope; fields, body: PNode;
     if owns:
       # Introduced after sempass2. Preserve writes across a setjmp unwind.
       if c.graph.config.exc == excSetjmp: tmp.sym.incl sfVolatile
-      s.final.add c.genDestroy(tmp)
-      s.needsTry = true
+      # An unavailable destructor is acceptable if the constructed value
+      # takes the staged owner on every path, like a local's scope cleanup.
+      let cleanups = s.final.len
+      c.addLocalDestroy(s, tmp)
+      if s.final.len > cleanups: s.needsTry = true
       owners.add tmp
     body.add newTree(nkFastAsgn, tmp, v)
     if it.kind == nkExprColonExpr:

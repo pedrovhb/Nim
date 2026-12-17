@@ -63,6 +63,19 @@ proc transferLoop() =
     if done: break
     done = true
 
+type Wrap = object
+  t: LinearTicket
+
+proc unwrap(w: sink Wrap): LinearTicket =
+  result = move(w.t)
+  wasMoved(w)
+
+proc wrapper(id: int) =
+  var w = Wrap(t: LinearTicket(id: 14))
+  doAssert redeem(unwrap(w)) == 14
+  w = Wrap(t: LinearTicket(id: id)) # the field needs a temporary
+  doAssert redeem(unwrap(w)) == id
+
 static:
   doAssert compiles((proc() =
     var l = LinearTicket(id: 1)
@@ -110,3 +123,4 @@ rhsDischarges()
 transfer()
 lastRead()
 transferLoop()
+wrapper(15)
