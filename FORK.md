@@ -253,6 +253,10 @@ lists the stage hashes and the category and focused test results.
 | `063ee9765` | Index the concrete container matched by an expression concept in the VM | [VM concept indexing](pedro_notes/defects/vm-concept-indexing.md) |
 | `a3c6622eb` | Accept linear values consumed on every scope exit | [Linear value discharge](pedro_notes/defects/linear-discharge.md) |
 | `7398449c8` | Keep documentation examples out of lowered `compiles` probes | [Runnable examples in `nim doc`](pedro_notes/defects/runnable-examples-compiles.md) |
+| `31ec6e11b` | Propagate unavailable destruction through composite hooks and reference allocation | [Composite destruction](pedro_notes/defects/linear-composite-destruction.md) |
+| `d1e0b3e5f` | Track checked expression failures before linear discharge | [Checked expressions](pedro_notes/defects/linear-checked-expressions.md) |
+| `029ab2423` | Document cross-module `wasMoved` as an explicit escape hatch | [Linear value discharge](pedro_notes/defects/linear-discharge.md) |
+| `d579a482e` | Permit whole-local reassignment after definite discharge | [Linear reassignment](pedro_notes/defects/linear-reassignment.md) |
 
 The first six commits preserve the earlier prepared changes, each with a focused
 defect note. `047bd0a72` separately preserves the original research and establishes

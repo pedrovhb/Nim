@@ -48,6 +48,10 @@ and focused regression. Original November 10 investigation records remain under
 | Nested `compiles` can reuse a failed generic instantiation | [Generic procedure cache](compiles-proc-cache.md) (`94c6403b1`) | Upstream generic cache review |
 | The VM rejects indexing through a matched expression concept | [VM concept indexing](vm-concept-indexing.md) (`063ee9765`) | Runtime VM lab sequence indexing probe |
 | An unavailable destructor rejects a fully consumed local or sink parameter | [Linear value discharge](linear-discharge.md) (`a3c6622eb`) | Move-only hook diagnostics and scope cleanup |
+| Composite values silently drop fields with unavailable destructors | [Composite destruction](linear-composite-destruction.md) (`31ec6e11b`) | Generated hooks, local values and shared reference allocation |
+| Checked expressions can raise before a ticket is discharged | [Checked expressions](linear-checked-expressions.md) (`d1e0b3e5f`) | Builtin defects and exceptional exits |
+| Direct cross-module `wasMoved` is an explicit escape hatch | [Linear value discharge](linear-discharge.md) (`029ab2423`) | Public contract and regression |
+| Reassigning a discharged local reports an unavailable destructor | [Linear reassignment](linear-reassignment.md) (`d579a482e`) | Definite empty-slot proof before overwrite |
 | `nim doc` crashes on an inlined iterator's unchecked example | [Runnable examples in `compiles`](runnable-examples-compiles.md) (`7398449c8`) | Documentation CI while indexing `rst.nim` |
 
 Use `git log --oneline -- pedro_notes/defects/<name>.md` to find the exact local
