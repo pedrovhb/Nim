@@ -23,7 +23,7 @@ let
 in
 stdenv.mkDerivation {
   pname = "nim-pedro";
-  version = "2.4.3";
+  version = "2.4.5";
   src = lib.fileset.toSource {
     root = ../.;
     fileset = lib.fileset.intersection (lib.fileset.gitTracked ../.) (lib.fileset.unions [
