@@ -12,20 +12,25 @@
 ## - recognize "all paths lead to 'wasMoved(x)'"
 
 import
-  ast, renderer, idents
+  ast, renderer, idents, options, int128, types, wordrecg
 
-from trees import exprStructuralEquivalent, getMagic, getRoot
-from types import safeInheritanceDiff, skipPtrs, isSinkTypeForParam, sameType
+from astalgo import isDiscriminantField
+from magicsys import sysTypeFromName
+from modulegraphs import ModuleGraph
+from pragmas import pragmaToOptions
+from trees import exprStructuralEquivalent, getMagic, getRoot, whichPragma
 
-import std/[strutils, intsets]
+import std/[strutils, intsets, tables]
 
 # The optional pair optimization below cannot decide whether an unavailable
 # destructor is needed. In particular a call can raise *after* taking a sink
 # argument, and removing the reset itself isn't always legal. Check the
 # lowered scope, before optimization, only for locations with an error hook.
 type
+  BuiltinDefects* = TableRef[pointer, seq[PType]]
   Slot = object
     sym, wasMoved: PSym
+    defects: BuiltinDefects
   State = enum
     unreachable, empty, live, escaped # join with max: one live path needs cleanup
   Exit = object
@@ -33,6 +38,152 @@ type
     label: PSym
     exception: PType # nil for an unknown exception
     state: State
+
+type Bounds = tuple[lo, hi: Int128]
+
+proc bounds(conf: ConfigRef; n: PNode): Bounds =
+  if n.kind in {nkCharLit..nkUInt64Lit}:
+    let value = getOrdValue(n)
+    return (value, value)
+  result = (firstOrd(conf, n.typ), lastOrd(conf, n.typ))
+  if n.kind in {nkHiddenStdConv, nkHiddenSubConv, nkConv} and
+      n[1].typ.isOrdinalType(allowEnumWithHoles = true):
+    # Widening a Positive to int for `div`, for example, preserves its bounds.
+    let source = conf.bounds(n[1])
+    if result.lo <= source.lo and source.hi <= result.hi:
+      result = source
+
+proc canOverflow(conf: ConfigRef; n: PNode; magic: TMagic): bool =
+  # Use the same result type as ccgexprs.binaryArithOverflow and genMagicExpr.
+  # inc/dec check the target's range. Other operations have a separate range
+  # check for a subsequent narrowing conversion.
+  let t = if magic in {mInc, mDec}: n[1].typ.skipTypes(abstractVar)
+          else: n.typ.skipTypes(abstractRange)
+  if t.skipTypes({tyRange}).kind in {tyUInt..tyUInt64}: return false
+  let lo = firstOrd(conf, t)
+  let hi = lastOrd(conf, t)
+  let a = conf.bounds(n[1])
+  if magic in {mUnaryMinusI..mAbsI}: return a.lo <= lo
+  let b = conf.bounds(n[2])
+  case magic
+  of mDivI: a.lo <= lo and b.lo <= -1 and b.hi >= -1
+  of mAddI, mSucc, mInc: a.lo + b.lo < lo or a.hi + b.hi > hi
+  of mSubI, mPred, mDec: a.lo - b.hi < lo or a.hi - b.lo > hi
+  of mMulI:
+    for product in [a.lo * b.lo, a.lo * b.hi, a.hi * b.lo, a.hi * b.hi]:
+      if product < lo or product > hi: return true
+    false
+  else: false
+
+proc canFailBounds(conf: ConfigRef; base, index: PNode; last: PNode = nil): bool =
+  let t = base.typ.skipTypes(abstractPtrs + tyUserTypeClasses)
+  if t.kind notin {tyArray, tyOpenArray, tyVarargs, tySequence, tyString}:
+    return false # tuple, cstring or unchecked array
+  let a = conf.bounds(index)
+  let b = if last == nil: a else: conf.bounds(last)
+  if last != nil and a.lo == a.hi and b.lo == b.hi and b.lo == a.lo - 1:
+    return false # empty slice
+  if t.kind == tyArray:
+    let lo = firstOrd(conf, t)
+    let hi = lastOrd(conf, t)
+    return a.lo < lo or a.hi > hi or b.lo < lo or b.hi > hi or
+      (last != nil and b.lo < a.hi - 1)
+  if base.kind in nkStrKinds:
+    return a.lo < 0 or a.hi >= base.strVal.len or b.lo < 0 or b.hi >= base.strVal.len
+  result = true
+
+proc builtinDefects*(g: ModuleGraph; body: PNode; options: TOptions): BuiltinDefects =
+  # Codegen inserts these checks around expressions. Neither the callee's
+  # effects nor canRaise(fn) describes them. Resolve options in lexical order
+  # once, before walking individual scopes, loop back edges and finally paths.
+  let defects = newTable[pointer, seq[PType]]()
+  var opts = options
+  var stack: seq[TOptions]
+  var uncheckedAssign = false
+
+  proc visit(n: PNode) =
+    template raises(name: string) =
+      defects.mgetOrPut(cast[pointer](n), @[]).add sysTypeFromName(g, n.info, name)
+    case n.kind
+    of nkPragma:
+      for i, p in n:
+        case whichPragma(p)
+        of wPush:
+          stack.add opts
+          for arg in sonsFrom(n, i+1):
+            if arg.kind in nkPragmaCallKinds and arg.len == 2 and arg[1].kind == nkIntLit:
+              let flags = pragmaToOptions(whichPragma(arg[0]))
+              if arg[1].intVal != 0: opts.incl flags
+              else: opts.excl flags
+        of wPop:
+          if stack.len > 0: opts = stack.pop()
+        else: discard
+      return
+    of nkPragmaBlock:
+      let saved = uncheckedAssign
+      for p in n[0]:
+        if whichPragma(p) == wCast and whichPragma(p[1]) == wUncheckedAssign:
+          uncheckedAssign = true
+      visit(n.lastSon)
+      uncheckedAssign = saved
+      return
+    of nkWhenStmt:
+      visit(n[1][0])
+      return
+    of nkSym, nodesToIgnoreSet - {nkPragma}: return
+    of nkCallKinds:
+      let magic = n.getMagic
+      case magic
+      of mUnaryMinusI..mAbsI, mAddI..mPred, mInc, mDec, mDivU, mModU:
+        if optOverflowCheck in opts:
+          if magic in {mDivI, mModI, mDivU, mModU}:
+            let divisor = g.config.bounds(n[2])
+            if divisor.lo <= 0 and divisor.hi >= 0: raises "DivByZeroDefect"
+          if magic notin {mModI, mDivU, mModU} and g.config.canOverflow(n, magic):
+            raises "OverflowDefect"
+      of mAddF64..mDivF64:
+        if optNaNCheck in opts: raises "FloatInvalidOpDefect"
+        if optInfCheck in opts:
+          raises "FloatOverflowDefect"
+          raises "FloatUnderflowDefect"
+      of mSlice:
+        if optBoundsCheck in opts and g.config.canFailBounds(n[1], n[2], n[3]):
+          raises "IndexDefect"
+      else: discard
+    of nkChckRange, nkChckRange64, nkChckRangeF:
+      if optRangeCheck in opts and (n.typ.skipTypes(abstractVar).kind notin {tyUInt..tyUInt64} or
+          checkUnsignedConversions in g.config.legacyFeatures):
+        raises "RangeDefect"
+    of nkBracketExpr:
+      if optBoundsCheck in opts and n.len == 2 and g.config.canFailBounds(n[0], n[1]):
+        raises "IndexDefect"
+    of nkCheckedFieldExpr:
+      if optFieldCheck in opts: raises "FieldDefect"
+    of nkAsgn, nkFastAsgn, nkSinkAsgn:
+      if optFieldCheck in opts and not uncheckedAssign and isDiscriminantField(n[0]):
+        raises "FieldDefect"
+      if optObjCheck in opts and n[0].typ != nil:
+        let t = n[0].typ.skipTypes(abstractVar)
+        # Object parameters and references can hold a subtype at runtime.
+        let source = n[1]
+        if not isFinal(t) and (source.kind in {nkObjDownConv, nkDerefExpr, nkHiddenDeref} or
+            (source.kind == nkSym and source.sym.kind == skParam)):
+          raises "ObjectAssignmentDefect"
+    of nkObjUpConv:
+      if optObjCheck in opts and not isObjLackingTypeField(n.typ.skipTypes(abstractPtrs)):
+        raises "ObjectConversionDefect"
+    of nkDerefExpr, nkHiddenDeref:
+      # segfaults can translate a nil access to a Defect independently of
+      # --checks. Implicit dereferences of var/lent parameters are safe.
+      let t = n[0].typ.skipTypes(abstractInst)
+      if t.kind in {tyPtr, tyRef} and tfNotNil notin t.flags and
+          nfFreshDeref notin n.flags and n[0].kind notin {nkAddr, nkHiddenAddr, nkObjConstr}:
+        raises "NilAccessDefect"
+    else: discard
+    for child in n: visit(child)
+
+  visit(body)
+  result = defects
 
 proc addExit(exits: var seq[Exit]; path: Exit) =
   if path.state == unreachable: return
@@ -61,10 +212,10 @@ proc addRaises(exits: var seq[Exit]; fn: PNode; state: State) =
             exits.addExit Exit(kind: nkRaiseStmt, state: state, exception: exc.typ)
           return
     exits.addExit Exit(kind: nkRaiseStmt, state: state)
-  elif fn.kind == nkSym and fn.sym.kind in routineKinds and
-      fn.sym.magic == mNone and sfGeneratedOp notin fn.sym.flags:
+  elif fn.kind == nkSym and fn.sym.kind in routineKinds and fn.sym.magic == mNone:
     # Defects are deliberately omitted from `raises`. Only sfNeverRaises
-    # rules out a Defect in a routine with an empty exception list.
+    # rules out a Defect in a routine with an empty exception list. This
+    # includes generated hooks with an object assignment check (#7002).
     exits.addExit Exit(kind: nkRaiseStmt, state: state)
 
 proc handlerInput(paths: var seq[Exit]; branch: PNode): State =
@@ -229,9 +380,14 @@ proc track(slot: Slot; n: PNode; input: State; exits: var seq[Exit]): State =
   else:
     for child in n: step(child)
 
-proc needsDestroy*(body: PNode; sym, wasMoved: PSym): bool =
+  # A check runs after evaluating its operands. Keep empty paths too:
+  # a checked later argument can interrupt a pending sink transfer.
+  for exc in slot.defects.getOrDefault(cast[pointer](n)):
+    exits.addExit Exit(kind: nkRaiseStmt, state: result, exception: exc)
+
+proc needsDestroy*(body: PNode; sym, wasMoved: PSym; defects: BuiltinDefects): bool =
   var exits: seq[Exit] = @[]
-  let slot = Slot(sym: sym, wasMoved: wasMoved)
+  let slot = Slot(sym: sym, wasMoved: wasMoved, defects: defects)
   let start = if sym.kind == skParam or sfNoInit in sym.flags: live else: empty
   if slot.track(body, start, exits) >= live:
     return true

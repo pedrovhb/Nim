@@ -44,6 +44,7 @@ type
     inUncheckedAssignSection: int
     inEnsureMove: int
     prevStmt: PNode # the statement before the one `p` processes next, if any
+    moveChecks: seq[tuple[body, dest: PNode, op: PSym]]
 
   Scope = object # we do scope-based memory management.
     # a scope is comparable to an nkStmtListExpr like
@@ -385,10 +386,20 @@ proc addLocalDestroy(c: var Con; s: var Scope; dest: PNode) =
   else:
     s.final.add call
 
-proc checkMoves(c: var Con; s: Scope; body: PNode) =
+proc registerMoves(c: var Con; s: Scope; body: PNode) =
+  # A pragma outside a nested scope can control the checks inside it.
+  # Keep each scope's own body, then resolve options on the whole routine.
   for (dest, op) in s.mustMove:
+    c.moveChecks.add (body, dest, op)
+
+proc checkMoves(c: var Con; lowered: PNode; isFragment: bool) =
+  if c.moveChecks.len == 0: return
+  let opts = if isFragment or c.owner.kind == skModule: c.graph.config.options
+             else: c.owner.options
+  let defects = builtinDefects(c.graph, lowered, opts)
+  for (body, dest, op) in c.moveChecks:
     let t = dest.typ.skipTypes({tyGenericInst, tyAlias, tySink})
-    if needsDestroy(body, dest.sym, c.findOp(t, attachedWasMoved)):
+    if needsDestroy(body, dest.sym, c.findOp(t, attachedWasMoved), defects):
       c.checkForErrorPragma(t, dest, "=destroy", op = op)
 
 proc canBeMoved(c: Con; t: PType): bool {.inline.} =
@@ -871,7 +882,7 @@ proc pVarTopLevel(v: PNode; c: var Con; s: var Scope; res: PNode) =
       c.addLocalDestroy(s, v)
 
 proc processScope(c: var Con; s: var Scope; ret: PNode): PNode =
-  c.checkMoves(s, ret)
+  c.registerMoves(s, ret)
   result = newNodeI(nkStmtList, ret.info)
   if s.vars.len > 0:
     let varSection = newNodeI(nkVarSection, ret.info)
@@ -914,7 +925,7 @@ template processScopeExpr(c: var Con; s: var Scope; ret: PNode, processCall: unt
             else:
               newTree(nkFastAsgn, tmp, p(ret, c, s, normal))
 
-  c.checkMoves(s, cpy)
+  c.registerMoves(s, cpy)
   if s.vars.len > 0:
     let varSection = newNodeI(nkVarSection, ret.info)
     for tmp in s.vars:
@@ -1969,7 +1980,9 @@ proc injectDestructorCalls*(g: ModuleGraph; idgen: IdGenerator; owner: PSym; n: 
           c.addLocalDestroy(scope, params[i])
   #if optNimV2 in c.graph.config.globalOptions:
   #  injectDefaultCalls(n, c)
-  result = optimize processScope(c, scope, body)
+  result = processScope(c, scope, body)
+  c.checkMoves(result, isFragment)
+  result = optimize(result)
   if sinkParams.len > 0:
     result = addSinkCopy(c, scope, sinkParams, result)
 
