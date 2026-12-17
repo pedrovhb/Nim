@@ -1099,7 +1099,12 @@ proc transformCall(c: PTransf, n: PNode): PNode =
     result = newTransNode(n)
     for i in 0..<n.len:
       result[i] = if i in 1..n.len-3: transform(c, n[i]) else: n[i]
-  elif magic in {mNBindSym, mTypeOf, mRunnableExamples}:
+  elif magic == mRunnableExamples:
+    # `nim doc` keeps the unchecked example on the original declaration
+    # and compiles it separately. An inlined iterator can also bring it
+    # into a `compiles` probe, where only executable code may be lowered.
+    result = newNodeI(nkEmpty, n.info)
+  elif magic in {mNBindSym, mTypeOf}:
     # for bindSym(myconst) we MUST NOT perform constant folding:
     result = n
   elif magic == mProcCall:
