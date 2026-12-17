@@ -307,8 +307,10 @@ proc track(slot: Slot; n: PNode; input: State; exits: var seq[Exit]): State =
       if writes and result != unreachable: result = max(result, live)
       exits.addRaises(n[0], result)
   of nkAsgn, nkFastAsgn, nkSinkAsgn:
-    step(n[1])
+    # Evaluating the address (including index and field checks) precedes
+    # the RHS. Only a completed store gives the destination a new value.
     step(n[0])
+    step(n[1])
     if result != unreachable and getRoot(n[0]) == slot.sym:
       result = max(result, live)
   of nkAddr, nkHiddenAddr:

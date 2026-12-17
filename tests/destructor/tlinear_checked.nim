@@ -16,6 +16,8 @@ type
     text: string
   DerivedValue = object of BaseValue
 
+proc at(s: var openArray[int], i: int): var int = s[i]
+
 template beforeMove(body: untyped): bool =
   compiles((
     var t = LinearTicket()
@@ -69,6 +71,16 @@ proc probe(i: int, s: seq[int], a: array[3, int], j: range[0..2], d: Positive,
       var t = LinearTicket()
       discard s[redeem(t)] # the move precedes the check
     ))
+    doAssert not compiles((
+      var dest: array[1, int]
+      var t = LinearTicket()
+      dest[i] = redeem(t) # the check precedes the move
+    ))
+    doAssert compiles((
+      var dest: array[1, int]
+      var t = LinearTicket()
+      dest.at(redeem(t)) = 10 div i # the destination is evaluated first
+    ))
     doAssert compiles((
       var t = LinearTicket()
       {.push checks: off.}
@@ -119,6 +131,10 @@ proc caught(d: int): int =
   except DivByZeroDefect: discard
   result = redeem(t)
 
+proc store(s: var seq[int], d: int) =
+  var t = LinearTicket(id: 0)
+  s.at(redeem(t)) = 10 div d
+
 doAssert unchecked(2) == 5
 doAssert uncheckedIndex(@[42], 0) == 42
 var used = 0
@@ -127,3 +143,7 @@ doAssert used == 1
 doAssertRaises(IndexDefect): discard guarded(@[], 0, used)
 doAssert used == 2
 doAssert caught(0) == 3
+var s = @[0]
+store(s, 2)
+doAssert s == @[5]
+doAssertRaises(DivByZeroDefect): store(s, 0)

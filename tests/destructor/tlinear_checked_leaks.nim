@@ -22,6 +22,11 @@ proc lookup(s: seq[int], i: int): int =
   result = s[i]
   discard redeem(t)
 
+proc store(s: var seq[int], i: int) =
+  var t = LinearTicket(id: 1) #[tt.Error
+      ^ '=destroy' is not available for type <LinearTicket>; routine: store; LinearTicket must be redeemed]#
+  s[i] = redeem(t)
+
 proc overflow(i: int): int =
   var t = LinearTicket() #[tt.Error
       ^ '=destroy' is not available for type <LinearTicket>; routine: overflow; LinearTicket must be redeemed]#
@@ -71,6 +76,8 @@ proc floating(d: float): float =
 
 discard divide(0)
 discard lookup(@[], 0)
+var s: seq[int]
+store(s, 0)
 discard overflow(high(int))
 discard narrow(256)
 discard field(Variant())
