@@ -43,6 +43,9 @@ On 13 December 2026 the fork merged 48 upstream commits through `e7bc11389` as `
 The [refresh record](pedro_notes/validation/2026-12-13-upstream-refresh.md) covers the Nimble pin and the constructor conflict.
 The fork maintains [constructor assignment protection](pedro_notes/defects/constructor-assignment.md) separately after upstream reverted #26728.
 
+On 17 December 2026 the fork merged 34 upstream commits through `6e44700fb` as `e5862af5d`, bringing the compiler to Nim 2.4.5.
+The [refresh record](pedro_notes/validation/2026-12-17-upstream-refresh.md) covers the `compiles` and exception handling conflicts, generic cache rollback and VM indexing tests.
+
 The personal remote `origin` points to [pedrovhb/Nim](https://github.com/pedrovhb/Nim).
 The maintained branch tracks `origin/pedro/devel`, the fork's default branch.
 
@@ -241,6 +244,9 @@ lists the stage hashes and the category and focused test results.
 | `1eda719d3` | Bind concrete expression concept type parameters directly without extra `typedesc` | [Explicit generic concept param](pedro_notes/defects/concept-explicit-generic-param.md) |
 | `6f38611ba` | Enforce directional modes, `sink`/`lent Self`, and effect/purity contracts in declaration concepts | [Declaration concept contracts](pedro_notes/defects/concept-decl-contracts.md) |
 | `7c0e34c30` | Bind concept-local arguments in explicit generic callees (`helper[T](...)`) | [Explicit generic concept callee](pedro_notes/defects/concept-explicit-generic-callee.md) |
+| `456e161b5` | Execute closure iterators in the VM | [VM closure iterators](pedro_notes/defects/vm-closure-iterators.md) |
+| `94c6403b1` | Remove speculative generic procedures from all lookup indexes after `compiles` | [Generic procedure cache](pedro_notes/defects/compiles-proc-cache.md) |
+| `063ee9765` | Index the concrete container matched by an expression concept in the VM | [VM concept indexing](pedro_notes/defects/vm-concept-indexing.md) |
 
 The first six commits preserve the earlier prepared changes, each with a focused
 defect note. `047bd0a72` separately preserves the original research and establishes

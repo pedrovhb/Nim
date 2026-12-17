@@ -44,6 +44,9 @@ and focused regression. Original November 10 investigation records remain under
 | Explicit concrete generic arguments to expression concepts wrap in `typedesc` | [Explicit generic concept param](concept-explicit-generic-param.md) (`1eda719d3`) | Benchmark v2 audit (NIM-Q07) |
 | Declaration concepts ignore directional mode modifiers, `sink`/`lent Self`, and effect/purity contracts | [Declaration concept contracts](concept-decl-contracts.md) (`6f38611ba`) | Benchmark v2 audit (NIM-Q05) |
 | Expression concepts skip concept-local type arguments in explicit generic callees (`helper[T](...)`) | [Explicit generic concept callee](concept-explicit-generic-callee.md) (`7c0e34c30`) | Benchmark v2 audit (`expression-binding.md` #2) |
+| The VM rejects closure iterators and async procedures lowered to them | [VM closure iterators](vm-closure-iterators.md) (`456e161b5`) | Runtime VM lab closure and async probes |
+| Nested `compiles` can reuse a failed generic instantiation | [Generic procedure cache](compiles-proc-cache.md) (`94c6403b1`) | Upstream generic cache review |
+| The VM rejects indexing through a matched expression concept | [VM concept indexing](vm-concept-indexing.md) (`063ee9765`) | Runtime VM lab sequence indexing probe |
 
 Use `git log --oneline -- pedro_notes/defects/<name>.md` to find the exact local
 fix and subsequent validation updates. Changes that only record validation or
