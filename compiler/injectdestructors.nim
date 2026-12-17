@@ -538,13 +538,17 @@ proc genSink(c: var Con; s: var Scope; dest, ri: PNode; flags: set[MoveOrCopyFla
   if firstWrite or inPlace:
     result = newTree(nkFastAsgn, dest, value)
   elif op != nil:
-    result = c.genOp(t, attachedSink, dest, ri)
+    # A generated sink destroys the old value. For a case object the lifter
+    # also marks the sink itself unavailable, so defer that diagnostic too:
+    # the call becomes a plain first write when the destination is empty.
+    let destroy = if dest.kind == nkSym and sfGeneratedOp in op.flags and
+                      sfOverridden notin op.flags: findOp(c, t, attachedDestructor)
+                  else: nil
+    let checkOverwrite = destroy != nil and sfError in destroy.flags
+    result = c.genOp(t, attachedSink, dest, ri, deferError = checkOverwrite)
     result.add value
-    if dest.kind == nkSym and sfGeneratedOp in op.flags and
-        sfOverridden notin op.flags:
-      let destroy = findOp(c, t, attachedDestructor)
-      if destroy != nil and sfError in destroy.flags:
-        c.overwriteChecks.add (dest, result, destroy, true)
+    if checkOverwrite:
+      c.overwriteChecks.add (dest, result, destroy, true)
   elif deepAliases(dest, value):
     # Preserve aliased sources until the replacement is complete.
     let tmp = c.getTemp(s, dest.typ, dest.info, needsInit = false)

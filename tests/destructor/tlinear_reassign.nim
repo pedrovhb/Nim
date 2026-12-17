@@ -76,6 +76,26 @@ proc wrapper(id: int) =
   w = Wrap(t: LinearTicket(id: id)) # the field needs a temporary
   doAssert redeem(unwrap(w)) == id
 
+type Holder = object
+  case hasTicket: bool
+  of true: t: LinearTicket
+  of false: discard
+
+{.push fieldChecks: off.}
+proc unhold(h: sink Holder): LinearTicket =
+  result = move(h.t)
+  wasMoved(h)
+{.pop.}
+
+proc hold(id: int): Holder {.raises: [].} =
+  Holder(hasTicket: true, t: LinearTicket(id: id))
+
+proc caseObject() =
+  var h = hold(16)
+  doAssert redeem(unhold(h)) == 16
+  h = hold(17) # the generated sink would destroy the old branch
+  doAssert redeem(unhold(h)) == 17
+
 static:
   doAssert compiles((proc() =
     var l = LinearTicket(id: 1)
@@ -124,3 +144,4 @@ transfer()
 lastRead()
 transferLoop()
 wrapper(15)
+caseObject()

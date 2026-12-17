@@ -66,9 +66,30 @@ proc interruptedField(id, d: int) =
   discard redeem(move(p.b))
   wasMoved(p)
 
+type Holder = object
+  case hasTicket: bool
+  of true: t: LinearTicket
+  of false: discard
+
+{.push fieldChecks: off.}
+proc unhold(h: sink Holder): LinearTicket =
+  result = move(h.t)
+  wasMoved(h)
+{.pop.}
+
+proc hold(id: int): Holder {.raises: [].} =
+  Holder(hasTicket: true, t: LinearTicket(id: id))
+
+proc overwriteCaseObject() =
+  var h = hold(1)
+  h = hold(2) #[tt.Error
+  ^ '=destroy' is not available for type <Holder>; routine: overwriteCaseObject; LinearTicket must be redeemed]#
+  discard redeem(unhold(h))
+
 overwriteLive()
 overwriteMaybe(true)
 overwriteCall()
 overwriteLoop()
 overwriteWrapper(2)
 interruptedField(3, 0)
+overwriteCaseObject()
