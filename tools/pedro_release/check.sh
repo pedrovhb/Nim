@@ -8,6 +8,15 @@ cd "$scratch"
 tar -xJf "$archive"
 mv nim-linux-* "relocated Nim"
 prefix="$PWD/relocated Nim"
+# Check every shipped tool, including the ones the smoke test doesn't run.
+for tool in "$prefix"/bin/*; do
+  required=$(readelf --version-info "$tool" | grep -oE 'GLIBC_[0-9.]+' | sort -V | tail -1)
+  echo "${tool##*/} requires $required"
+  if ! printf '%s\n' "$required" GLIBC_2.31 | sort -VC; then
+    echo "$tool exceeds the GLIBC_2.31 baseline" >&2
+    exit 1
+  fi
+done
 export PATH="$prefix/bin:$PATH"
 export HOME="$scratch/home"
 export XDG_CACHE_HOME="$HOME/.cache"

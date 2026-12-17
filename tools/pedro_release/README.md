@@ -1,7 +1,9 @@
 # Pedro's Nim toolchain for Linux
 
 Download `nim-linux-x64.tar.xz` or `nim-linux-arm64.tar.xz` and `SHA256SUMS` from the same release.
-The builds target Ubuntu 24.04 with glibc and require a native C toolchain.
+The binaries target Linux with glibc 2.31 or newer on both architectures.
+Run `getconf GNU_LIBC_VERSION` to check your system.
+Compiling Nim programs requires a native C toolchain.
 Atlas also uses the system OpenSSL libraries.
 
 ```sh

@@ -19,12 +19,19 @@ jobs:
           - runner: ubuntu-24.04-arm
             arch: arm64
     runs-on: ${{ matrix.runner }}
+    # Debian 11 (glibc 2.31) with GCC, Git, curl and xz already installed.
+    # Pin the multi-architecture index so both runners use the same baseline.
+    container:
+      image: buildpack-deps:bullseye@sha256:30d62be8c0d1960899261429cd3960bccffbd075f324adae967c79f410bde24f
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Bootstrap Nim and build the tools
-        run: bash tools/pedro_release/build.sh
+        run: |
+          # The runner owns the mounted workspace. koch and packaging need Git access.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          bash tools/pedro_release/build.sh
       - name: Package and test the relocated toolchain
         run: |
           bash tools/pedro_release/package.sh
