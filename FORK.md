@@ -257,6 +257,12 @@ lists the stage hashes and the category and focused test results.
 | `d1e0b3e5f` | Track checked expression failures before linear discharge | [Checked expressions](pedro_notes/defects/linear-checked-expressions.md) |
 | `029ab2423` | Document cross-module `wasMoved` as an explicit escape hatch | [Linear value discharge](pedro_notes/defects/linear-discharge.md) |
 | `d579a482e` | Permit whole-local reassignment after definite discharge | [Linear reassignment](pedro_notes/defects/linear-reassignment.md) |
+| `cb613a851` | Carry a generated sink's new value around loop back edges | [Loop overwrite](pedro_notes/defects/linear-loop-overwrite.md) |
+| `b4fee2be4` | Analyse an assignment's destination before its value | [Assignment order](pedro_notes/defects/linear-assignment-order.md) |
+| `6d7947c4f` | Keep a possible Defect on calls with exception effects and on procedure values | [Call Defects](pedro_notes/defects/linear-call-defects.md) |
+| `fc808ac0b` | Track tickets wrapped into pending sink arguments | [Wrapped sink argument](pedro_notes/defects/linear-wrapped-sink.md) |
+| `1917753f4` | Defer the destructor check of staged constructor fields | [Staged field](pedro_notes/defects/linear-staged-field.md) |
+| `f7987b5a0` | Defer the generated sink diagnostic for case objects | [Case object sink](pedro_notes/defects/linear-case-object-sink.md) |
 
 The first six commits preserve the earlier prepared changes, each with a focused
 defect note. `047bd0a72` separately preserves the original research and establishes

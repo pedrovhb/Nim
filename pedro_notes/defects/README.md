@@ -52,6 +52,12 @@ and focused regression. Original November 10 investigation records remain under
 | Checked expressions can raise before a ticket is discharged | [Checked expressions](linear-checked-expressions.md) (`d1e0b3e5f`) | Builtin defects and exceptional exits |
 | Direct cross-module `wasMoved` is an explicit escape hatch | [Linear value discharge](linear-discharge.md) (`029ab2423`) | Public contract and regression |
 | Reassigning a discharged local reports an unavailable destructor | [Linear reassignment](linear-reassignment.md) (`d579a482e`) | Definite empty-slot proof before overwrite |
+| A generated sink in a loop overwrites a live ticket | [Loop overwrite](linear-loop-overwrite.md) (`cb613a851`) | Review of the reassignment proof |
+| A failing destination check is analysed after the assigned value | [Assignment order](linear-assignment-order.md) (`b4fee2be4`) | Review of exceptional exits |
+| A `raises` list or a procedure value hides a Defect before discharge | [Call Defects](linear-call-defects.md) (`6d7947c4f`) | Review of exceptional exits |
+| A ticket wrapped into a pending sink argument loses its obligation | [Wrapped sink argument](linear-wrapped-sink.md) (`fc808ac0b`) | Review of pending sink transfers |
+| A runtime field value blocks reuse of a discharged wrapper | [Staged field](linear-staged-field.md) (`1917753f4`) | Review of the reassignment proof |
+| A case object's generated sink is rejected before the overwrite proof | [Case object sink](linear-case-object-sink.md) (`f7987b5a0`) | Review of the reassignment proof |
 | `nim doc` crashes on an inlined iterator's unchecked example | [Runnable examples in `compiles`](runnable-examples-compiles.md) (`7398449c8`) | Documentation CI while indexing `rst.nim` |
 
 Use `git log --oneline -- pedro_notes/defects/<name>.md` to find the exact local
