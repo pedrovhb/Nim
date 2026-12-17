@@ -239,16 +239,6 @@ proc directRootSym(n: PNode): PSym =
       break
   result = if x.kind == nkSym: x.sym else: nil
 
-proc customErrorMsg(op: PSym): string =
-  result = ""
-  if op == nil: return
-  let pragmaNode = extractPragma(op)
-  if pragmaNode != nil:
-    for it in pragmaNode:
-      if whichPragma(it) == wError and it.safeLen == 2 and
-          it[1].kind in {nkStrLit..nkTripleStrLit}:
-        return it[1].strVal
-
 proc checkForErrorPragma(c: var Con; t: PType; ri: PNode; opname: string;
                          inferredFromCopy = false; op: PSym = nil) =
   var m = "'" & opname & "' is not available for type <" & typeToString(t) & ">"

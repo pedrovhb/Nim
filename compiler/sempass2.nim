@@ -154,6 +154,20 @@ proc createTypeBoundOps(tracked: PEffects, typ: PType; info: TLineInfo; explicit
       tfHasAsgn in typ.flags:
     tracked.owner.incl sfInjectDestructors
 
+proc trackRefAllocation(tracked: PEffects; typ: PType; info: TLineInfo) =
+  # The last owner may only see a base type, or the GC may run the
+  # destructor as a finalizer. Check the concrete pointee at allocation.
+  let t = typ.skipTypes(abstractInst)
+  if t.kind == tyRef:
+    createTypeBoundOps(tracked, t.elementType, info)
+    let op = getAttachedOp(tracked.graph, t.elementType, attachedDestructor)
+    if op != nil and sfError in op.flags:
+      var msg = "cannot allocate <" & typeToString(typ) &
+        "> because '=destroy' is unavailable for the referenced value"
+      let detail = customErrorMsg(op)
+      if detail.len > 0: msg.add "; " & detail
+      localError(tracked.config, info, msg)
+
 proc isLocalSym(a: PEffects, s: PSym): bool =
   s.typ != nil and (s.kind in {skLet, skVar, skResult} or (s.kind == skParam and isOutParam(s.typ))) and
     sfGlobal notin s.flags and s.owner == a.owner
@@ -1337,7 +1351,10 @@ proc trackCall(tracked: PEffects; n: PNode) =
 
       # check required for 'nim check':
       if n[1].typ.hasElementType:
-        createTypeBoundOps(tracked, n[1].typ.elementType, n.info)
+        if a.sym.magic == mNew:
+          trackRefAllocation(tracked, n[1].typ, n.info)
+        else:
+          createTypeBoundOps(tracked, n[1].typ.elementType, n.info)
         createTypeBoundOps(tracked, n[1].typ, n.info)
         # new(x, finalizer): Problem: how to move finalizer into 'createTypeBoundOps'?
 
@@ -1693,10 +1710,8 @@ proc track(tracked: PEffects, n: PNode) =
       else:
         checkForSink(tracked, x)
     setLen(tracked.guards.s, oldFacts)
-    if tracked.owner.kind != skMacro:
-      # XXX n.typ can be nil in runnableExamples, we need to do something about it.
-      if n.typ != nil and n.typ.skipTypes(abstractInst).kind == tyRef:
-        createTypeBoundOps(tracked, n.typ.elementType, n.info)
+    if tracked.owner.kind != skMacro and n.typ != nil:
+      trackRefAllocation(tracked, n.typ, n.info)
       createTypeBoundOps(tracked, n.typ, n.info)
   of nkTupleConstr:
     for i in 0..<n.len:

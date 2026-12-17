@@ -14,7 +14,8 @@ import modulegraphs, lineinfos, idents, ast, renderer, semdata,
   sighashes, lowerings, options, types, msgs, magicsys, ccgutils
 
 import std/tables
-from trees import isCaseObj
+from trees import isCaseObj, findPragma
+from wordrecg import wError
 
 when defined(nimPreviewSlimSystem):
   import std/assertions
@@ -151,7 +152,30 @@ proc genContainerOf(c: var TLiftCtx; objType: PType, field, x: PSym): PNode =
   result.add newNodeIT(nkType, c.info, objPtr)
   result.add minusExpr
 
+proc errorPragma(op: PSym): PNode =
+  if op != nil:
+    let pragmas = extractPragma(op)
+    if pragmas != nil:
+      return findPragma(pragmas, wError)
+  result = nil
+
+proc customErrorMsg*(op: PSym): string =
+  let err = errorPragma(op)
+  if err != nil and err.safeLen == 2 and err[1].kind in {nkStrLit..nkTripleStrLit}:
+    return err[1].strVal
+  result = ""
+
 proc destructorCall(c: var TLiftCtx; op: PSym; x: PNode): PNode =
+  # A generated destructor is unavailable if it would have to call an
+  # unavailable field/element destructor. Diagnose at the use of the outer
+  # hook, since a whole-value move can still discharge it. atomicRefOp also
+  # builds disposal actions for operations which never use them.
+  if c.kind == attachedDestructor and sfError in op.flags and sfError notin c.fn.flags:
+    ensureMutable c.fn
+    incl c.fn.flagsImpl, sfError
+    let err = errorPragma(op)
+    if err != nil:
+      c.fn.ast[pragmasPos] = newTree(nkPragma, copyTree(err))
   var destroy = newNodeIT(nkCall, x.info, op.typ.returnType)
   destroy.add(newSymNode(op))
   if op.typ.firstParamType.kind != tyVar:
@@ -1502,7 +1526,8 @@ proc produceSym(g: ModuleGraph; c: PContext; typ: PType; kind: TTypeAttachedOp;
   if not a.canRaise:
     ensureMutable result
     incl result.flagsImpl, sfNeverRaises
-    result.ast[pragmasPos] = newNodeI(nkPragma, info)
+    if result.ast[pragmasPos].kind == nkEmpty:
+      result.ast[pragmasPos] = newNodeI(nkPragma, info)
     result.ast[pragmasPos].add newTree(nkExprColonExpr,
         newIdentNode(g.cache.getIdent("raises"),  info), newNodeI(nkBracket, info))
 
