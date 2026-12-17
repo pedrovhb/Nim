@@ -33,8 +33,8 @@ for dep in checksums nimony libffi; do
     tar -xf - -C "$package"
   echo "$dep $(git -C "$root/dist/$dep" rev-parse HEAD)" >> "$package/DEPENDENCIES"
 done
-native=$root/build/libffi-3.4.8
-cp "$native/.libs/libffi.a" "$package/dist/libffi/libnimvmffi.a"
+native=$root/build/libffi
+cp "$native/lib/libffi.a" "$package/dist/libffi/libnimvmffi.a"
 cp "$native/LICENSE" "$package/dist/libffi/LICENSE.native"
 echo "native libffi 3.4.8" >> "$package/DEPENDENCIES"
 

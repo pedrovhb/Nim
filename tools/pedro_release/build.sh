@@ -9,8 +9,10 @@ flags=(--skipUserCfg --skipParentCfg --hints:off)
 bin/nim c --noNimblePath "${flags[@]}" koch
 ./koch installdeps libffi
 
-# Use the same static archive in the compiler and in downstream VM hosts.
+# libffi may build in a target-specific subdirectory. Use its installed archive
+# for both the compiler and downstream VM hosts.
 mkdir -p build
+prefix="$PWD/build/libffi"
 (
   cd build
   curl --fail --location --retry 3 -o libffi.tar.gz \
@@ -18,9 +20,13 @@ mkdir -p build
   echo 'bc9842a18898bfacb0ed1252c4febcc7e78fa139fd27fdc7a3e30d9d9356119b  libffi.tar.gz' | sha256sum -c -
   tar -xzf libffi.tar.gz
   cd libffi-3.4.8
-  ./configure --disable-shared --enable-static --disable-docs --with-pic
+  ./configure --prefix="$prefix" --disable-multi-os-directory \
+    --disable-shared --enable-static --disable-docs --with-pic
   make -j"$(nproc)"
+  make install
+  install -m644 LICENSE "$prefix/LICENSE"
 )
+test -s "$prefix/lib/libffi.a"
 ./koch boot -d:release -d:nimUseLinenoise -d:nimHasLibFFI --path:./dist \
-  --dynlibOverride:ffi --passL:build/libffi-3.4.8/.libs/libffi.a "${flags[@]}"
+  --dynlibOverride:ffi --passL:"$prefix/lib/libffi.a" "${flags[@]}"
 ./koch tools "${flags[@]}"
