@@ -51,6 +51,7 @@ type
     vars: seq[PSym]
     wasMoved: seq[PNode]
     final: seq[PNode] # finally section
+    mustMove: seq[tuple[dest: PNode, op: PSym]]
     locals: seq[PSym]
     body: PNode
     needsTry: bool
@@ -328,7 +329,8 @@ proc findOp(c: Con; t: PType; kind: TTypeAttachedOp): PSym =
     if canon != nil:
       result = getAttachedOp(c.graph, canon, kind)
 
-proc genOp(c: var Con; t: PType; kind: TTypeAttachedOp; dest, ri: PNode): PNode =
+proc genOp(c: var Con; t: PType; kind: TTypeAttachedOp; dest, ri: PNode;
+           deferError = false): PNode =
   var op = findOp(c, t, kind)
   if vmManagesItself(c, op, t):
     op = nil
@@ -370,7 +372,7 @@ proc genOp(c: var Con; t: PType; kind: TTypeAttachedOp; dest, ri: PNode): PNode 
   dbg:
     if kind == attachedDestructor:
       echo "destructor is ", op.id, " ", op.ast
-  if sfError in op.flags:
+  if sfError in op.flags and not deferError:
     if ri != nil:
       checkForErrorPragma(c, t, ri, AttachedOpToStr[kind], op = op)
     else:
@@ -381,6 +383,23 @@ proc genOp(c: var Con; t: PType; kind: TTypeAttachedOp; dest, ri: PNode): PNode 
 proc genDestroy(c: var Con; dest: PNode): PNode =
   let t = dest.typ.skipTypes({tyGenericInst, tyAlias, tySink})
   result = c.genOp(t, attachedDestructor, dest, nil)
+
+proc addLocalDestroy(c: var Con; s: var Scope; dest: PNode) =
+  # Only scope cleanup can be discharged by a later move. An overwrite or
+  # a discarded temporary still needs its destructor at that point.
+  let t = dest.typ.skipTypes({tyGenericInst, tyAlias, tySink})
+  let call = c.genOp(t, attachedDestructor, dest, nil, deferError = true)
+  let op = call[0].sym
+  if sfError in op.flags:
+    s.mustMove.add (dest, op)
+  else:
+    s.final.add call
+
+proc checkMoves(c: var Con; s: Scope; body: PNode) =
+  for (dest, op) in s.mustMove:
+    let t = dest.typ.skipTypes({tyGenericInst, tyAlias, tySink})
+    if needsDestroy(body, dest.sym, c.findOp(t, attachedWasMoved)):
+      c.checkForErrorPragma(t, dest, "=destroy", op = op)
 
 proc canBeMoved(c: Con; t: PType): bool {.inline.} =
   let t = t.skipTypes({tyGenericInst, tyAlias, tySink})
@@ -859,9 +878,10 @@ proc pVarTopLevel(v: PNode; c: var Con; s: var Scope; res: PNode) =
         outlives:
       c.graph.globalDestructors.add c.genDestroy(v)
     else:
-      s.final.add c.genDestroy(v)
+      c.addLocalDestroy(s, v)
 
 proc processScope(c: var Con; s: var Scope; ret: PNode): PNode =
+  c.checkMoves(s, ret)
   result = newNodeI(nkStmtList, ret.info)
   if s.vars.len > 0:
     let varSection = newNodeI(nkVarSection, ret.info)
@@ -899,11 +919,12 @@ template processScopeExpr(c: var Con; s: var Scope; ret: PNode, processCall: unt
   let cpy = if hasDestructor(c, ret.typ) and
                 ret.typ.kind notin {tyOpenArray, tyVarargs}:
                 # bug #23247 we don't own the data, so it's harmful to destroy it
-              s.parent[].final.add c.genDestroy(tmp)
+              c.addLocalDestroy(s.parent[], tmp)
               moveOrCopy(tmp, ret, c, s, {IsDecl})
             else:
               newTree(nkFastAsgn, tmp, p(ret, c, s, normal))
 
+  c.checkMoves(s, cpy)
   if s.vars.len > 0:
     let varSection = newNodeI(nkVarSection, ret.info)
     for tmp in s.vars:
@@ -1242,7 +1263,7 @@ proc p(n: PNode; c: var Con; s: var Scope; mode: ProcessMode; tmpFlags = {sfSing
     tmp.sym.flags = tmpFlags
     if hasDestructor(c, n.typ) and n.typ.kind notin {tyOpenArray, tyVarargs}:
       # bug #23247 we don't own the data, so it's harmful to destroy it
-      s.final.add c.genDestroy(tmp)
+      c.addLocalDestroy(s, tmp)
       result.add moveOrCopy(tmp, n, c, s, {IsDecl})
     else:
       # every branch assigns to it or leaves the construct and there is no
@@ -1461,7 +1482,10 @@ proc p(n: PNode; c: var Con; s: var Scope; mode: ProcessMode; tmpFlags = {sfSing
               else:
                 let value = moveOrCopy(v, ri, c, s, if v.kind == nkSym: {IsDecl} else: {})
                 result.add value
-            elif ri.kind == nkEmpty and c.inLoop > 0:
+            elif c.inLoop > 0 or (s.mustMove.len > 0 and s.mustMove[^1].dest == v and
+                                  not isNoInit(v)):
+              # Keep the point at which a default value becomes live. A
+              # return before this declaration owes no cleanup for it.
               let skipInit = v.kind == nkDotExpr and # Closure var
                              sfNoInit in v[1].sym.flags or
                              # `{.global.}` in a proc: initialized only once
@@ -1924,7 +1948,8 @@ proc addSinkCopy(c: var Con; s: var Scope; sinkParams: seq[PSym]; n: PNode): PNo
   else:
     result = n
 
-proc injectDestructorCalls*(g: ModuleGraph; idgen: IdGenerator; owner: PSym; n: PNode): PNode =
+proc injectDestructorCalls*(g: ModuleGraph; idgen: IdGenerator; owner: PSym; n: PNode;
+                            isFragment = false): PNode =
   when toDebug.len > 0:
     shouldDebug = toDebug == owner.name.s or toDebug == "always"
   if sfGeneratedOp in owner.flags or (owner.kind == skIterator and isInlineIterator(owner.typ)):
@@ -1942,7 +1967,7 @@ proc injectDestructorCalls*(g: ModuleGraph; idgen: IdGenerator; owner: PSym; n: 
 
   var sinkParams = newSeq[PSym]()
 
-  if owner.kind in {skProc, skFunc, skMethod, skIterator, skConverter}:
+  if not isFragment and owner.kind in {skProc, skFunc, skMethod, skIterator, skConverter}:
     let params = owner.typ.n
     for i in 1..<params.len:
       let t = params[i].sym.typ
@@ -1951,7 +1976,7 @@ proc injectDestructorCalls*(g: ModuleGraph; idgen: IdGenerator; owner: PSym; n: 
         if baseType.kind in {tyString, tySequence, tyArray, tyTuple, tyObject}:
           sinkParams.add params[i].sym
         if hasDestructor(c, baseType):
-          scope.final.add c.genDestroy(params[i])
+          c.addLocalDestroy(scope, params[i])
   #if optNimV2 in c.graph.config.globalOptions:
   #  injectDefaultCalls(n, c)
   result = optimize processScope(c, scope, body)

@@ -2619,6 +2619,16 @@ proc hasHookCheckTriggerType(g: ModuleGraph; t: PType): bool =
           return true
   result = false
 
+proc hasCheckedSink(g: ModuleGraph; prc: PSym): bool =
+  # An unused sink parameter still owns its argument at routine exit.
+  # There need not be a single mention of its type in the routine body.
+  let params = prc.typ.n
+  for i in 1..<params.len:
+    let t = params[i].sym.typ
+    if isSinkTypeForParam(t) and hasHookCheckTriggerType(g, t):
+      return true
+  result = false
+
 proc needsCompilesDestructorCheck(g: ModuleGraph; n: PNode): bool =
   if n == nil: return false
   if n.typ != nil and hasHookCheckTriggerType(g, n.typ):
@@ -2632,7 +2642,7 @@ proc needsCompilesDestructorCheck(g: ModuleGraph; n: PNode): bool =
   of nkProcDef, nkFuncDef, nkMethodDef, nkConverterDef, nkIteratorDef, nkLambda, nkDo:
     if n.len > namePos and n[namePos].kind == nkSym and
         sfInjectDestructors in n[namePos].sym.flags:
-      return needsCompilesDestructorCheck(g, n[bodyPos])
+      return hasCheckedSink(g, n[namePos].sym) or needsCompilesDestructorCheck(g, n[bodyPos])
   of {nkNone..nkNilLit} - {nkSym}, nkTypeOfExpr, nkTypeSection,
       nkTemplateDef, nkMacroDef, nkImportStmt, nkExportStmt,
       nkCommentStmt, nkMixinStmt, nkBindStmt:
@@ -2732,7 +2742,7 @@ proc checkCompilesDestructors(c: PContext; n: PNode) =
         prc.ast != nil and prc.ast.len > bodyPos and prc.ast[bodyPos].kind != nkEmpty and not prc.ast.isGenericRoutine and
         not visited.containsOrIncl(prc.id):
       let body = getBody(c.graph, prc)
-      if needsCompilesDestructorCheck(c.graph, body):
+      if hasCheckedSink(c.graph, prc) or needsCompilesDestructorCheck(c.graph, body):
         needCheck = true
         genericRoutines.add prc
   if not needCheck:
@@ -2750,7 +2760,9 @@ proc checkCompilesDestructors(c: PContext; n: PNode) =
         owner.kind notin {skMacro, skTemplate}:
       let cloned = copyTree(n)
       let transformed = transformStmt(c.graph, c.idgen, owner, cloned)
-      discard injectDestructorCalls(c.graph, c.idgen, owner, transformed)
+      # A probe is a fragment of the enclosing owner. Its parameters are
+      # destroyed by the real routine, not by the end of this expression.
+      discard injectDestructorCalls(c.graph, c.idgen, owner, transformed, isFragment = true)
     for prc in genericRoutines:
       let savedBody = copyTree(getBody(c.graph, prc))
       let savedTransf = prc.transformedBody

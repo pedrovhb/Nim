@@ -14,9 +14,230 @@
 import
   ast, renderer, idents
 
-from trees import exprStructuralEquivalent
+from trees import exprStructuralEquivalent, getMagic, getRoot
+from types import safeInheritanceDiff, skipPtrs, isSinkTypeForParam, sameType
 
 import std/[strutils, intsets]
+
+# The optional pair optimization below cannot decide whether an unavailable
+# destructor is needed. In particular a call can raise *after* taking a sink
+# argument, and removing the reset itself isn't always legal. Check the
+# lowered scope, before optimization, only for locations with an error hook.
+type
+  Slot = object
+    sym, wasMoved: PSym
+  State = enum
+    unreachable, empty, live, escaped # join with max: one live path needs cleanup
+  Exit = object
+    kind: TNodeKind # return, raise, or break
+    label: PSym
+    exception: PType # nil for an unknown exception
+    state: State
+
+proc addExit(exits: var seq[Exit]; path: Exit) =
+  if path.state == unreachable: return
+  for e in exits.mitems:
+    if e.kind == path.kind and e.label == path.label and e.exception == path.exception:
+      e.state = max(e.state, path.state)
+      return
+  exits.add path
+
+proc addRaises(exits: var seq[Exit]; fn: PNode; state: State) =
+  # As in ccgcalls.canRaiseDisp, the runtime helpers inserted by lowering
+  # (notably raiseDefect in a bare except) don't propagate an exception.
+  if fn.kind == nkSym and fn.sym.magic == mNone:
+    if fn.sym.kind == skMethod:
+      exits.addExit Exit(kind: nkRaiseStmt, state: state)
+      return
+    if {sfNeverRaises, sfCompilerProc, sfImportc} * fn.sym.flags != {}: return
+  if canRaise(fn):
+    if fn.typ != nil:
+      let t = fn.typ.skipTypes(abstractInst)
+      if t.kind == tyProc and t.n != nil:
+        let effects = effectsOf(t)
+        if effects.len >= effectListLen and effects[exceptionEffects] != nil and
+            effects[exceptionEffects].len > 0:
+          for exc in effects[exceptionEffects]:
+            exits.addExit Exit(kind: nkRaiseStmt, state: state, exception: exc.typ)
+          return
+    exits.addExit Exit(kind: nkRaiseStmt, state: state)
+  elif fn.kind == nkSym and fn.sym.kind in routineKinds and
+      fn.sym.magic == mNone and sfGeneratedOp notin fn.sym.flags:
+    # Defects are deliberately omitted from `raises`. Only sfNeverRaises
+    # rules out a Defect in a routine with an empty exception list.
+    exits.addExit Exit(kind: nkRaiseStmt, state: state)
+
+proc handlerInput(paths: var seq[Exit]; branch: PNode): State =
+  # An exception known only by a base class may take a more specific
+  # handler or propagate further. Remove only fully caught paths.
+  result = unreachable
+  for i in countdown(paths.high, 0):
+    let path = paths[i]
+    if path.kind != nkRaiseStmt: continue
+    var caught = branch.len == 1
+    var possible = path.exception == nil
+    for j in 0..<branch.len-1:
+      let t = if branch[j].isInfixAs: branch[j][1].typ else: branch[j].typ
+      if path.exception != nil and t != nil and
+          path.exception.skipTypes(skipPtrs).kind == tyObject and t.skipTypes(skipPtrs).kind == tyObject:
+        let diff = safeInheritanceDiff(path.exception, t)
+        if diff <= 0: caught = true
+        if diff != high(int): possible = true
+      else:
+        possible = true
+    if caught or possible: result = max(result, path.state)
+    if caught: paths.del i
+
+proc isFalse(n: PNode): bool =
+  n.kind == nkSym and n.sym.kind == skEnumField and n.sym.position == 0 or
+    n.kind == nkIntLit and n.intVal == 0
+
+proc track(slot: Slot; n: PNode; input: State; exits: var seq[Exit]): State =
+  ## Return the state on fallthrough. Keep exits separate so that a later
+  ## move can't discharge a path which already left the scope.
+  if input == unreachable: return unreachable
+  result = input
+  template step(child: PNode) =
+    result = slot.track(child, result, exits)
+
+  case n.kind
+  of nkSym, nodesToIgnoreSet:
+    discard
+  of nkCallKinds:
+    let magic = n.getMagic
+    if magic in {mAnd, mOr}:
+      step(n[1])
+      if (magic == mAnd and isTrue(n[1])) or (magic == mOr and isFalse(n[1])):
+        step(n[2])
+      elif not isTrue(n[1]) and not isFalse(n[1]):
+        result = max(result, slot.track(n[2], result, exits))
+    elif n.len == 2 and n[0].kind == nkSym and
+        (magic in {mWasMoved, mMove} or n[0].sym == slot.wasMoved) and
+        n[1].skipHiddenAddr.kind == nkSym and n[1].skipHiddenAddr.sym == slot.sym:
+      exits.addRaises(n[0], result)
+      if result != escaped: result = empty
+    else:
+      let t = if n[0].typ != nil: n[0].typ.skipTypes(abstractInst) else: nil
+      let params = if t != nil and t.kind == tyProc: t.signatureLen else: 0
+      var pendingSink = false
+      var writes = false
+      for i in 0..<n.len:
+        let before = result
+        if pendingSink:
+          # Until all arguments have been evaluated the callee hasn't
+          # taken ownership of the already moved argument.
+          var jumps: seq[Exit] = @[]
+          result = slot.track(n[i], result, jumps)
+          for e in jumps.mitems:
+            e.state = max(e.state, live)
+            exits.addExit e
+        else:
+          step(n[i])
+        if i > 0 and i < params:
+          if before == live and result == empty and isSinkTypeForParam(t[i]) and
+              sameType(t[i].skipTypes({tySink}), slot.sym.typ.skipTypes({tySink})):
+            pendingSink = true
+          # Mutating magics such as `inc` don't wrap var arguments in
+          # nkHiddenAddr. Check the formal after evaluating all arguments.
+          if t[i].kind == tyVar and getRoot(n[i]) == slot.sym:
+            writes = true
+      if writes and result != unreachable: result = max(result, live)
+      exits.addRaises(n[0], result)
+  of nkAsgn, nkFastAsgn, nkSinkAsgn:
+    step(n[1])
+    step(n[0])
+    if result != unreachable and getRoot(n[0]) == slot.sym:
+      result = max(result, live)
+  of nkAddr, nkHiddenAddr:
+    step(n[0])
+    # An explicitly saved address can still write after a subsequent move.
+    if result != unreachable and getRoot(n[0]) == slot.sym:
+      result = if n.kind == nkAddr: escaped else: max(result, live)
+  of nkIfStmt, nkIfExpr:
+    var joined = unreachable
+    for branch in n:
+      if branch.len == 2:
+        step(branch[0])
+        if isFalse(branch[0]): continue
+        if isTrue(branch[0]):
+          step(branch[1])
+          break
+        joined = max(joined, slot.track(branch[1], result, exits))
+      else:
+        step(branch[0])
+    result = max(joined, result)
+  of nkCaseStmt:
+    step(n[0])
+    let selector = n[0].typ.skipTypes(abstractVarRange - {tyTypeDesc}).kind
+    let exhaustive = n[^1].kind == nkElse or selector notin {tyFloat..tyFloat128, tyString, tyCstring}
+    var joined = if exhaustive: unreachable else: result
+    var labels = 0
+    for i in 1..<n.len:
+      # transformCase appends `else: nil` even for `of true` + `of false`.
+      if selector == tyBool and labels == 2: break
+      if selector == tyBool:
+        for j in 0..<n[i].len-1:
+          let label = n[i][j]
+          inc labels, if label.kind == nkRange and isFalse(label[0]) and isTrue(label[1]): 2 else: 1
+      joined = max(joined, slot.track(n[i].lastSon, result, exits))
+    result = joined
+  of nkBlockStmt, nkBlockExpr, nkWhileStmt:
+    var jumps: seq[Exit] = @[]
+    if n.kind == nkWhileStmt:
+      if isFalse(n[0]): return input
+      var head = input
+      while true:
+        let cond = slot.track(n[0], head, jumps)
+        let back = slot.track(n[1], cond, jumps)
+        if back <= head:
+          result = if isTrue(n[0]): unreachable else: cond
+          break
+        head = back
+    else:
+      result = slot.track(n[1], input, jumps)
+    for e in jumps:
+      if e.kind == nkBreakStmt and (e.label == nil or
+          (n.kind != nkWhileStmt and n[0].kind == nkSym and e.label == n[0].sym)):
+        result = max(result, e.state)
+      else:
+        exits.addExit e
+  of nkBreakStmt:
+    exits.addExit Exit(kind: n.kind, state: result, label: if n[0].kind == nkSym: n[0].sym else: nil)
+    result = unreachable
+  of nkReturnStmt, nkRaiseStmt:
+    step(n[0])
+    exits.addExit Exit(kind: n.kind, state: result, exception: if n.kind == nkRaiseStmt: n[0].typ else: nil)
+    result = unreachable
+  of nkTryStmt, nkHiddenTryStmt:
+    var jumps, pending: seq[Exit] = @[]
+    result = slot.track(n[0], input, jumps)
+    for i in 1..<n.len:
+      if n[i].kind == nkExceptBranch:
+        let caught = jumps.handlerInput(n[i])
+        result = max(result, slot.track(n[i].lastSon, caught, pending))
+    for e in jumps: pending.addExit e
+    if n[^1].kind == nkFinally:
+      let fin = n[^1][0]
+      step(fin)
+      for e in pending.mitems:
+        e.state = slot.track(fin, e.state, exits)
+    for e in pending: exits.addExit e
+  of nkWhenStmt:
+    step(n[1][0]) # same `when nimvm` branch as destructor injection
+  of nkPragmaBlock:
+    step(n.lastSon)
+  else:
+    for child in n: step(child)
+
+proc needsDestroy*(body: PNode; sym, wasMoved: PSym): bool =
+  var exits: seq[Exit] = @[]
+  let slot = Slot(sym: sym, wasMoved: wasMoved)
+  let start = if sym.kind == skParam or sfNoInit in sym.flags: live else: empty
+  if slot.track(body, start, exits) >= live:
+    return true
+  for e in exits:
+    if e.state >= live: return true
+  result = false
 
 const
   nfMarkForDeletion = nfNone # faster than a lookup table
