@@ -28,11 +28,14 @@ import std/[strutils, intsets, tables]
 # lowered scope, before optimization, only for locations with an error hook.
 type
   BuiltinDefects* = TableRef[pointer, seq[PType]]
+  State = enum
+    unreachable, empty, live, escaped # join with max: one live path needs cleanup
   Slot = object
     sym, wasMoved: PSym
     defects: BuiltinDefects
-  State = enum
-    unreachable, empty, live, escaped # join with max: one live path needs cleanup
+    probe: PNode
+    probeState: ptr State
+    probeAfterRhs: bool
   Exit = object
     kind: TNodeKind # return, raise, or break
     label: PSym
@@ -247,6 +250,11 @@ proc track(slot: Slot; n: PNode; input: State; exits: var seq[Exit]): State =
   ## Return the state on fallthrough. Keep exits separate so that a later
   ## move can't discharge a path which already left the scope.
   if input == unreachable: return unreachable
+  if n == slot.probe:
+    let state = if slot.probeAfterRhs: slot.track(n[^1], input, exits)
+                else: input
+    slot.probeState[] = max(slot.probeState[], state)
+    return state
   result = input
   template step(child: PNode) =
     result = slot.track(child, result, exits)
@@ -394,6 +402,17 @@ proc needsDestroy*(body: PNode; sym, wasMoved: PSym; defects: BuiltinDefects): b
   for e in exits:
     if e.state >= live: return true
   result = false
+
+proc emptyBefore*(body: PNode; sym, wasMoved: PSym; defects: BuiltinDefects;
+                  probe: PNode; afterRhs = false): bool =
+  var state = unreachable
+  var exits: seq[Exit] = @[]
+  let slot = Slot(sym: sym, wasMoved: wasMoved, defects: defects,
+                  probe: probe, probeState: addr state,
+                  probeAfterRhs: afterRhs)
+  let start = if sym.kind == skParam or sfNoInit in sym.flags: live else: empty
+  discard slot.track(body, start, exits)
+  result = state == empty
 
 const
   nfMarkForDeletion = nfNone # faster than a lookup table

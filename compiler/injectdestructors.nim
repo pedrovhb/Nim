@@ -45,6 +45,7 @@ type
     inEnsureMove: int
     prevStmt: PNode # the statement before the one `p` processes next, if any
     moveChecks: seq[tuple[body, dest: PNode, op: PSym]]
+    overwriteChecks: seq[tuple[dest, call: PNode, op: PSym, replaceSink: bool]]
 
   Scope = object # we do scope-based memory management.
     # a scope is comparable to an nkStmtListExpr like
@@ -393,13 +394,29 @@ proc registerMoves(c: var Con; s: Scope; body: PNode) =
     c.moveChecks.add (body, dest, op)
 
 proc checkMoves(c: var Con; lowered: PNode; isFragment: bool) =
-  if c.moveChecks.len == 0: return
+  if c.moveChecks.len == 0 and c.overwriteChecks.len == 0: return
   let opts = if isFragment or c.owner.kind == skModule: c.graph.config.options
              else: c.owner.options
   let defects = builtinDefects(c.graph, lowered, opts)
+  var overwriteErrors: seq[PSym] = @[]
+  for (dest, call, op, replaceSink) in c.overwriteChecks:
+    let t = dest.typ.skipTypes({tyGenericInst, tyAlias, tySink})
+    if emptyBefore(lowered, dest.sym, c.findOp(t, attachedWasMoved), defects, call,
+                   replaceSink):
+      if replaceSink:
+        let value = call[^1]
+        call.kind = nkFastAsgn
+        call.sons = @[dest, value]
+      else:
+        call.kind = nkEmpty
+        call.sons.setLen 0
+    else:
+      c.checkForErrorPragma(t, dest, "=destroy", op = op)
+      overwriteErrors.add dest.sym
   for (body, dest, op) in c.moveChecks:
     let t = dest.typ.skipTypes({tyGenericInst, tyAlias, tySink})
-    if needsDestroy(body, dest.sym, c.findOp(t, attachedWasMoved), defects):
+    if dest.sym notin overwriteErrors and
+        needsDestroy(body, dest.sym, c.findOp(t, attachedWasMoved), defects):
       c.checkForErrorPragma(t, dest, "=destroy", op = op)
 
 proc canBeMoved(c: Con; t: PType): bool {.inline.} =
@@ -502,13 +519,24 @@ proc genSink(c: var Con; s: var Scope; dest, ri: PNode; flags: set[MoveOrCopyFla
     value = stageFields(c, s, fields, body, owners)
     if seqLiteral:
       value = newTreeIT(ri.kind, ri.info, ri.typ, ri[0], value)
-    if inPlace: body.add c.genDestroy(dest)
+    if inPlace:
+      let call = c.genOp(t, attachedDestructor, dest, nil, deferError = true)
+      if sfError in call[0].sym.flags and dest.kind == nkSym:
+        c.overwriteChecks.add (dest, call, call[0].sym, false)
+      elif sfError in call[0].sym.flags:
+        c.checkForErrorPragma(t, dest, "=destroy", op = call[0].sym)
+      body.add call
 
   if firstWrite or inPlace:
     result = newTree(nkFastAsgn, dest, value)
   elif op != nil:
     result = c.genOp(t, attachedSink, dest, ri)
     result.add value
+    if dest.kind == nkSym and sfGeneratedOp in op.flags and
+        sfOverridden notin op.flags:
+      let destroy = findOp(c, t, attachedDestructor)
+      if destroy != nil and sfError in destroy.flags:
+        c.overwriteChecks.add (dest, result, destroy, true)
   elif deepAliases(dest, value):
     # Preserve aliased sources until the replacement is complete.
     let tmp = c.getTemp(s, dest.typ, dest.info, needsInit = false)
