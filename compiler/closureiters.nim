@@ -239,7 +239,7 @@ proc newFinallyPathAccess(ctx: var Ctx, level: int, info: TLineInfo): PNode =
   elif ctx.finallyPathLen.intVal < minPathLen:
     ctx.finallyPathLen.intVal = minPathLen
 
-  result = newTreeIT(nkBracketExpr, info, ctx.g.getSysType(info, tyInt),
+  result = newTreeIT(nkBracketExpr, info, ctx.finallyPathSym.typ.elementType,
                    ctx.newEnvVarAccess(ctx.finallyPathSym),
                    ctx.g.newIntLit(ctx.fn.info, level))
 
@@ -1291,10 +1291,11 @@ proc wrapIntoTryExcept(ctx: var Ctx, n: PNode): PNode {.inline.} =
 
   let info = ctx.fn.info
   let getCurExc = ctx.g.callCodegenProc("getCurrentException")
+  let table = ctx.createExceptionTable()
   let exceptBody = newTreeI(nkStmtList, info,
                             ctx.newStateAssgn(
-                              newTreeIT(nkBracketExpr, info, ctx.g.getSysType(info, tyInt),
-                                        ctx.createExceptionTable(),
+                              newTreeIT(nkBracketExpr, info, table.typ.elementType,
+                                        table,
                                         ctx.newStateAccess())),
                             newTreeI(nkFastAsgn, info, ctx.newCurExcAccess(), getCurExc))
 

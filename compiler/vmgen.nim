@@ -792,8 +792,6 @@ proc importcCond*(c: PCtx; s: PSym): bool
 
 proc checkProcSym(c: PCtx; n: PNode; s: PSym) =
   ## errors for procs that cannot be used at compile time
-  if s.kind == skIterator and s.typ.callConv == TCallingConvention.ccClosure:
-    globalError(c.config, n.info, "Closure iterators are not supported by VM!")
   if s.kind in {skProc, skFunc, skConverter, skMethod, skIterator} and
       sfForward in s.flags:
     globalError(c.config, n.info, "cannot evaluate at compile time: " & n.renderTree)
@@ -2802,6 +2800,20 @@ proc sizeOfLikeMsg(name: string; incompleteStruct: bool): string =
   else:
     "'$1' requires '.importc' types to be '.completeStruct'" % [name]
 
+proc genFinished(c: PCtx; n, iter: PNode; dest: var TDest) =
+  # Both `finished(it)` and the test after each call in a lowered `for`
+  # read the first field of the iterator environment after its RootObj header.
+  # `transformClosureIterator` sets this signed int to -1 on completion.
+  let fn = c.genx(iter)
+  let env = TRegister(fn + ClosureEnvOffset div SlotSize)
+  if dest < 0: dest = c.getIntTemp()
+  c.gABC(n, opcLd64, dest, env, TypeHeaderSize)
+  c.freeTemp(fn)
+  let zero = c.getIntTemp()
+  genLdImm(c, n, zero, 0)
+  c.gABC(n, opcLtInt, dest, dest, zero)
+  c.freeTemp(zero)
+
 proc genMagic(c: PCtx; n: PNode; dest: var TDest; flags: TGenFlags = {}, m: TMagic) =
   case m
   of mAnd: c.genAndOr(n, opcFJmp, dest)
@@ -2848,7 +2860,9 @@ proc genMagic(c: PCtx; n: PNode; dest: var TDest; flags: TGenFlags = {}, m: TMag
       c.freeTemp(lenReg)
       c.freeTemp(a)
       c.freeLoc(src)
-  of generatedMagics:
+  of mFinished:
+    genFinished(c, n, n[1], dest)
+  of generatedMagics - {mFinished}:
     genCall(c, n, dest)
   of mNew, mNewFinalize:
     unused(c, n, dest)
@@ -3785,8 +3799,6 @@ proc gen(c: PCtx; n: PNode; dest: var TDest; flags: TGenFlags = {}) =
         loadLoc(c, n, loc, dest)
     of skProc, skFunc, skConverter, skMacro, skTemplate, skMethod, skIterator:
       # 'skTemplate' is only allowed for 'getAst' support:
-      if s.kind == skIterator and s.typ.callConv == TCallingConvention.ccClosure:
-        globalError(c.config, n.info, "Closure iterators are not supported by VM!")
       discard procIsCallback(c, s)
       genProcLit(c, n, s, dest)
     of skConst:
@@ -3859,6 +3871,8 @@ proc gen(c: PCtx; n: PNode; dest: var TDest; flags: TGenFlags = {}) =
     genRaise(c, n)
   of nkBreakStmt:
     genBreak(c, n)
+  of nkBreakState:
+    genFinished(c, n, n[0], dest)
   of nkTryStmt, nkHiddenTryStmt: genTry(c, n, dest)
   of nkStmtList:
     for x in n: gen(c, x)

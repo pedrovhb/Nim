@@ -78,12 +78,17 @@ proc closureIterSetExc(e: ref Exception) {.compilerRtl, gcsafe.} =
 proc pushCurrentException(e: sink(ref Exception)) {.compilerRtl, inline.} =
   ## Used to set up exception handling for closure iterators.
 
-  # XXX Shouldn't there be exception stack like in excpt.nim?
-  setCurrentException(e)
+  when nimvm:
+    vmPushException(e)
+  else:
+    setCurrentException(e)
 
 proc popCurrentException() {.compilerRtl, inline.} =
   # Closure iterators restore the caller's exception separately.
-  setCurrentException(nil)
+  when nimvm:
+    vmPopException()
+  else:
+    setCurrentException(nil)
 
 proc auxWriteStackTrace(f: PCallFrame): string =
   type

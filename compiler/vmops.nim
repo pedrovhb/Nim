@@ -142,6 +142,17 @@ proc getCurrentExceptionMsgWrapper(a: VmArgs) {.nimcall.} =
 proc getCurrentExceptionWrapper(a: VmArgs) {.nimcall.} =
   setResultRef(a, a.currentException)
 
+proc closureIterSetExcWrapper(a: VmArgs) {.nimcall.} =
+  # opcRaise retains the raised exception and replaces currentExceptionA
+  # before the iterator handler can push it. Preserve the prior handler
+  # separately until the next switch, including across nested raises.
+  let e = ld[Address](argAddr(a, 0))
+  a.ctx.currentExceptionA = e
+  a.ctx.currentExceptionB = e
+
+proc nimVmIterExceptionWrapper(a: VmArgs) {.nimcall.} =
+  setResultRef(a, a.ctx.currentExceptionB)
+
 proc raiseDefectWrapper(a: VmArgs) {.nimcall.} =
   discard
 
@@ -252,6 +263,11 @@ proc registerAdditionalOps*(c: PCtx) =
     setResult(a, `mod`(getFloat(a, 0), getFloat(a, 1)))
   registerCallback(c, "stdlib.math.mod", `mod Wrapper`)
 
+  systemop getCurrentExceptionMsg
+  systemop getCurrentException
+  systemop closureIterSetExc
+  systemop nimVmIterException
+
   when defined(nimcore):
     wrap2s(getEnv, envvarsop)
     wrap1s(existsEnv, envvarsop)
@@ -263,8 +279,6 @@ proc registerAdditionalOps*(c: PCtx) =
     wrapDangerous1svoid(createDir, osdirsop)
     wrap1s(readFile, ioop)
     wrap2si(readLines, ioop)
-    systemop getCurrentExceptionMsg
-    systemop getCurrentException
     systemop raiseDefect
     registerCallback c, "stdlib.staticos.staticWalkDir", proc (a: VmArgs) {.nimcall.} =
       setResult(a, staticWalkDirImpl(getString(a, 0), getBool(a, 1)))

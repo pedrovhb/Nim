@@ -1874,6 +1874,18 @@ else:
 
 {.pop.}
 
+# In a VM iterator, getCurrentException already sees the newly raised
+# exception when entering a handler. This callback returns its predecessor.
+proc nimVmIterException(): ref Exception {.compileTime.} = discard
+
+template vmPushException(e: ref Exception) =
+  let previous = nimVmIterException()
+  if previous != e: e.up = previous
+  closureIterSetExc(e)
+
+template vmPopException() =
+  closureIterSetExc(nimVmIterException().up)
+
 when not defined(nimscript):
   proc writeStackTrace*() {.tags: [], gcsafe, raises: [].}
     ## Writes the current stack trace to `stderr`. This is only works
@@ -2428,6 +2440,9 @@ when notJSnotNims and hostOS != "standalone":
 
 elif defined(nimscript):
   proc getCurrentException*(): ref Exception {.compilerRtl.} = discard
+  proc closureIterSetExc(e: ref Exception) {.compilerRtl.} = discard
+  proc pushCurrentException(e: ref Exception) {.compilerRtl.} = vmPushException(e)
+  proc popCurrentException() {.compilerRtl.} = vmPopException()
   proc raiseDefect*() {.compilerRtl.} = discard
 
 when not defined(js):

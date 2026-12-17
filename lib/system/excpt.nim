@@ -150,17 +150,21 @@ when not gotoBasedExceptions:
   proc popSafePoint {.compilerRtl, inl.} =
     excHandler = excHandler.prev
 
-proc pushCurrentException(e: sink(ref Exception)) {.compilerRtl, inl.} =
-  e.up = currException
-  currException = e
-  #showErrorMessage2 "A"
-
-proc popCurrentException {.compilerRtl, inl.} =
-  currException = currException.up
-  #showErrorMessage2 "B"
-
 proc closureIterSetExc(e: ref Exception) {.compilerRtl, inl.} =
   currException = e
+
+proc pushCurrentException(e: sink(ref Exception)) {.compilerRtl, inl.} =
+  when nimvm:
+    vmPushException(e)
+  else:
+    e.up = currException
+    currException = e
+
+proc popCurrentException {.compilerRtl, inl.} =
+  when nimvm:
+    vmPopException()
+  else:
+    currException = currException.up
 
 proc popCurrentExceptionEx(id: uint) {.compilerRtl.} =
   discard "only for bootstrapping compatbility"

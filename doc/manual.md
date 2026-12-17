@@ -1029,7 +1029,6 @@ Nim code that will be executed at compile time cannot use the following
 language features:
 
 * methods
-* closure iterators
 * the `cast` operator
 * reference (pointer) types
 * FFI
@@ -5037,11 +5036,10 @@ In contrast to that, a `closure iterator`:idx: can be passed around more freely:
 
 Closure iterators and inline iterators have some restrictions:
 
-1. For now, a closure iterator cannot be executed at compile time.
-2. `return` is allowed in a closure iterator but not in an inline iterator
+1. `return` is allowed in a closure iterator but not in an inline iterator
    (but rarely useful) and ends the iteration.
-3. Inline iterators cannot be recursive.
-4. Neither inline nor closure iterators have the special `result` variable.
+2. Inline iterators cannot be recursive.
+3. Neither inline nor closure iterators have the special `result` variable.
 
 Iterators that are neither marked `{.closure.}` nor `{.inline.}` explicitly
 default to being inline, but this may change in future versions of the
