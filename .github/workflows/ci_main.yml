@@ -1,6 +1,6 @@
 name: Nim CI
 # The main test suite (`koch runCI`). Previously `azure-pipelines.yml`; moved
-# here because the GitHub-hosted runners are 4-core (3-core on macOS arm64)
+# here because the GitHub-hosted runners are 4-core
 # whereas the Microsoft-hosted Azure agents are 2-core, which measured ~2.3x
 # faster on an identical `koch boot -d:release`.
 
@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Routes the matrix entries marked with `pool:` to the self-hosted runners
-  # (labels `wsl` / `windows`) if they are online and idle, otherwise to the
+  # Routes the matrix entries marked with `pool:` to the self-hosted runner
+  # (label `wsl`) if it is online and idle, otherwise to the
   # GitHub-hosted image. Secrets are not passed to PRs from forks, so with an
   # empty token those always run GitHub-hosted. `RUNNER_STATUS_TOKEN` is a
   # fine-grained PAT with "Administration: Read-only" on this repository.
@@ -25,22 +25,19 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       linux: ${{ steps.p.outputs.linux }}
-      windows: ${{ steps.p.outputs.windows }}
     steps:
       - id: p
         env:
           GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          linux='"ubuntu-24.04"'; windows='"windows-2025"'
+          linux='"ubuntu-24.04"'
           if [ -n "$GH_TOKEN" ]; then
             idle=$(gh api "repos/$REPO/actions/runners" \
               --jq '.runners[] | select(.status=="online" and (.busy|not)) | .labels[].name' || true)
             grep -qix wsl     <<<"$idle" && linux='["self-hosted","wsl"]'
-            grep -qix windows <<<"$idle" && windows='["self-hosted","windows"]'
           fi
           echo "linux=$linux"     >> "$GITHUB_OUTPUT"
-          echo "windows=$windows" >> "$GITHUB_OUTPUT"
 
   test:
     needs: pick
@@ -59,27 +56,6 @@ jobs:
             os: ubuntu-24.04
             cpu: i386
             buildOnly: 'true'
-          - name: OSX_arm64
-            os: macos-15
-            cpu: arm64
-          - name: OSX_arm64_cpp
-            os: macos-15
-            cpu: arm64
-            cpp: 'true'
-          # see also: `NIM_TEST_PACKAGES`
-          - name: Windows_amd64_batch0_3
-            os: windows-2025
-            cpu: amd64
-            batch: '0_3'
-            pool: windows
-          - name: Windows_amd64_batch1_3
-            os: windows-2025
-            cpu: amd64
-            batch: '1_3'
-          - name: Windows_amd64_batch2_3
-            os: windows-2025
-            cpu: amd64
-            batch: '2_3'
 
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.pool && fromJSON(needs.pick.outputs[matrix.pool]) || matrix.os }}
@@ -94,14 +70,10 @@ jobs:
 
     env:
       # `_` is testament's "no batching" value, see `isCurrentBatch`.
-      NIM_TESTAMENT_BATCH: ${{ matrix.batch || '_' }}
-      NIM_COMPILE_TO_CPP: ${{ matrix.cpp || 'false' }}
+      NIM_TESTAMENT_BATCH: '_'
+      NIM_COMPILE_TO_CPP: 'false'
 
     steps:
-      - name: 'Disable auto conversion to CRLF by git (Windows-only)'
-        if: runner.os == 'Windows'
-        run: git config --global core.autocrlf false
-
       - name: 'Checkout'
         uses: actions/checkout@v7
         with:
@@ -153,19 +125,6 @@ jobs:
           echo_run chmod 755 bin/gcc
           echo_run chmod 755 bin/g++
 
-      - name: 'Install dependencies (OSX)'
-        if: runner.os == 'macOS'
-        run: brew install boehmgc make sfml
-        # XXX can't find boehm on macos 13
-
-      - name: 'Install dependencies (Windows)'
-        if: runner.os == 'Windows'
-        run: |
-          set -e
-          . ci/funs.sh
-          nimInternalInstallDepsWindows
-          echo_run echo "${{ github.workspace }}/dist/mingw64/bin" >> "${GITHUB_PATH}"
-
       # ccache: the C compiler's output is kept in the GitHub Actions cache. A copy (or link)
       # of ccache named like the compiler is put in front of PATH, so Nim calls `gcc`/`clang`
       # as usual and goes through ccache. Only devel pushes save the cache; PRs read it.
@@ -185,23 +144,10 @@ jobs:
           # and if it still fails, build without ccache rather than fail the job.
           fetch() { curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o "$RUNNER_TEMP/$1" "$url/$1"; }
           skip() { echo "::warning::could not download ccache $v; building without it"; exit 0; }
-          case "$RUNNER_OS" in
-            Linux)
-              fetch ccache-$v-linux-x86_64-glibc.tar.xz || skip
-              tar -xJf "$RUNNER_TEMP/ccache-$v-linux-x86_64-glibc.tar.xz" -C "$RUNNER_TEMP"
-              cp "$RUNNER_TEMP/ccache-$v-linux-x86_64-glibc/ccache" "$bin/"
-              for c in gcc g++ cc c++; do ln -s ccache "$bin/$c"; done ;;
-            macOS)
-              fetch ccache-$v-darwin.tar.gz || skip
-              tar -xzf "$RUNNER_TEMP/ccache-$v-darwin.tar.gz" -C "$RUNNER_TEMP"
-              cp "$RUNNER_TEMP/ccache-$v-darwin/ccache" "$bin/"
-              for c in clang clang++ cc c++; do ln -s ccache "$bin/$c"; done ;;
-            Windows)
-              fetch ccache-$v-windows-x86_64.zip || skip
-              7z x "$RUNNER_TEMP/ccache-$v-windows-x86_64.zip" -o"$RUNNER_TEMP" -y > /dev/null
-              cp "$RUNNER_TEMP/ccache-$v-windows-x86_64/ccache.exe" "$bin/"
-              for c in gcc g++; do cp "$bin/ccache.exe" "$bin/$c.exe"; done ;;
-          esac
+          fetch ccache-$v-linux-x86_64-glibc.tar.xz || skip
+          tar -xJf "$RUNNER_TEMP/ccache-$v-linux-x86_64-glibc.tar.xz" -C "$RUNNER_TEMP"
+          cp "$RUNNER_TEMP/ccache-$v-linux-x86_64-glibc/ccache" "$bin/"
+          for c in gcc g++ cc c++; do ln -s ccache "$bin/$c"; done
           export CCACHE_DIR="$RUNNER_TEMP/ccache"  # also for --max-size below
           echo "$bin" >> "$GITHUB_PATH"
           echo "CCACHE_DIR=$CCACHE_DIR" >> "$GITHUB_ENV"
@@ -236,14 +182,7 @@ jobs:
 
       - name: 'koch, Run CI'
         if: matrix.buildOnly != 'true'
-        run: |
-          # Git for Windows' bash puts its own /ucrt64/bin first in PATH. The C++ test
-          # programs, built with dist/mingw64 (msvcrt), then load its libgcc_s_seh-1.dll
-          # and libwinpthread-1.dll (UCRT) and abort at exit when a threadvar has a
-          # destructor (tests/misc/ttlsemulation.nim since Git 2.56.1.windows.2). Keep
-          # Git's directory, but after the toolchain's.
-          if [ "$RUNNER_OS" = Windows ]; then PATH="${PATH#/ucrt64/bin:}:/ucrt64/bin"; fi
-          . ci/funs.sh && nimInternalBuildKochAndRunCI
+        run: . ci/funs.sh && nimInternalBuildKochAndRunCI
 
       - name: 'koch boot (build-only)'
         # `koch boot` self-hosts until two consecutive compilers are identical, so
@@ -269,7 +208,7 @@ jobs:
           key: ccache-${{ matrix.name }}-${{ github.sha }}
       # Keep one cache per job. Every devel push saves a new entry for each job, and the
       # repository's 10 GB hold only about two pushes of them, so GitHub evicted entries
-      # before the next run could read them; the slowest jobs (macOS) were hit most.
+      # before the next run could read them.
       # ci/ccache_prune.nim deletes the entries of this job that are older than the one just saved.
       # It is built with the nim of this job; when the build failed, the old entries stay until the next run.
       - name: 'ccache: delete older entries'

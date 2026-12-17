@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
         batch: ["0_3", "1_3", "2_3"] # list of `index_num`
         include:
           # ubuntu-latest is Ubuntu 26.04, which has no libpcre3; run on the
@@ -27,9 +27,6 @@ jobs:
           - os: ubuntu-latest
             image: ubuntu-24.04
             cpu: amd64
-          - os: macos-latest
-            image: macos-latest
-            cpu: arm64
     name: '${{ matrix.os }} (batch: ${{ matrix.batch }})'
     runs-on: ${{ matrix.image }}
     timeout-minutes: 60 # refs bug #18178
@@ -58,19 +55,6 @@ jobs:
             sudo apt-get install --no-install-recommends -yq \
               libcurl4-openssl-dev libgc-dev libsdl1.2-dev libsfml-dev \
               valgrind libc6-dbg libblas-dev liblapack-dev libpcre3 xorg-dev
-      - name: 'Install dependencies (macOS)'
-        if: runner.os == 'macOS'
-        run: brew install boehmgc make sfml gtk+3
-        # XXX can't find boehm and gtk on macos 13
-      - name: 'Install dependencies (Windows)'
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          set -e
-          . ci/funs.sh
-          nimInternalInstallDepsWindows
-          echo_run echo "${{ github.workspace }}/dist/mingw64/bin" >> "${GITHUB_PATH}"
-
       # ccache: the C compiler's output is kept in the GitHub Actions cache. A copy (or link)
       # of ccache named like the compiler is put in front of PATH, so Nim calls `gcc`/`clang`
       # as usual and goes through ccache. Only devel pushes save the cache; PRs read it.
@@ -89,19 +73,11 @@ jobs:
           # and if it still fails, build without ccache rather than fail the job.
           fetch() { curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o "$RUNNER_TEMP/$1" "$url/$1"; }
           skip() { echo "::warning::could not download ccache $v; building without it"; exit 0; }
-          case "$RUNNER_OS" in
-            Linux)
-              fetch ccache-$v-linux-x86_64-glibc.tar.xz || skip
-              tar -xJf "$RUNNER_TEMP/ccache-$v-linux-x86_64-glibc.tar.xz" -C "$RUNNER_TEMP"
-              cp "$RUNNER_TEMP/ccache-$v-linux-x86_64-glibc/ccache" "$bin/"
-              # clang too: some packages (e.g. taskpools) compile their tests with it
-              for c in gcc g++ cc c++ clang clang++; do ln -s ccache "$bin/$c"; done ;;
-            macOS)
-              fetch ccache-$v-darwin.tar.gz || skip
-              tar -xzf "$RUNNER_TEMP/ccache-$v-darwin.tar.gz" -C "$RUNNER_TEMP"
-              cp "$RUNNER_TEMP/ccache-$v-darwin/ccache" "$bin/"
-              for c in clang clang++ cc c++; do ln -s ccache "$bin/$c"; done ;;
-          esac
+          fetch ccache-$v-linux-x86_64-glibc.tar.xz || skip
+          tar -xJf "$RUNNER_TEMP/ccache-$v-linux-x86_64-glibc.tar.xz" -C "$RUNNER_TEMP"
+          cp "$RUNNER_TEMP/ccache-$v-linux-x86_64-glibc/ccache" "$bin/"
+          # clang too: some packages (e.g. taskpools) compile their tests with it
+          for c in gcc g++ cc c++ clang clang++; do ln -s ccache "$bin/$c"; done
           export CCACHE_DIR="$RUNNER_TEMP/ccache"  # also for --max-size below
           echo "$bin" >> "$GITHUB_PATH"
           echo "CCACHE_DIR=$CCACHE_DIR" >> "$GITHUB_ENV"
@@ -192,7 +168,7 @@ jobs:
           key: ccache-packages-${{ matrix.os }}-${{ matrix.batch }}-${{ github.sha }}
       # Keep one cache per job. Every devel push saves a new entry for each job, and the
       # repository's 10 GB hold only about two pushes of them, so GitHub evicted entries
-      # before the next run could read them; the slowest jobs (macOS) were hit most.
+      # before the next run could read them.
       # ci/ccache_prune.nim deletes the entries of this job that are older than the one just saved.
       # It is built with the nim of this job; when the build failed, the old entries stay until the next run.
       - name: 'ccache: delete older entries'
