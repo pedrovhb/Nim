@@ -71,6 +71,7 @@ the tested baseline and distinguish a defect from a language-policy question.
 
 | Finding | Evidence and current boundary |
 | --- | --- |
+| Linear ownership analysis: Defect policy, untracked temporaries and deny-list structure | [Open considerations](linear-open-considerations.md) lists untested probes and design alternatives after the six review fixes; none is a confirmed defect |
 | Native metadata ownership beyond the measured lifetime fixture | [Final ownership investigation](../validation/2026-11-14/README.md) records an exact 326,352-byte plateau across 96 lifetimes with the corrected compiler and both metadata options; it does not establish reclamation for every workload or retained host reference |
 | Default process-global AST comments outlive their source nodes | [Comment ownership](ast-comment-ownership.md) provides `nimCompilerOwnedComments` for embedding hosts; the default layout remains unchanged. Global clearing is still unsafe for live comments |
 | Aborting bytecode execution can skip interpreted local destructors | [Execution unwind limits](vm-execution-unwind.md); complete storage disposal remains necessary after terminal failure |
