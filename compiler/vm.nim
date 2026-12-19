@@ -714,6 +714,10 @@ proc newFrame(c: PCtx; prc: PSym; slots: int; comesFrom: int; next: PStackFrame)
   result = PStackFrame(prc: prc, fp: fp, mark: mark, next: next,
                        comesFrom: comesFrom, top: c.mem.stackMark)
 
+when hasFFI:
+  proc resolveFfiCallback(ctx: pointer; fnAddr: Address; sig: FfiCallbackSig;
+                          info: TLineInfo): pointer {.nimcall.}
+
 proc rawExecute(c: PCtx, start: int, tos: PStackFrame): Address =
   ## executes the code at `start`; returns the address of the result value
   ## (in register format), which is valid until the stack is popped.
@@ -1554,9 +1558,22 @@ proc rawExecute(c: PCtx, start: int, tos: PStackFrame): Address =
                  rInt(rb+1))
     of opcFfiCall:
       when hasFFI:
-        let site = int(wImm())
+        let site = c.ffiSites[int(wImm())]
         let area = slotAddr(instr.regB)
-        callForeign(c.config, c.ffiSites[site], area, area, c.debug[pc])
+        let savedCbErr = c.ffiCallbackError
+        let savedCbFailed = c.ffiCallbackFailed
+        c.ffiCallbackError = nil
+        c.ffiCallbackFailed = false
+        callForeign(c.config, site, area, area, c.debug[pc],
+                    resolveFfiCallback, cast[pointer](c))
+        let cbErr = c.ffiCallbackError
+        let cbFailed = c.ffiCallbackFailed
+        c.ffiCallbackError = savedCbErr
+        c.ffiCallbackFailed = savedCbFailed
+        if cbErr != nil:
+          raise cbErr
+        if cbFailed:
+          return 0
       else:
         globalError(c.config, c.debug[pc], "VM is not allowed to 'importc' without --experimental:compiletimeFFI")
     of opcEcho:
@@ -2312,6 +2329,80 @@ proc rawExecute(c: PCtx, start: int, tos: PStackFrame): Address =
 
     if instr.opcode in largeInstrs: inc pc
     inc pc
+
+when hasFFI:
+  proc execFfiCallback(ctx: pointer; prc: PSym; sig: ptr FfiCallbackSig;
+                       ret: pointer; args: ptr UncheckedArray[pointer]) {.nimcall.} =
+    let c = cast[PCtx](ctx)
+    if c.ffiCallbackError != nil or c.ffiCallbackFailed:
+      if sig.hasResult:
+        zeroFfiReturn(sig.ret, ret)
+      return
+    let savedExcA = c.currentExceptionA
+    let savedExcB = c.currentExceptionB
+    let savedExcInstr = c.exceptionInstr
+    let savedCallDepth = c.callDepth
+    let savedProfTos = c.profiler.tos
+    let prevErrCount = c.config.errorCounter
+    c.currentExceptionA = 0
+    c.currentExceptionB = 0
+    c.exceptionInstr = 0
+    try:
+      if c.callDepth <= 0:
+        if allowInfiniteRecursion in c.features:
+          c.callDepth = c.config.maxCallDepthVM
+        else:
+          globalError(c.config, prc.info, errCallDepthExceeded % $c.config.maxCallDepthVM)
+      dec(c.callDepth)
+      let start = compile(c, prc)
+      let nf = newFrame(c, prc, start.frameSlots, 0, nil)
+      defer: c.mem.popFrames(nf.mark)
+      let firstParam = nf.fp +! max(start.resultSlots, 1) * SlotSize
+      for i in 0..<sig.params.len:
+        st[int64](firstParam +! i * SlotSize, loadFfiArg(sig.params[i], args[i]))
+      let resAddr = rawExecute(c, start.pc, nf)
+      if c.config.errorCounter > prevErrCount:
+        c.ffiCallbackFailed = true
+      if sig.hasResult:
+        if resAddr != 0 and c.config.errorCounter == prevErrCount:
+          storeFfiReturn(sig.ret, ld[int64](resAddr), ret)
+        else:
+          zeroFfiReturn(sig.ret, ret)
+    except CatchableError as e:
+      if c.ffiCallbackError.isNil:
+        c.ffiCallbackError = e
+      if sig.hasResult:
+        zeroFfiReturn(sig.ret, ret)
+    except Defect as e:
+      if c.ffiCallbackError.isNil:
+        c.ffiCallbackError = e
+      if sig.hasResult:
+        zeroFfiReturn(sig.ret, ret)
+    finally:
+      c.currentExceptionA = savedExcA
+      c.currentExceptionB = savedExcB
+      c.exceptionInstr = savedExcInstr
+      c.callDepth = savedCallDepth
+      c.profiler.tos = savedProfTos
+
+  proc resolveFfiCallback(ctx: pointer; fnAddr: Address; sig: FfiCallbackSig;
+                          info: TLineInfo): pointer {.nimcall.} =
+    let c = cast[PCtx](ctx)
+    let prc = getProc(c.mem, fnAddr)
+    if prc == nil:
+      globalError(c.config, info, "attempt to pass an invalid proc address as FFI callback")
+      return nil
+    if importcCond(c, prc) and not procIsCallback(c, prc):
+      return importcSymbol(c.config, prc)
+    if prc.offset < -1 or prc.kind notin routineKinds or prc.kind in {skMacro, skTemplate}:
+      globalError(c.config, info, "cannot pass non-VM routine as FFI callback: " & prc.name.s)
+      return nil
+    let start = compile(c, prc)
+    if start.bigResult or start.paramSlots != sig.params.len or
+        (start.resultSlots > 0) != sig.hasResult:
+      globalError(c.config, info, "FFI callback signature mismatch for proc: " & prc.name.s)
+      return nil
+    result = getOrCreateClosure(c.config, c.ffiClosures, ctx, prc, sig, execFfiCallback, info)
 
 proc execute(c: PCtx, start: int; resultType: PType; info: TLineInfo): PNode =
   ## runs top level code; returns the result as an AST if `resultType` is

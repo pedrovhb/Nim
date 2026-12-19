@@ -797,6 +797,7 @@ proc checkProcSym(c: PCtx; n: PNode; s: PSym) =
     globalError(c.config, n.info, "cannot evaluate at compile time: " & n.renderTree)
   if importcCond(c, s) and s.offset >= -1 and
       not c.callbackIndex.contains(s.name.s) and
+      not (hasFFI and compiletimeFFI in c.config.features) and
       not (c.prc.sym != nil and c.prc.sym.name.s.startsWith('=')):
     # a hook like `=destroy` can use importc'ed procs on paths that compile
     # time code never takes (`if p != nil: c_free(p)`); calling one is an
@@ -1831,7 +1832,7 @@ proc toKey(s: PSym): string =
     else:
       break
 
-proc procIsCallback(c: PCtx; s: PSym): bool =
+proc procIsCallback*(c: PCtx; s: PSym): bool =
   if s.offset < -1: return true
   let key = toKey(s)
   if c.callbackIndex.contains(key):
@@ -2016,17 +2017,18 @@ when hasFFI:
     let fntyp = s.typ.skipTypes(abstractInst)
     let fixed = fntyp.signatureLen - FirstParamAt
     var args: seq[FfiArg] = @[]
+    var callbacks: seq[FfiCallbackSig] = @[]
     var types: seq[PType] = @[]
     var off = 1 # slot 0 is the result
     for i in 1..<n.len:
       let pt = if i-1 < fixed: fntyp[i-1+FirstParamAt] else: n[i].typ
-      var a = ffiArgKind(c.config, pt, n[i].info)
+      var a = ffiArgKind(c.config, pt, callbacks, n[i].info)
       a.offset = off * SlotSize
       args.add a
       types.add pt
       off += slotsOf(c, pt)
     let site = c.ffiSites.len
-    c.ffiSites.add initFfiSite(c.config, s, args, min(fixed, n.len-1), n.info)
+    c.ffiSites.add initFfiSite(c.config, s, args, callbacks, min(fixed, n.len-1), n.info)
     let area = c.getTempN(off)
     for i in 1..<n.len:
       genArgInto(c, n[i], types[i-1], TRegister(area + args[i-1].offset div SlotSize), false)

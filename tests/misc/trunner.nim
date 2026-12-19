@@ -90,6 +90,10 @@ foo:0.03:asdf:103:105
 ret=[s1:foobar s2:foobar age:25 pi:3.14]
 """, output
 
+  block: # mevalffi_callbacks
+    var output = runNimCmdChk("vm/mevalffi_callbacks.nim", "--warnings:off --experimental:compiletimeFFI")
+    doAssert output == "qsort:[99, 31, 12, 0, -5, -5]\n", output
+
 elif not defined(nimTestsTrunnerDebugging):
   # don't run twice the same test with `nimTrunnerFfi`
   # use `-d:nimTestsTrunnerDebugging` for debugging convenience when you want to just run 1 test

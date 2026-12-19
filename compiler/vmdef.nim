@@ -423,6 +423,9 @@ type
     cannotEval*: bool
     when hasFFI:
       ffiSites*: seq[FfiSite] # for opcFfiCall
+      ffiClosures*: FfiClosurePool
+      ffiCallbackError*: ref Exception
+      ffiCallbackFailed*: bool
     locals*: IntSet
 
   PStackFrame* = ref TStackFrame

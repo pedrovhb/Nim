@@ -189,6 +189,8 @@ proc destroyInterpreter*(i: Interpreter) =
   reset(i[])
   graph.vm = nil
   if context != nil:
+    when hasFFI:
+      dispose(context.ffiClosures)
     disposeMemory(context.mem)
     reset(context[])
   reset(graph[])
