@@ -440,6 +440,7 @@ type
     resultSize*: int
     disposeOnReturn*: Address  # a ref cell to free when the frame returns
     disposeAlign*: int
+    callDepth*: int            # remaining VM call depth while this frame is active
     safePoints*: seq[int]      # used for exception handling
                               # XXX 'break' should perform cleanup actions
                               # What does the C backend do for it?

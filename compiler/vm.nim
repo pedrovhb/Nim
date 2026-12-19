@@ -712,7 +712,8 @@ proc newFrame(c: PCtx; prc: PSym; slots: int; comesFrom: int; next: PStackFrame)
   let mark = c.mem.stackMark
   let fp = c.mem.pushFrame(slots * SlotSize)
   result = PStackFrame(prc: prc, fp: fp, mark: mark, next: next,
-                       comesFrom: comesFrom, top: c.mem.stackMark)
+                       comesFrom: comesFrom, top: c.mem.stackMark,
+                       callDepth: c.callDepth)
 
 when hasFFI:
   proc resolveFfiCallback(ctx: pointer; fnAddr: Address; sig: FfiCallbackSig;
@@ -721,6 +722,8 @@ when hasFFI:
 proc rawExecute(c: PCtx, start: int, tos: PStackFrame): Address =
   ## executes the code at `start`; returns the address of the result value
   ## (in register format), which is valid until the stack is popped.
+  let entryCallDepth = c.callDepth
+  defer: c.callDepth = entryCallDepth
   result = 0
   var pc = start
   var tos = tos
@@ -762,6 +765,7 @@ proc rawExecute(c: PCtx, start: int, tos: PStackFrame): Address =
   template switchFrame(f: PStackFrame) =
     tos = f
     fp = tos.fp
+    c.callDepth = tos.callDepth
   template unwindTo(f: PStackFrame) =
     # pops the frames above `f`; `f`'s own boxes stay alive:
     var above = tos
@@ -822,7 +826,6 @@ proc rawExecute(c: PCtx, start: int, tos: PStackFrame): Address =
       let newPc = c.cleanUpOnReturn(tos)
       # Perform any cleanup action before returning
       if newPc < 0:
-        inc(c.callDepth)
         let f = tos
         if f.resultDest != 0 and f.resultSize > 0:
           copyMem(toPtr(f.resultDest), toPtr(f.fp), f.resultSize)
