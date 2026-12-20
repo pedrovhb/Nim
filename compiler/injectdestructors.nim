@@ -1802,9 +1802,16 @@ proc isOwningRefVar(n: PNode): bool =
 proc moveOrCopy(dest, ri: PNode; c: var Con; s: var Scope, flags: set[MoveOrCopyFlag] = {}): PNode =
   var ri = ri
   var isEnsureMove = 0
-  if ri.kind in nkCallKinds and ri[0].kind == nkSym and ri[0].sym.magic == mEnsureMove:
-    ri = ri[1]
-    isEnsureMove = 1
+  while true:
+    if ri.kind in nkCallKinds and ri[0].kind == nkSym and ri[0].sym.magic == mEnsureMove:
+      ri = ri[1]
+      isEnsureMove = 1
+    elif ri.kind == nkWhen and ri.len == 2 and ri[1].kind == nkElse and ri[1].len >= 1:
+      # VM destructor injection already resolved `when nimvm` via `resolveNimvm`;
+      # backend destructor injection only compiles the runtime `else` branch.
+      ri = ri[1][0]
+    else:
+      break
   if sameLocation(dest, ri):
     # rule (self-assignment-removal):
     result = newNodeI(nkEmpty, dest.info)
@@ -1820,7 +1827,7 @@ proc moveOrCopy(dest, ri: PNode; c: var Con; s: var Scope, flags: set[MoveOrCopy
     else:
       result = newTree(nkFastAsgn, dest, p(ri, c, s, normal))
   else:
-    let ri2 = if ri.kind == nkWhen: ri[1][0] else: ri
+    let ri2 = ri
     case ri2.kind
     of nkCallKinds:
       if ri2.len == 2 and ri2[0].kind == nkSym and ri2[0].sym.magic == mMove and
