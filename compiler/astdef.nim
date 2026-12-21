@@ -363,6 +363,11 @@ type
                 # carry an array type), so it must survive copies + serialization.
     nfFreshDeref # `x[]` where `x` is a local that points to a fresh allocation
                  # which nothing else can reach (set by `injectdestructors`)
+    nfTypeBoundOps # unqualified, non-`bind`, non-qualified early-bound generic
+                   # routine reference (`nkSym` or 1-elem `nkClosedSymChoice`)
+                   # that may consult `typeBoundOps` without caller-scope lookup
+    nfTypeBoundSeed # open concept op or explicit `mixin` head that may seed
+                    # `typeBoundOps` even when zero in-scope candidates exist
 
   TNodeFlags* = set[TNodeFlag]
   TTypeFlag* = enum   # keep below 32 for efficiency reasons (now: 48)
@@ -953,7 +958,8 @@ const
                                       nfExecuteOnReload, nfLastRead,
                                       nfFirstWrite, nfSkipFieldChecking,
                                       nfDisabledOpenSym, nfLazyType,
-                                      nfBroadcast, nfFreshDeref}
+                                      nfBroadcast, nfFreshDeref,
+                                      nfTypeBoundOps, nfTypeBoundSeed}
   namePos* = 0
   patternPos* = 1    # empty except for term rewriting macros
   genericParamsPos* = 2

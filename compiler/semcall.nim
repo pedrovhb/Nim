@@ -69,44 +69,72 @@ proc initCandidateSymbols(c: PContext, headSymbol: PNode,
                   result[0].scope, diagnostics)
     best.state = csNoMatch
 
-proc isAttachableRoutineTo(prc: PSym, arg: PType): bool =
-  result = false
-  if arg.owner != prc.owner: return false
-  for i in 1 ..< prc.typ.len:
-    if prc.typ.n[i].kind == nkSym and prc.typ.n[i].sym.ast != nil:
-      # has default value, parameter is not considered in type attachment
-      continue
-    let t = nominalRoot(prc.typ[i])
-    if t != nil and t.bindingId == arg.bindingId:
-      # parameter `i` is a nominal type in this module
-      # attachable if the nominal root `t` has the same id as `arg`
-      return true
+proc semOperandForTypeBoundSeed(c: PContext, n: PNode): PNode =
+  ## Speculatively types an untyped call argument to discover type-bound ops
+  ## attached to it, rolling back cleanly without leaking errors if typing fails.
+  result = nil
+  let tempHook = c.graph.config.structuredErrorHook
+  c.graph.config.structuredErrorHook = nil
+  let oldErrorCount = c.config.errorCounter
+  let oldErrorMax = c.config.errorMax
+  let oldErrorOutputs = c.config.m.errorOutputs
+  let oldContextLen = msgs.getInfoContextLen(c.config)
+  let oldOwnerLen = c.graph.owners.len
+  let oldGenericsLen = c.generics.len
+  let oldInGenericContext = c.inGenericContext
+  let oldInUnrolledContext = c.inUnrolledContext
+  let oldInGenericInst = c.inGenericInst
+  let oldInStaticContext = c.inStaticContext
+  let oldProcCon = c.p
+  c.config.errorMax = high(int)
+  c.config.m.errorOutputs = {}
+  var failed = false
+  try:
+    result = c.semOperand(c, copyTree(n), {efDetermineType, efAllowStmt})
+    if c.config.errorCounter != oldErrorCount or result == nil or
+        result.typ == nil or result.typ.kind == tyError:
+      failed = true
+  except ERecoverableError:
+    failed = true
+  if failed:
+    result = nil
+    c.config.errorCounter = oldErrorCount
+    msgs.setInfoContextLen(c.config, oldContextLen)
+    setLen(c.graph.owners, oldOwnerLen)
+    setLen(c.generics, oldGenericsLen)
+    c.inGenericContext = oldInGenericContext
+    c.inUnrolledContext = oldInUnrolledContext
+    c.inGenericInst = oldInGenericInst
+    c.inStaticContext = oldInStaticContext
+    c.p = oldProcCon
+  c.config.m.errorOutputs = oldErrorOutputs
+  c.config.errorMax = oldErrorMax
+  c.graph.config.structuredErrorHook = tempHook
 
-proc addTypeBoundSymbols(graph: ModuleGraph, arg: PType, name: PIdent,
-                         filter: TSymKinds, marker: var IntSet,
-                         syms: var seq[tuple[s: PSym, scope: int]]) =
-  # add type bound ops for `name` based on the argument type `arg`
-  if arg != nil:
-    # argument must be typed first, meaning arguments always
-    # matching `untyped` are ignored
-    let t = nominalRoot(arg)
-    if t != nil and t.owner.kind == skModule and
-        t.owner.position >= 0 and t.owner.position < graph.ifaces.len:
-      # search module for routines attachable to `t`.
-      # Under IC the nominal type may have been loaded from a NIF file, in which
-      # case its owner module is a stub whose `position` (a NIF-suffix file index)
-      # has no `ifaces` slot; such type-bound ops are reachable through normal
-      # imports instead, so skip the direct module scan to avoid an out-of-range
-      # access.
-      let module = t.owner
-      var iter = default(ModuleIter)
-      var s = initModuleIter(iter, graph, module, name)
-      while s != nil:
-        if s.kind in filter and s.isAttachableRoutineTo(t) and
-            not containsOrIncl(marker, s.id):
-          # least priority scope, less than explicit imports:
-          syms.add((s, -2))
-        s = nextModuleIter(iter, graph)
+proc argTypeOfCallSon(arg: PNode): PType {.inline.} =
+  if arg.kind == nkExprEqExpr and arg.len >= 2: arg[1].typ
+  else: arg.typ
+
+proc seedUntypedTypeBoundArgs(c: PContext, n: PNode, name: PIdent,
+                              filter: TSymKinds, symMarker: var IntSet,
+                              syms: var seq[tuple[s: PSym, scope: int]],
+                              commitOnlyIfFound: bool) =
+  var typedPairs: seq[tuple[idx: int, node: PNode]] = @[]
+  let prevLen = syms.len
+  for a in 1 ..< n.len:
+    let target = if n[a].kind == nkExprEqExpr and n[a].len >= 2: n[a][1] else: n[a]
+    if target.typ.isNil:
+      let typed = semOperandForTypeBoundSeed(c, target)
+      if typed != nil and typed.typ != nil and typed.typ.kind != tyError:
+        typedPairs.add((a, typed))
+        addTypeBoundSymbols(c.graph, typed.typ, name, filter, symMarker, syms)
+  if not commitOnlyIfFound or syms.len > prevLen:
+    for (idx, typed) in typedPairs:
+      if n[idx].kind == nkExprEqExpr and n[idx].len >= 2:
+        n[idx][1] = typed
+        n[idx].typ = typed.typ
+      else:
+        n[idx] = typed
 
 proc pickBestCandidate(c: PContext, headSymbol: PNode,
                        n, orig: PNode,
@@ -125,24 +153,55 @@ proc pickBestCandidate(c: PContext, headSymbol: PNode,
   # luckily `initCandidateSymbols` does just that
   var syms = initCandidateSymbols(c, headSymbol, initialBinding, filter,
                                   best, alt, o, diagnosticsFlag)
-  if len(syms) == 0:
-    return
   let allowTypeBoundOps = typeBoundOps in c.features and
     # qualified or bound symbols cannot refer to type bound ops
-    headSymbol.kind in {nkIdent, nkAccQuoted, nkOpenSymChoice, nkOpenSym}
+    (headSymbol.kind in {nkIdent, nkAccQuoted, nkOpenSymChoice, nkOpenSym} or
+     nfTypeBoundOps in headSymbol.flags)
+  let canSeedEmptyTypeBoundOps = typeBoundOps in c.features and
+    nfTypeBoundSeed in headSymbol.flags and
+    (headSymbol.kind in {nkIdent, nkAccQuoted} or
+     (headSymbol.kind == nkOpenSymChoice and headSymbol.len > 0 and
+      headSymbol[0].kind == nkSym))
+
   var symMarker = initIntSet()
-  for s in syms:
-    symMarker.incl(s.s.id)
+  var name: PIdent = nil
+  var triedUntypedArgs = false
+  if len(syms) == 0:
+    if not canSeedEmptyTypeBoundOps:
+      return
+    name =
+      if headSymbol.kind in {nkIdent, nkAccQuoted}:
+        considerQuotedIdent(c, headSymbol)
+      else:
+        headSymbol[0].sym.name
+    if name == nil:
+      return
+    c.openShadowScope
+    for a in 1 ..< n.len:
+      addTypeBoundSymbols(c.graph, argTypeOfCallSon(n[a]), name, filter, symMarker, syms)
+    triedUntypedArgs = true
+    seedUntypedTypeBoundArgs(c, n, name, filter, symMarker, syms,
+                             commitOnlyIfFound = true)
+    if syms.len == 0:
+      c.closeShadowScope
+      return
+    best = initCandidate(c, syms[0].s, initialBinding, syms[0].scope, diagnosticsFlag)
+    alt = initCandidate(c, syms[0].s, initialBinding, syms[0].scope, diagnosticsFlag)
+    best.state = csNoMatch
+    symCount = c.currentScope.symbols.counter
+  else:
+    for s in syms:
+      symMarker.incl(s.s.id)
+    name = syms[0].s.name
+    c.openShadowScope
+    if allowTypeBoundOps:
+      for a in 1 ..< n.len:
+        # for every already typed argument, add type bound ops
+        addTypeBoundSymbols(c.graph, argTypeOfCallSon(n[a]), name, filter, symMarker, syms)
+
   # current overload being considered
   var sym = syms[0].s
-  let name = sym.name
   var scope = syms[0].scope
-  c.openShadowScope
-  if allowTypeBoundOps:
-    for a in 1 ..< n.len:
-      # for every already typed argument, add type bound ops
-      let arg = n[a]
-      addTypeBoundSymbols(c.graph, arg.typ, name, filter, symMarker, syms)
 
   # starts at 1 because 0 is already done with setup, only needs checking
   var nextSymIndex = 1
@@ -157,13 +216,12 @@ proc pickBestCandidate(c: PContext, headSymbol: PNode,
       # may introduce new symbols with caveats described in recalc branch
       matches(c, n, orig, z)
 
-      if allowTypeBoundOps:
+      if allowTypeBoundOps or canSeedEmptyTypeBoundOps:
         # this match may have given some arguments new types,
         # in which case add their type bound ops as well
         # type bound ops of arguments always matching `untyped` are not considered
         for x in z.newlyTypedOperands:
-          let arg = n[x]
-          addTypeBoundSymbols(c.graph, arg.typ, name, filter, symMarker, syms)
+          addTypeBoundSymbols(c.graph, argTypeOfCallSon(n[x]), name, filter, symMarker, syms)
 
       if z.state == csMatch:
         # Iterator preference is heuristic in iterator-admitting contexts.
@@ -202,11 +260,14 @@ proc pickBestCandidate(c: PContext, headSymbol: PNode,
       symMarker = initIntSet()
       for s in syms:
         symMarker.incl(s.s.id)
-      if allowTypeBoundOps:
+      if allowTypeBoundOps or canSeedEmptyTypeBoundOps:
         for a in 1 ..< n.len:
           # for every already typed argument, add type bound ops
-          let arg = n[a]
-          addTypeBoundSymbols(c.graph, arg.typ, name, filter, symMarker, syms)
+          addTypeBoundSymbols(c.graph, argTypeOfCallSon(n[a]), name, filter, symMarker, syms)
+      if syms.len > 0 and best.calleeSym == nil:
+        best = initCandidate(c, syms[0].s, initialBinding, syms[0].scope, diagnosticsFlag)
+        alt = initCandidate(c, syms[0].s, initialBinding, syms[0].scope, diagnosticsFlag)
+        best.state = csNoMatch
       # reset counter because syms may be in a new order
       symCount = c.currentScope.symbols.counter
       nextSymIndex = 0
@@ -216,6 +277,21 @@ proc pickBestCandidate(c: PContext, headSymbol: PNode,
         break
 
     if nextSymIndex > high(syms):
+      if (allowTypeBoundOps or canSeedEmptyTypeBoundOps) and
+          best.state != csMatch and not triedUntypedArgs:
+        # An earlier in-scope overload may have failed before typing later
+        # arguments (e.g. arg 1 mismatch or arity mismatch), preventing their
+        # type-bound ops from being discovered. Speculatively type remaining
+        # untyped arguments only when no candidate matched yet.
+        triedUntypedArgs = true
+        let prevLen = syms.len
+        seedUntypedTypeBoundArgs(c, n, name, filter, symMarker, syms,
+                                 commitOnlyIfFound = true)
+        if syms.len > prevLen:
+          sym = syms[nextSymIndex].s
+          scope = syms[nextSymIndex].scope
+          inc(nextSymIndex)
+          continue
       # we have reached the end
       break
 

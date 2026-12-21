@@ -954,3 +954,82 @@ proc pickSym*(c: PContext, n: PNode; kinds: set[TSymKind];
       else: return nil # ambiguous
     a = nextOverloadIter(o, c, n)
 
+
+proc isAttachableRoutineTo*(prc: PSym, arg: PType): bool =
+  result = false
+  if prc.typ == nil or prc.typ.n == nil: return false
+  if arg.owner != prc.owner: return false
+  for i in 1 ..< prc.typ.len:
+    if i < prc.typ.n.len and prc.typ.n[i].kind == nkSym and
+        prc.typ.n[i].sym.ast != nil:
+      # has default value, parameter is not considered in type attachment
+      continue
+    let t = nominalRoot(prc.typ[i])
+    if t != nil and t.bindingId == arg.bindingId:
+      # parameter `i` is a nominal type in this module
+      # attachable if the nominal root `t` has the same id as `arg`
+      return true
+
+proc unwrapToObject(t: PType): PType =
+  result = t
+  var steps = 0
+  while result != nil and steps < 32 and
+      result.kind in (skipPtrs + {tyLent, tySink, tyOwned, tyStatic, tyGenericBody}) and
+      result.len > 0:
+    result = result.last
+    inc steps
+
+iterator typeBoundSymbols*(graph: ModuleGraph, arg: PType, name: PIdent,
+                           filter: TSymKinds): PSym =
+  ## Yields routines named `name` matching `filter` that are attached to the
+  ## nominal root of `arg`, walking object inheritance chains (`baseClass`)
+  ## for `tyObject` (including `ref`/`ptr` to `tyObject` and generic subclasses).
+  if arg != nil and name != nil:
+    var cur = arg
+    var seenRoots: seq[ItemId] = @[]
+    while cur != nil and seenRoots.len < 64:
+      let t = nominalRoot(cur)
+      if t == nil: break
+      if t.itemId in seenRoots: break
+      seenRoots.add t.itemId
+      if t.owner != nil and t.owner.kind == skModule and
+          t.owner.position >= 0 and t.owner.position < graph.ifaces.len:
+        # search module for routines attachable to `t`.
+        # Under IC the nominal type may have been loaded from a NIF file, in which
+        # case its owner module is a stub whose `position` (a NIF-suffix file index)
+        # has no `ifaces` slot; such type-bound ops are reachable through normal
+        # imports instead, so skip the direct module scan to avoid an out-of-range
+        # access.
+        let module = t.owner
+        var iter = default(ModuleIter)
+        var s = initModuleIter(iter, graph, module, name)
+        while s != nil:
+          if s.kind in filter and s.isAttachableRoutineTo(t):
+            yield s
+          s = nextModuleIter(iter, graph)
+      # Walk object inheritance chain (`SubObj = object of BaseObj`,
+      # `Sub = ref object of Base`, `Sub = ref SubObj`, generic subclasses):
+      var obj = unwrapToObject(cur)
+      if obj != nil and obj.kind != tyObject:
+        obj = unwrapToObject(t)
+      if obj != nil and obj.kind == tyObject and obj.len > 0 and obj.baseClass != nil:
+        cur = obj.baseClass
+      else:
+        break
+
+proc addTypeBoundSymbols*(graph: ModuleGraph, arg: PType, name: PIdent,
+                          filter: TSymKinds, marker: var IntSet,
+                          syms: var seq[tuple[s: PSym, scope: int]]) =
+  ## Add type bound ops for `name` based on the argument type `arg`
+  ## at scope priority -2 (strictly below local and imported symbols).
+  for s in typeBoundSymbols(graph, arg, name, filter):
+    if not containsOrIncl(marker, s.id):
+      syms.add((s, -2))
+
+proc addTypeBoundSyms*(graph: ModuleGraph, arg: PType, name: PIdent,
+                       filter: TSymKinds, marker: var IntSet,
+                       syms: var seq[PSym]) =
+  ## Add deduplicated type bound ops for `name` based on `arg` into `syms`.
+  for s in typeBoundSymbols(graph, arg, name, filter):
+    if not containsOrIncl(marker, s.id):
+      syms.add(s)

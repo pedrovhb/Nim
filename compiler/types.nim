@@ -1799,13 +1799,13 @@ proc nominalRoot*(t: PType): PType =
   ## the "name" type of a given instance of a nominal type,
   ## i.e. the type directly associated with the symbol where the root
   ## nominal type of `t` was defined, skipping things like generic instances,
-  ## aliases, `var`/`sink`/`typedesc` modifiers
+  ## aliases, `var`/`sink`/`lent`/`typedesc` modifiers, and named `ref`/`ptr`
   ##
   ## instead of returning the uninstantiated body of a generic type,
   ## returns the type of the symbol instead (with tyGenericBody type)
   result = nil
   case t.kind
-  of tyAlias, tyVar, tySink:
+  of tyAlias, tyVar, tySink, tyLent:
     # varargs?
     result = nominalRoot(t.skipModifier)
   of tyTypeDesc:
@@ -1848,9 +1848,8 @@ proc nominalRoot*(t: PType): PType =
       # in the case that we have `type Foo = ref object` etc
       result = t
     else:
-      # we could allow this in general, but there's things like `seq[Foo]`
-      #result = nominalRoot(t.skipModifier)
-      result = nil
+      # unwrap `type Foo = ref FooObj` / `ptr FooObj` to the nominal root
+      result = nominalRoot(t.skipModifier)
   of tyStatic:
     result = nominalRoot(t.base)
   else:

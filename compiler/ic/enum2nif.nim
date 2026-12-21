@@ -1478,6 +1478,8 @@ proc genFlags*(s: set[TNodeFlag]; dest: var string) =
     of nfLazyBody: discard  # process-local placeholder; never serialized
     of nfBroadcast: dest.add "v"
     of nfFreshDeref: dest.add "q"
+    of nfTypeBoundOps: dest.add "t0"
+    of nfTypeBoundSeed: dest.add "t1"
 
 
 proc parse*(t: typedesc[TNodeFlag]; s: string): set[TNodeFlag] =
@@ -1538,7 +1540,14 @@ proc parse*(t: typedesc[TNodeFlag]; s: string): set[TNodeFlag] =
         result.incl nfSkipFieldChecking
         inc i
       else: result.incl nfSem
-    of 't': result.incl nfTransf
+    of 't':
+      if i+1 < s.len and s[i+1] == '0':
+        result.incl nfTypeBoundOps
+        inc i
+      elif i+1 < s.len and s[i+1] == '1':
+        result.incl nfTypeBoundSeed
+        inc i
+      else: result.incl nfTransf
     of 'v': result.incl nfBroadcast
     of 'w': result.incl nfFirstWrite
     else: discard

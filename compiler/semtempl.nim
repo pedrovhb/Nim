@@ -71,6 +71,9 @@ proc symChoice(c: PContext, n: PNode, s: PSym, r: TSymChoiceRule;
       incl(s.flagsImpl, sfUsed)
       markOwnerModuleAsUsed(c, s)
       onUse(info, s)
+      if r == scOpen and n.kind in {nkIdent, nkAccQuoted} and
+          s.kind in routineKinds:
+        result.flags.incl nfTypeBoundOps
     else:
       result = n
   elif i == 0:

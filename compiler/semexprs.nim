@@ -1775,7 +1775,10 @@ proc dotTransformation(c: PContext, n: PNode, initialDerefs: int): PNode =
     var i = considerQuotedIdent(c, n[1], n)
     result = newNodeI(nkDotCall, n.info)
     result.flags.incl nfDotField
-    result.add newIdentNode(i, n[1].info)
+    let identNode = newIdentNode(i, n[1].info)
+    if nfTypeBoundSeed in n[1].flags:
+      identNode.flags.incl nfTypeBoundSeed
+    result.add identNode
     result.add root
 
 proc semFieldAccess(c: PContext, n: PNode, flags: TExprFlags): PNode =
@@ -3545,6 +3548,10 @@ proc isExplicitGenericCall(c: PContext, n: PNode): bool =
       if s != nil and s.kind in routineKinds:
         result = true
         n = semSymGenericInstantiation(c, n, s)
+      elif typeBoundOps in c.features and
+          n.kind in {nkIdent, nkAccQuoted} and
+          nfTypeBoundSeed in n.flags:
+        result = true
   assert n.kind in nkCallKinds
   result = false
   let a = n[0]
@@ -3887,7 +3894,10 @@ proc semExpr(c: PContext, n: PNode, flags: TExprFlags = {}, expectedType: PType 
     checkMinSonsLen(n, 1, c.config)
     #when defined(nimsuggest):
     #  if gIdeCmd == ideCon and c.config.m.trackPos == n.info: suggestExprNoCheck(c, n)
-    let mode = if nfDotField in n.flags: {} else: {checkUndeclared}
+    let isSeededTypeBound = typeBoundOps in c.features and
+      n[0].kind in {nkIdent, nkAccQuoted} and
+      nfTypeBoundSeed in n[0].flags
+    let mode = if nfDotField in n.flags or isSeededTypeBound: {} else: {checkUndeclared}
     c.isAmbiguous = false
     var s = qualifiedLookUp(c, n[0], mode)
     if s != nil and s.kind in routineKinds and s.typ == nil and s.ast == nil and s.magic == mNone:
@@ -3927,7 +3937,7 @@ proc semExpr(c: PContext, n: PNode, flags: TExprFlags = {}, expectedType: PType 
         result = semIndirectOp(c, n, flags, expectedType)
     elif isExplicitGenericCall(c, n): # this modifies `n` if true
       result = semDirectOp(c, n, flags, expectedType)
-    elif nfDotField in n.flags:
+    elif nfDotField in n.flags or isSeededTypeBound:
       result = semDirectOp(c, n, flags, expectedType)
     elif isSymChoice(n[0]) and sumTypeBranchCandidates(c, n[0]).len > 0:
       # an ambiguous branch name bound by a template:

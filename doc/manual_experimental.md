@@ -2603,30 +2603,46 @@ Type-bound overloads
 ====================
 
 With the experimental option `--experimental:typeBoundOps`, each "root"
-nominal type (namely `object`, `enum`, `distinct`, direct `Foo = ref object`
-types as well as their generic versions) can have operations attached to it.
-Exported top-level routines declared in the same scope as a nominal type
-with a parameter having a type directly deriving from that nominal type (i.e.
-with `var`/`sink`/`typedesc` modifiers or being in a generic constraint)
-are considered "attached" to the respective nominal type.
-This applies to every parameter regardless of placement.
+nominal type (namely `object`, `enum`, `distinct`, direct `Foo = ref object` /
+`ptr object` types, as well as their generic versions) can have operations
+attached to it.
+Exported top-level routines declared in the same module as a nominal type
+with a non-defaulted parameter whose type directly derives from that nominal
+type (including `var`/`sink`/`lent`/`typedesc` modifiers, `ref`/`ptr` to a
+named nominal type such as `type FooObj = object; type Foo = ref FooObj`, or
+a generic constraint) are considered "attached" to the respective nominal type.
+This applies to every non-defaulted parameter regardless of placement, while
+preserving the same-module orphan rule (the routine must be declared in the
+same module as the unwrapped nominal root).
 
-When a call to a symbol is openly overloaded and overload matching starts,
-for all arguments in the call that have already undergone type checking,
-routines with the same name attached to the root nominal type (if it exists)
-of each given argument are added as a candidate to the overload match.
-This also happens as arguments gradually get typed after every match to an overload.
-This is so that the only overloads considered out of scope are
-attached to the types of the given arguments, and that matches to
-`untyped` or missing parameters are not influenced by outside overloads.
+When a call to an unqualified symbol undergoes overload matching, for all
+arguments in the call that have already undergone type checking, routines with
+the same name attached to the root nominal type (if it exists) of each given
+argument—and, for `object` types (including `ref`/`ptr` to `object`), along
+their `object` inheritance chain (`baseClass`)—are added as candidates to the
+overload match.
+This also happens as arguments gradually get typed during overload resolution,
+so only overloads attached to the types of the given arguments are considered
+and matches to `untyped` or missing parameters are not influenced by outside
+overloads.
 
-If no overloads with a given name are in scope, then overload matching
-will not begin, and so type-bound overloads are not considered for that name.
-Similarly, if the only overloads with a given name require a parameter to be
-`untyped` or missing, then type-bound overloads will not be considered for
-the argument in that position.
-Generally this means that a "base" overload with a compliant signature should
-be in scope so that type-bound overloads can be used.
+Unqualified calls inside generic routines (in both prefix `op(x, y)` and UFCS
+`x.op(y)` form) consult type-bound overloads even when only a single overload
+was in scope at generic definition time, without leaking unrelated caller-scope
+overloads into the generic body. Explicitly closed calls (`bind op` or
+module-qualified `modA.op(...)`) remain strictly closed and never consult
+type-bound overloads.
+
+Declaration `concept` matching also consults type-bound overloads attached to
+the candidate `Self` type, any concrete types bound for concept generic
+parameters, and any explicit concrete parameter types appearing in the concept
+routine signature—so concepts match without requiring dummy fallback overloads
+in scope. Inside a generic routine constrained by a declaration concept (or
+with an explicit `mixin`), calls to routine names declared in that concept are
+seeded with type-bound overloads in both prefix and UFCS form even when zero
+overloads are in scope. Outside a concept constraint or `mixin`, if no
+overloads with a given name are in scope, overload matching does not begin and
+both prefix and UFCS calls fail consistently.
 
 In the case of ambiguity between distinct local/imported and type-bound symbols
 in overload matching, type-bound symbols are considered as a less specific

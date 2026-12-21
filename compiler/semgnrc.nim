@@ -28,7 +28,7 @@ proc getIdentNode(c: PContext; n: PNode): PNode =
 
 type
   GenericCtx = object
-    toMixin, toBind: IntSet
+    toMixin, toBind, conceptOps: IntSet
     cursorInBody: bool # only for nimsuggest
     bracketExpr: PNode
 
@@ -39,6 +39,78 @@ type
     withinConcept
 
   TSemGenericFlags = set[TSemGenericFlag]
+
+proc collectConceptOpsFromBody(n: PNode; ops: var IntSet; visited: var seq[ItemId])
+proc collectConceptOpsFromType(t: PType; ops: var IntSet; visited: var seq[ItemId])
+
+proc collectConceptOpsFromBody(n: PNode; ops: var IntSet; visited: var seq[ItemId]) =
+  if n == nil: return
+  case n.kind
+  of nkStmtList, nkStmtListExpr:
+    for i in 0 ..< n.len:
+      collectConceptOpsFromBody(n[i], ops, visited)
+  of nkProcDef..nkIteratorDef, nkFuncDef:
+    if n.len > namePos:
+      let nm = n[namePos]
+      if nm.kind == nkSym and nm.sym != nil:
+        ops.incl(nm.sym.name.id)
+        if nm.sym.typ != nil:
+          collectConceptOpsFromType(nm.sym.typ, ops, visited)
+      elif nm.kind == nkIdent and nm.ident != nil:
+        ops.incl(nm.ident.id)
+  of nkTypeClassTy:
+    if n.len > 0:
+      collectConceptOpsFromBody(n.lastSon, ops, visited)
+  else:
+    discard
+
+proc collectConceptOpsFromType(t: PType; ops: var IntSet; visited: var seq[ItemId]) =
+  if t == nil: return
+  if t.itemId in visited: return
+  visited.add t.itemId
+  case t.kind
+  of tyConcept:
+    if t.n != nil:
+      collectConceptOpsFromBody(t.n, ops, visited)
+    for i in 0 ..< t.len:
+      collectConceptOpsFromType(t[i], ops, visited)
+  of tyGenericParam:
+    if t.genericParamHasConstraints:
+      collectConceptOpsFromType(t.genericConstraint, ops, visited)
+  of tyNot:
+    discard
+  of tyAlias, tyVar, tyLent, tySink, tyOwned, tyTypeDesc, tyStatic,
+     tyRef, tyPtr, tyGenericBody, tyCompositeTypeClass, tyAnd, tyOr,
+     tyGenericInvocation, tyGenericInst, tySequence, tyOpenArray, tyArray,
+     tyTuple, tySet, tyVarargs, tyProc:
+    for i in 0 ..< t.len:
+      collectConceptOpsFromType(t[i], ops, visited)
+  else:
+    discard
+
+proc collectConceptOpsFromAst(n: PNode; ops: var IntSet; visited: var seq[ItemId]) =
+  if n == nil: return
+  case n.kind
+  of nkSym:
+    if n.sym != nil and n.sym.kind in {skType, skGenericParam} and n.sym.typ != nil:
+      collectConceptOpsFromType(n.sym.typ, ops, visited)
+  of nkIdent, nkCharLit..nkNilLit, nkEmpty, nkCommentStmt:
+    discard
+  else:
+    for i in 0 ..< n.safeLen:
+      collectConceptOpsFromAst(n[i], ops, visited)
+
+proc collectConceptOpsForOwner(owner: PSym; ops: var IntSet) =
+  if owner == nil or owner.kind notin routineKinds: return
+  var visited = newSeq[ItemId]()
+  if owner.typ != nil:
+    for i in 0 ..< owner.typ.len:
+      collectConceptOpsFromType(owner.typ[i], ops, visited)
+  if owner.ast != nil and owner.ast.len > genericParamsPos and
+      owner.ast[genericParamsPos].kind == nkGenericParams:
+    for gp in owner.ast[genericParamsPos]:
+      if gp.kind == nkSym and gp.typ != nil:
+        collectConceptOpsFromType(gp.typ, ops, visited)
 
 proc semGenericStmt(c: PContext, n: PNode,
                     flags: TSemGenericFlags, ctx: var GenericCtx): PNode
@@ -52,9 +124,11 @@ proc semGenericStmtScope(c: PContext, n: PNode,
 
 template isMixedIn(sym): bool {.dirty.} =
   let s = sym
-  s.name.id in ctx.toMixin or (withinConcept in flags and
-                               s.magic == mNone and
-                               s.kind in OverloadableSyms)
+  s.name.id in ctx.toMixin or
+    (s.name.id in ctx.conceptOps and s.kind in OverloadableSyms) or
+    (withinConcept in flags and
+     s.magic == mNone and
+     s.kind in OverloadableSyms)
 
 template canOpenSym(s): bool {.dirty.} =
   {withinMixin, withinConcept} * flags == {withinMixin} and s.id notin ctx.toBind
@@ -71,6 +145,8 @@ proc semGenericStmtSymbol(c: PContext, n: PNode, s: PSym,
       result = symChoice(c, n, s, scForceOpen)
       if result.kind == nkOpenSymChoice and result.len == 1:
         result.transitionSonsKind(nkClosedSymChoice)
+        if n.kind in {nkIdent, nkAccQuoted} and s.kind in routineKinds:
+          result.flags.incl nfTypeBoundOps
     else:
       result = symChoice(c, n, s, scOpen)
       if canOpenSym(s):
@@ -202,13 +278,19 @@ proc lookup(c: PContext, n: PNode, flags: TSemGenericFlags,
     #if s != nil and contains(c.ambiguousSymbols, s.id):
     #  s = nil
   if s == nil:
-    if ident.id notin ctx.toMixin and withinMixin notin flags:
+    if ident.id in ctx.toMixin or ident.id in ctx.conceptOps:
+      if withinBind notin flags and n.kind in {nkIdent, nkAccQuoted}:
+        result.flags.incl nfTypeBoundSeed
+    elif withinMixin notin flags:
       errorUndeclaredIdentifier(c, n.info, ident.s)
   else:
     if withinBind in flags or s.id in ctx.toBind:
       result = symChoice(c, n, s, scClosed)
     elif s.isMixedIn:
       result = symChoice(c, n, s, scForceOpen)
+      if (s.name.id in ctx.toMixin or s.name.id in ctx.conceptOps) and
+          n.kind in {nkIdent, nkAccQuoted}:
+        result.flags.incl nfTypeBoundSeed
     else:
       result = semGenericStmtSymbol(c, n, s, ctx, flags, amb)
   # else: leave as nkIdent
@@ -250,9 +332,20 @@ proc fuzzyLookup(c: PContext, n: PNode, flags: TSemGenericFlags,
           result = newDot(result, semGenericStmtSymbol(c, n, s, ctx, flags,
             isAmbiguous = ambig, fromDotExpr = true))
         else:
-          result = newDot(result, symChoice(c, n, s, scClosed))
+          var sc = symChoice(c, n, s, scClosed)
+          if sc.kind == nkSym:
+            # Wrap in a 1-element nkClosedSymChoice so `dotTransformation`
+            # keeps it closed instead of lowering bare `nkSym` to `nkIdent`:
+            let choice = newNodeIT(nkClosedSymChoice, sc.info, newTypeS(tyNone, c))
+            choice.add sc
+            sc = choice
+          result = newDot(result, sc)
       elif s.isMixedIn:
-        result = newDot(result, symChoice(c, n, s, scForceOpen))
+        var sc = symChoice(c, n, s, scForceOpen)
+        if (s.name.id in ctx.toMixin or s.name.id in ctx.conceptOps) and
+            n.kind in {nkIdent, nkAccQuoted}:
+          sc.flags.incl nfTypeBoundSeed
+        result = newDot(result, sc)
       else:
         var ambig = false
         if s.kind == skType and candidates.len > 1:
@@ -274,6 +367,10 @@ proc fuzzyLookup(c: PContext, n: PNode, flags: TSemGenericFlags,
       var amb = false
       let s = searchInScopes(c, ident, amb)
       isMacro = s != nil and s.kind == skUnknown
+      if s == nil and n.kind in {nkIdent, nkAccQuoted} and
+          withinBind notin flags and
+          (ident.id in ctx.toMixin or ident.id in ctx.conceptOps):
+        n.flags.incl nfTypeBoundSeed
 
 proc addTempDecl(c: PContext; n: PNode; kind: TSymKind) =
   let s = newSymS(skUnknown, getIdentNode(c, n), c)
@@ -365,7 +462,8 @@ proc semGenericStmt(c: PContext, n: PNode,
     if s == nil and
         {withinMixin, withinConcept}*flags == {} and
         fn.kind in {nkIdent, nkAccQuoted} and
-        considerQuotedIdent(c, fn).id notin ctx.toMixin:
+        considerQuotedIdent(c, fn).id notin ctx.toMixin and
+        considerQuotedIdent(c, fn).id notin ctx.conceptOps:
       errorUndeclaredIdentifier(c, n.info, fn.renderTree)
 
     var first = int ord(withinConcept in flags)
@@ -373,10 +471,13 @@ proc semGenericStmt(c: PContext, n: PNode,
     if s != nil:
       incl(s.flagsImpl, sfUsed)
       mixinContext = s.magic in {mDefined, mDeclared, mDeclaredInScope, mCompiles, mAstToStr}
-      let whichChoice = if s.id in ctx.toBind: scClosed
+      let whichChoice = if withinBind in flags or s.id in ctx.toBind: scClosed
                         elif s.isMixedIn: scForceOpen
                         else: scOpen
-      let sc = symChoice(c, fn, s, whichChoice)
+      var sc = symChoice(c, fn, s, whichChoice)
+      if whichChoice == scForceOpen and fn.kind in {nkIdent, nkAccQuoted} and
+          (s.name.id in ctx.toMixin or s.name.id in ctx.conceptOps):
+        sc.flags.incl nfTypeBoundSeed
       case s.kind
       of skMacro, skTemplate:
         # unambiguous macros/templates are expanded if all params are untyped
@@ -448,7 +549,7 @@ proc semGenericStmt(c: PContext, n: PNode,
         if hs != nil:
           if hs.kind in {skProc, skFunc, skMethod, skIterator, skConverter, skTemplate, skMacro}:
             incl(hs.flagsImpl, sfUsed)
-            let whichChoice = if hs.id in ctx.toBind: scClosed
+            let whichChoice = if withinBind in flags or hs.id in ctx.toBind: scClosed
                               elif hs.isMixedIn: scForceOpen
                               else: scOpen
             fn[0] = symChoice(c, head, hs, whichChoice)
@@ -726,8 +827,13 @@ proc semGenericStmt(c: PContext, n: PNode,
       else:
         body = getBody(c.graph, s)
     else: body = n[bodyPos]
+    let savedConceptOps = ctx.conceptOps
+    var nestedVisited = newSeq[ItemId]()
+    collectConceptOpsFromAst(n[genericParamsPos], ctx.conceptOps, nestedVisited)
+    collectConceptOpsFromAst(n[paramsPos], ctx.conceptOps, nestedVisited)
     let bodyFlags = if n.kind == nkTemplateDef: flags + {withinMixin} else: flags
     n[bodyPos] = semGenericStmtScope(c, body, bodyFlags, ctx)
+    ctx.conceptOps = savedConceptOps
     closeScope(c)
   of nkPragmaExpr:
     result[1] = semGenericStmt(c, n[1], flags, ctx)
@@ -774,15 +880,19 @@ proc semGenericStmt(c: PContext, n: PNode,
 proc semGenericStmt(c: PContext, n: PNode): PNode =
   var ctx = GenericCtx(
     toMixin: initIntSet(),
-    toBind: initIntSet()
+    toBind: initIntSet(),
+    conceptOps: initIntSet()
   )
+  if c.p != nil and c.p.owner != nil:
+    collectConceptOpsForOwner(c.p.owner, ctx.conceptOps)
   result = semGenericStmt(c, n, {}, ctx)
   semIdeForTemplateOrGeneric(c, result, ctx.cursorInBody)
 
 proc semConceptBody(c: PContext, n: PNode): PNode =
   var ctx = GenericCtx(
     toMixin: initIntSet(),
-    toBind: initIntSet()
+    toBind: initIntSet(),
+    conceptOps: initIntSet()
   )
   result = semGenericStmt(c, n, {withinConcept}, ctx)
   semIdeForTemplateOrGeneric(c, result, ctx.cursorInBody)

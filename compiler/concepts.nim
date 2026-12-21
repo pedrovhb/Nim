@@ -14,7 +14,7 @@
 import ast, semdata, lookups, lineinfos, idents, msgs, renderer, types,
   layeredtable, semtypinst, options
 
-import std/sets
+import std/[sets, intsets]
 
 when defined(nimPreviewSlimSystem):
   import std/assertions
@@ -87,6 +87,7 @@ type
                    ## cannot be fixed that easily.
                    ## Thus we special case it here.
     concpt: PType  ## current concept being evaluated
+    invocation: PType ## current generic concept invocation/instantiation, if any
     flags: set[MatchFlags]
 
   MatchKind = enum
@@ -225,13 +226,16 @@ proc matchConceptToImpl(c: PContext, f, potentialImpl: PType; m: var MatchCon): 
   m.potentialImplementation = efPot
   let oldConcept = m.concpt
   m.concpt = concpt
+  let oldInvocation = m.invocation
 
   var invocation: PType = nil
   if f.kind in {tyGenericInvocation, tyGenericInst}:
     invocation = f
+  m.invocation = invocation
   result = processConcept(c, concpt, invocation, oldBindings, m)
   m.potentialImplementation = oldPotentialImplementation
   m.concpt = oldConcept
+  m.invocation = oldInvocation
   m.bindings = oldBindings
   m.marker.excl pair
 
@@ -602,8 +606,33 @@ proc matchSyms(c: PContext, n: PNode; kinds: set[TSymKind]; m: var MatchCon): bo
   ## Walk the current scope, extract candidates which the same name as 'n[namePos]',
   ## 'n' is the nkProcDef or similar from the concept that we try to match.
   result = false
-  var candidates = searchScopes(c, n[namePos].sym.name, kinds)
-  searchImportsAll(c, n[namePos].sym.name, kinds, candidates)
+  let name = n[namePos].sym.name
+  var candidates = searchScopes(c, name, kinds)
+  searchImportsAll(c, name, kinds, candidates)
+  if typeBoundOps in c.features:
+    var marker = initIntSet()
+    for s in candidates:
+      marker.incl(s.id)
+    # 1. The concrete type matched against `Self`
+    addTypeBoundSyms(c.graph, m.potentialImplementation, name, kinds, marker, candidates)
+    # 2. Concrete types already bound in `m.bindings` (e.g. `C = WebBlock`)
+    for (_, boundTyp) in pairs(m.bindings):
+      if boundTyp != nil and boundTyp.kind != tyVoid:
+        addTypeBoundSyms(c.graph, boundTyp, name, kinds, marker, candidates)
+    # 2b. Explicit concrete generic arguments on the concept invocation/inst
+    if m.invocation != nil and m.invocation.kind in {tyGenericInvocation, tyGenericInst}:
+      let lastIdx = m.invocation.kidsLen - ord(m.invocation.kind == tyGenericInst)
+      for i in FirstGenericParamAt ..< lastIdx:
+        let argTyp = m.invocation[i]
+        if argTyp != nil and argTyp.kind != tyVoid:
+          addTypeBoundSyms(c.graph, argTyp, name, kinds, marker, candidates)
+    # 3. Explicit concrete parameter/return types in the concept signature `n`
+    let formalType = defSignatureType(n)
+    if formalType != nil:
+      for i in 0 ..< formalType.len:
+        let paramTyp = formalType[i]
+        if paramTyp != nil and paramTyp.kind != tyVoid:
+          addTypeBoundSyms(c.graph, paramTyp, name, kinds, marker, candidates)
   for candidate in candidates:
     m.magic = candidate.magic
     if matchSym(c, candidate, n, m):
@@ -696,6 +725,8 @@ proc fixConstraintBindings(c: PContext; bindings: var LayeredIdTable;
           bindings.put(invocation[i], resolvedBinding(c, boundValue, m))
 
 proc processConcept(c: PContext; concpt, invocation: PType, bindings: var LayeredIdTable; m: var MatchCon): bool =
+  let prevInvocation = m.invocation
+  m.invocation = invocation
   m.bindings = m.bindings.newTypeMapLayer()
   if invocation != nil and invocation.kind == tyGenericInst:
     let genericBody = invocation.base
@@ -709,6 +740,7 @@ proc processConcept(c: PContext; concpt, invocation: PType, bindings: var Layere
       fixBindings(c, bindings, concpt, invocation, m)
     elif mfBindGenericParam in m.flags:
       fixConstraintBindings(c, bindings, invocation, m)
+  m.invocation = prevInvocation
 
 proc conceptMatch*(c: PContext; concpt, arg: PType; bindings: var LayeredIdTable; invocation: PType, flags: set[MatchFlags] = {}): bool =
   ## Entry point from sigmatch. 'concpt' is the concept we try to match (here still a PType but
