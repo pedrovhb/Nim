@@ -2807,9 +2807,10 @@ proc clearCompilesInstantiationCache(c: PContext) =
 proc tryExpr(c: PContext, n: PNode, flags: TExprFlags = {};
              checkDestructors = false): PNode =
   # watch out, hacks ahead:
-  when defined(nimsuggest):
-    # Remove the error hook so nimsuggest doesn't report errors there
-    let tempHook = c.graph.config.structuredErrorHook
+  # Suppress structuredErrorHook during speculative `tryExpr` (`compiles(...)`)
+  # for all compiler-API consumers (nimsuggest, nimrepl, nimeval), not only nimsuggest.
+  let tempHook = c.graph.config.structuredErrorHook
+  if efExplain notin flags:
     c.graph.config.structuredErrorHook = nil
   let oldErrorCount = c.config.errorCounter
   let oldErrorMax = c.config.errorMax
@@ -2864,9 +2865,7 @@ proc tryExpr(c: PContext, n: PNode, flags: TExprFlags = {};
   c.config.m.errorOutputs = oldErrorOutputs
   c.config.errorCounter = oldErrorCount
   c.config.errorMax = oldErrorMax
-  when defined(nimsuggest):
-    # Restore the error hook
-    c.graph.config.structuredErrorHook = tempHook
+  c.graph.config.structuredErrorHook = tempHook
 
 proc semCompiles(c: PContext, n: PNode, flags: TExprFlags): PNode =
   # we replace this node by a 'true' or 'false' node:
@@ -3993,7 +3992,20 @@ proc semExpr(c: PContext, n: PNode, flags: TExprFlags = {}, expectedType: PType 
   of nkBracket:
     result = semArrayConstr(c, n, flags, expectedType)
   of nkObjConstr: result = semObjConstr(c, n, flags, expectedType)
-  of nkLambdaKinds: result = semProcAux(c, n, skProc, lambdaPragmas, flags)
+  of nkLambdaKinds:
+    result = semProcAux(c, n, skProc, lambdaPragmas, flags)
+    if expectedType != nil and result != nil and result.kind == nkLambda and
+        result.len > namePos and result[namePos].kind == nkSym:
+      let exp = expectedType.skipTypes({tyGenericInst, tyAlias, tySink, tyOwned, tyInferred, tyVar, tyLent})
+      let s = result[namePos].sym
+      if exp.kind == tyProc and exp.callConv == ccClosure and
+          tfIterator notin exp.flags and
+          s.typ != nil and s.typ.kind == tyProc and
+          s.typ.callConv == ccNimCall and
+          tfExplicitCallConv notin s.typ.flags and
+          tfIterator notin s.typ.flags and
+          not containsGenericType(s.typ):
+        s.typ.callConv = ccClosure
   of nkDerefExpr: result = semDeref(c, n, flags)
   of nkAddr:
     result = n

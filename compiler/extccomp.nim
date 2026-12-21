@@ -14,7 +14,9 @@
 
 import ropes, platform, condsyms, options, msgs, lineinfos, pathutils, modulepaths
 
-import std/[os, osproc, streams, sequtils, times, strtabs, json, jsonutils, sugar, parseutils, algorithm]
+import std/[os, streams, sequtils, times, strtabs, json, jsonutils, sugar, parseutils, algorithm]
+when not (defined(emscripten) or defined(nimNoVmProcesses)):
+  import std/osproc
 
 import std / strutils except addf
 
@@ -439,7 +441,10 @@ proc addExternalFileToLink*(conf: ConfigRef; filename: AbsoluteFile) =
 
 proc execWithEcho(conf: ConfigRef; cmd: string, msg = hintExecuting): int =
   rawMessage(conf, msg, if msg == hintLinking and not(optListCmd in conf.globalOptions or conf.verbosity > 1): "" else: cmd)
-  result = execCmd(cmd)
+  when defined(emscripten) or defined(nimNoVmProcesses):
+    raise newException(OSError, "external process execution is disabled in this build: " & cmd)
+  else:
+    result = execCmd(cmd)
 
 proc execExternalProgram*(conf: ConfigRef; cmd: string, msg = hintExecuting) =
   if execWithEcho(conf, cmd, msg) != 0:
@@ -588,12 +593,16 @@ proc ccHasSaneOverflow*(conf: ConfigRef): bool =
     result = false # assume an old or crappy GCC
     var exe = getConfigVar(conf, conf.cCompiler, ".exe")
     if exe.len == 0: exe = CC[conf.cCompiler].compilerExe
-    # NOTE: should we need the full version, use -dumpfullversion
-    let (s, exitCode) = try: execCmdEx(exe & " -dumpversion") except IOError, OSError, ValueError: ("", 1)
-    if exitCode == 0:
-      var major: int = 0
-      discard parseInt(s, major)
-      result = major >= 5
+    when defined(emscripten) or defined(nimNoVmProcesses):
+      discard exe
+      result = false
+    else:
+      # NOTE: should we need the full version, use -dumpfullversion
+      let (s, exitCode) = try: execCmdEx(exe & " -dumpversion") except IOError, OSError, ValueError: ("", 1)
+      if exitCode == 0:
+        var major: int = 0
+        discard parseInt(s, major)
+        result = major >= 5
   else:
     result = conf.cCompiler == ccCLang
 
@@ -915,28 +924,33 @@ proc execLinkCmd(conf: ConfigRef; linkCmd: string) =
     execExternalProgram(conf, linkCmd, hintLinking)
 
 proc execCmdsInParallel(conf: ConfigRef; cmds: seq[string]; prettyCb: proc (idx: int)) =
-  let runCb = proc (idx: int, p: Process) =
-    let exitCode = p.peekExitCode
-    if exitCode != 0:
-      rawMessage(conf, errGenerated, "execution of an external compiler program '" &
-        cmds[idx] & "' failed with exit code: " & $exitCode & "\n\n")
-  if conf.numberOfProcessors == 0: conf.numberOfProcessors = countProcessors()
-  var res = 0
-  if conf.numberOfProcessors <= 1:
-    for i in 0..high(cmds):
-      tryExceptOSErrorMessage(conf, "invocation of external compiler program failed."):
-        res = execWithEcho(conf, cmds[i])
-      if res != 0:
-        rawMessage(conf, errGenerated, "execution of an external program failed: '$1'" %
-          cmds[i])
+  when defined(emscripten) or defined(nimNoVmProcesses):
+    if cmds.len > 0:
+      rawMessage(conf, errGenerated, "external process execution is disabled in this build: '$1'" % cmds[0])
+      raise newException(OSError, "external process execution is disabled in this build")
   else:
-    tryExceptOSErrorMessage(conf, "invocation of external compiler program failed."):
-      res = execProcesses(cmds, {poStdErrToStdOut, poUsePath, poParentStreams},
-                            conf.numberOfProcessors, prettyCb, afterRunEvent=runCb)
-  if res != 0:
+    let runCb = proc (idx: int, p: Process) =
+      let exitCode = p.peekExitCode
+      if exitCode != 0:
+        rawMessage(conf, errGenerated, "execution of an external compiler program '" &
+          cmds[idx] & "' failed with exit code: " & $exitCode & "\n\n")
+    if conf.numberOfProcessors == 0: conf.numberOfProcessors = countProcessors()
+    var res = 0
     if conf.numberOfProcessors <= 1:
-      rawMessage(conf, errGenerated, "execution of an external program failed: '$1'" %
-        cmds.join())
+      for i in 0..high(cmds):
+        tryExceptOSErrorMessage(conf, "invocation of external compiler program failed."):
+          res = execWithEcho(conf, cmds[i])
+        if res != 0:
+          rawMessage(conf, errGenerated, "execution of an external program failed: '$1'" %
+            cmds[i])
+    else:
+      tryExceptOSErrorMessage(conf, "invocation of external compiler program failed."):
+        res = execProcesses(cmds, {poStdErrToStdOut, poUsePath, poParentStreams},
+                              conf.numberOfProcessors, prettyCb, afterRunEvent=runCb)
+    if res != 0:
+      if conf.numberOfProcessors <= 1:
+        rawMessage(conf, errGenerated, "execution of an external program failed: '$1'" %
+          cmds.join())
 
 proc linkViaResponseFile(conf: ConfigRef; cmd: string) =
   # Extracting the linker.exe here is a bit hacky but the best solution
@@ -1337,23 +1351,27 @@ proc spawnCodegenSubprocess*(conf: ConfigRef) =
 
   doAssert projectFileAdded, "Could not find project file in command line, bug?"
 
-  # Spawn subprocess - the subprocess generates C files + JSON build instructions
-  let nimExe = getAppFilename()
-  try:
-    let p = startProcess(nimExe, args = subArgs, options = {poParentStreams})
-    let exitCode = p.waitForExit()
-    p.close()
-    if exitCode != 0:
-      # We assume the internal compiler has printed its own messages - the test
-      # suite depends on nothing being printed here
-      inc conf.errorCounter
+  when defined(emscripten) or defined(nimNoVmProcesses):
+    discard subArgs
+    raise newException(OSError, "external process execution is disabled in this build")
+  else:
+    # Spawn subprocess - the subprocess generates C files + JSON build instructions
+    let nimExe = getAppFilename()
+    try:
+      let p = startProcess(nimExe, args = subArgs, options = {poParentStreams})
+      let exitCode = p.waitForExit()
+      p.close()
+      if exitCode != 0:
+        # We assume the internal compiler has printed its own messages - the test
+        # suite depends on nothing being printed here
+        inc conf.errorCounter
+        return
+    except CatchableError as e:
+      rawMessage(conf, errGenerated, "execution of codegen failed: '$1'" %
+        [e.msg])
       return
-  except CatchableError as e:
-    rawMessage(conf, errGenerated, "execution of codegen failed: '$1'" %
-      [e.msg])
-    return
 
-  runJsonBuildInstructions(conf, conf.jsonBuildInstructionsFile)
+    runJsonBuildInstructions(conf, conf.jsonBuildInstructionsFile)
 
 proc genMappingFiles(conf: ConfigRef; list: CfileList): Rope =
   result = ""

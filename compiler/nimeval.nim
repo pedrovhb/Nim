@@ -14,11 +14,182 @@ import
   vmdef, vmmem, modulegraphs, idents, pathutils,
   scriptconfig, std/[compilesettings, tables, os]
 
-import pipelines
-
-
 when defined(nimPreviewSlimSystem):
   import std/[assertions, syncio]
+
+when defined(emscripten) or defined(nimNoVmProcesses):
+  import sem, semdata, parser, syntaxes, reorder, pragmas, msgs, packages,
+    pipelineutils, lookups, wordrecg, std/[strutils, strtabs, objectdollar],
+    ../dist/checksums/src/checksums/sha1
+
+  proc setPipeLinePass(graph: ModuleGraph; pass: PipelinePass) =
+    graph.pipelinePass = pass
+
+  proc evalPrePassPragma(c: PContext; s: PNode) =
+    var key = if s.kind in nkPragmaCallKinds and s.len > 1: s[0] else: s
+    if key.kind in {nkBracketExpr, nkCast} or key.kind notin nkIdentKinds:
+      return
+    let ident = whichKeyword(considerQuotedIdent(c, key))
+    case ident
+    of wReorder:
+      pragmaNoForward(c, s, flag = sfReorder)
+    of wExperimental:
+      if isTopLevel(c) and s.kind in nkPragmaCallKinds and s.len == 2:
+        let name = c.semConstExpr(c, s[1])
+        case name.kind
+        of nkStrLit, nkRStrLit, nkTripleStrLit:
+          try:
+            let feature = parseEnum[Feature](name.strVal)
+            if feature == codeReordering:
+              c.features.incl feature
+              c.module.incl sfReorder
+          except ValueError:
+            discard
+        else:
+          discard
+    else:
+      discard
+
+  proc evalPrePass(c: PContext; n: PNode) =
+    for son in n:
+      if son.kind == nkPragma:
+        for s in son:
+          try:
+            evalPrePassPragma(c, s)
+          except ERecoverableError:
+            discard
+
+  proc processEvalImplicitImports(graph: ModuleGraph; implicits: seq[string],
+                                  nodeKind: TNodeKind, m: PSym, ctx: PContext,
+                                  bModule: PPassContext, idgen: IdGenerator) =
+    let relativeTo = toFullPath(graph.config, m.info)
+    for module in items(implicits):
+      if m.position != resolveMod(graph.config, module, relativeTo).int32:
+        var importStmt = newNodeI(nodeKind, m.info)
+        var str = newStrNode(nkStrLit, module)
+        str.info = m.info
+        importStmt.add str
+        message(graph.config, importStmt.info, hintProcessingStmt, $idgen[])
+        let semNode = semWithPContext(ctx, importStmt)
+        if semNode == nil:
+          break
+        if interpreterCode(bModule, semNode) == nil:
+          break
+
+  proc processPipelineModule(graph: ModuleGraph; module: PSym; idgen: IdGenerator;
+                             stream: PLLStream): bool =
+    if graph.stopCompile(): return true
+    var
+      p: Parser = default(Parser)
+      s: PLLStream
+      fileIdx = module.fileIdx
+
+    prepareConfigNotes(graph, module)
+    let ctx = preparePContext(graph, module, idgen)
+    let bModule = setupEvalGen(graph, module, idgen)
+
+    if stream == nil:
+      let filename = toFullPathConsiderDirty(graph.config, fileIdx)
+      s = graph.config.openSource(filename)
+      if s == nil:
+        rawMessage(graph.config, errCannotOpenFile, filename.string)
+        return false
+      graph.interactive = false
+    else:
+      s = stream
+      graph.interactive = stream.kind == llsStdIn
+
+    while true:
+      syntaxes.openParser(p, fileIdx, s, graph.cache, graph.config)
+      if not belongsToStdlib(graph, module) or (belongsToStdlib(graph, module) and module.name.s == "distros"):
+        if module.name.s != "nimscriptapi":
+          processEvalImplicitImports(graph, graph.config.implicitImports, nkImportStmt, module, ctx, bModule, idgen)
+          processEvalImplicitImports(graph, graph.config.implicitIncludes, nkIncludeStmt, module, ctx, bModule, idgen)
+
+      checkFirstLineIndentation(p)
+      block processCode:
+        if graph.stopCompile(): break processCode
+        var n = parseTopLevelStmt(p)
+        if n.kind == nkEmpty: break processCode
+        var sl = newNodeI(nkStmtList, n.info)
+        sl.add n
+        while true:
+          var nextStmt = parseTopLevelStmt(p)
+          if nextStmt.kind == nkEmpty: break
+          sl.add nextStmt
+        evalPrePass(ctx, sl)
+        if sfReorder in module.flags or codeReordering in graph.config.features:
+          sl = reorder(graph, sl, module)
+        if graph.pipelinePass != EvalPass:
+          message(graph.config, sl.info, hintProcessingStmt, $idgen[])
+        let semNode = semWithPContext(ctx, sl)
+        discard interpreterCode(bModule, semNode)
+
+      closeParser(p)
+      if s.kind != llsStdIn: break
+    let finalNode = closePContext(graph, ctx, nil)
+    discard interpreterCode(bModule, finalNode)
+    result = true
+
+  proc compileEvalModule(graph: ModuleGraph; fileIdx: FileIndex; flags: TSymFlags;
+                         fromModule: PSym = nil): PSym =
+    var flags = flags
+    if fileIdx == graph.config.projectMainIdx2: flags.incl sfMainModule
+    result = graph.getModule(fileIdx)
+    template processModuleAux(moduleStatus: string) =
+      onProcessing(graph, fileIdx, moduleStatus, fromModule = fromModule)
+      var s: PLLStream = nil
+      if sfMainModule in flags:
+        if graph.config.projectIsStdin: s = stdin.llStreamOpen
+        elif graph.config.projectIsCmd: s = llStreamOpen(graph.config.cmdInput)
+      discard processPipelineModule(graph, result, idGeneratorFromModule(result), s)
+
+    if result == nil:
+      let path = toFullPath(graph.config, fileIdx)
+      let filename = AbsoluteFile path
+      if not graph.config.projectIsStdin:
+        if graph.config.sourceProvider == nil:
+          if fileExists(filename):
+            graph.cachedFiles[path] = $secureHashFile(path)
+        else:
+          let source = toFullPathConsiderDirty(graph.config, fileIdx)
+          if graph.config.sourceExists(source):
+            graph.cachedFiles[path] = $secureHash(graph.config.readSource(source))
+      result = newModule(graph, fileIdx)
+      result.incl flags
+      registerModule(graph, result)
+      processModuleAux("import")
+    elif graph.isDirty(result):
+      result.excl sfDirty
+      initStrTables(graph, result)
+      result.ast = nil
+      processModuleAux("import(dirty)")
+      graph.markClientsDirty(fileIdx)
+
+  proc importEvalModule(graph: ModuleGraph; s: PSym, fileIdx: FileIndex): PSym =
+    assert graph.config != nil
+    result = compileEvalModule(graph, fileIdx, {}, s)
+    graph.addDep(s, fileIdx)
+    if graph.config.hcrOn:
+      graph.importDeps.mgetOrPut(FileIndex(s.position), @[]).add(fileIdx)
+    graph.config.notes =
+      if graph.config.belongsToProjectPackage(s) or isDefined(graph.config, "booting"): graph.config.mainPackageNotes
+      else: graph.config.foreignPackageNotes
+
+  proc connectPipelineCallbacks(graph: ModuleGraph) =
+    graph.includeFileCallback = modules.includeModule
+    graph.importModuleCallback = importEvalModule
+
+  proc compilePipelineSystemModule(graph: ModuleGraph) =
+    if graph.systemModule == nil:
+      graph.withinSystem = true
+      connectPipelineCallbacks(graph)
+      graph.config.m.systemFileIdx = fileInfoIdx(graph.config,
+          graph.config.libpath / RelativeFile"system.nim")
+      discard compileEvalModule(graph, graph.config.m.systemFileIdx, {sfSystemModule})
+      graph.withinSystem = false
+else:
+  import pipelines
 
 type
   Interpreter* = ref object ## Use Nim as an interpreter with this object

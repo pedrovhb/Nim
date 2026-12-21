@@ -577,6 +577,8 @@ when not weirdTarget and defined(openbsd):
   proc getApplOpenBsd(): string =
     # similar to getApplHeuristic, but checks current working directory
     when declared(paramStr):
+      when declared(paramCount):
+        if paramCount() < 0: return ""
       result = ""
 
       # POSIX guaranties that this contains the executable
@@ -610,6 +612,8 @@ when not weirdTarget and defined(openbsd):
 when not (defined(windows) or defined(macosx) or weirdTarget) and supportedSystem:
   proc getApplHeuristic(): string =
     when declared(paramStr):
+      when declared(paramCount):
+        if paramCount() < 0: return ""
       result = paramStr(0)
       # POSIX guaranties that this contains the executable
       # as it has been executed by the calling process
