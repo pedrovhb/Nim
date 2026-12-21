@@ -43,8 +43,37 @@ proc getNimbleFile*(conf: ConfigRef; path: string): string =
 
 proc getPackageName*(conf: ConfigRef; path: string): string =
   ## returns nimble package name, e.g.: `cligen`
-  let path = getNimbleFile(conf, path)
-  if path.len > 0:
-    return path.splitFile.name
-  else:
-    return "unknown"
+  if conf.sourceProvider != nil and conf.sourceProvider.packageName != nil:
+    var canonPath = AbsoluteFile(path)
+    if not canonPath.isEmpty:
+      try:
+        canonPath = conf.canonicalizePath(canonPath)
+      except OSError:
+        discard
+    let cacheKey = canonPath.string
+    if conf.packageNameCache != nil and conf.packageNameCache.hasKey(cacheKey):
+      let cached = conf.packageNameCache[cacheKey]
+      if cached.len > 0:
+        return cached
+    else:
+      let mapped = conf.sourceProvider.packageName(canonPath)
+      if conf.packageNameCache != nil:
+        conf.packageNameCache[cacheKey] = mapped
+      if mapped.len > 0:
+        return mapped
+  let nimblePath = getNimbleFile(conf, path)
+  if nimblePath.len > 0:
+    return nimblePath.splitFile.name
+  if not conf.libpath.isEmpty:
+    let libPrefix = conf.libpath.string.strip(leading = false, trailing = true, chars = {'/', '\\'})
+    var checkPath = path
+    if conf.sourceProvider != nil and path.len > 0:
+      try:
+        checkPath = conf.canonicalizePath(AbsoluteFile(path)).string
+      except OSError:
+        discard
+    if libPrefix.len > 0 and (checkPath == libPrefix or
+       (checkPath.len > libPrefix.len and checkPath.startsWith(libPrefix) and
+        checkPath[libPrefix.len] in {'/', '\\'})):
+      return "stdlib"
+  return "unknown"

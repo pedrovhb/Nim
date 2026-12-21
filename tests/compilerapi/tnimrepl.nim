@@ -4,7 +4,7 @@ discard """
   matrix: "--mm:orc; --mm:refc"
 """
 
-import ../../compiler/[ast, lineinfos, nimeval, nimrepl, pathutils, sempass2, vm, vmdef, vmmem]
+import ../../compiler/[ast, lineinfos, msgs, nimeval, nimrepl, options, pathutils, sempass2, vm, vmdef, vmmem]
 import std/[os, strutils, tables]
 
 let stdlib = findNimStdLibCompileTime()
@@ -653,5 +653,161 @@ triple(14)
 """)
     doAssert r.status == tsOk, $r.diagnostics
     doAssert r.hasValue and r.valueNode.intVal == 42
+
+# =============================================================================
+# 9. Virtual package mapping (zero .nimble files) & module hot-reload
+#    (`SourceProvider.packageName`, `invalidateModule`, `getPrefixDir`)
+# =============================================================================
+block virtualPackageAndHotReload:
+  let vroot = getTempDir() / "nimrepl_hotreload_vpkg"
+  let vlib = vroot / "lib"
+  let vapp = vroot / "app"
+  let vmain = vapp / "session.nim"
+  let vhelpers = vapp / "myhelpers.nim"
+  let vmod = vapp / "my_mod.nim"
+  let vleaf = vapp / "leaf.nim"
+  let vmid = vapp / "mid.nim"
+
+  var files = initTable[string, string]()
+  for path in walkDirRec(stdlib):
+    if path.endsWith(".nim"):
+      files[normalizedPath(vlib / relativePath(path, stdlib))] = readFile(path)
+
+  # ZERO .nimble files anywhere in `files`!
+  files[normalizedPath(vhelpers)] = """
+const ver* = "v1"
+var state* = 10
+type Rec* = object
+  a*: int
+proc greet*(): string = "v1"
+proc makeRec*(): Rec = Rec(a: state)
+"""
+  files[normalizedPath(vmod)] = """
+proc hostDouble*(x: int): int =
+  discard
+proc callHost*(x: int): int = hostDouble(x) + 1
+"""
+  files[normalizedPath(vleaf)] = "proc leafVal*(): int = 100\n"
+  files[normalizedPath(vmid)] = """
+import ./leaf
+proc midVal*(): int = leafVal() + 5
+"""
+
+  let provider = SourceProvider(
+    exists: proc (path: AbsoluteFile): bool {.gcsafe.} =
+      {.cast(gcsafe).}: files.hasKey(normalizedPath(path.string)),
+    read: proc (path: AbsoluteFile): string {.gcsafe.} =
+      {.cast(gcsafe).}:
+        let k = normalizedPath(path.string)
+        if not files.hasKey(k):
+          raise newException(IOError, "missing: " & k)
+        files[k],
+    canonicalize: proc (path: AbsoluteFile): AbsoluteFile {.gcsafe.} =
+      doAssert not path.isEmpty
+      AbsoluteFile(normalizedPath(path.string)),
+    packageName: proc (path: AbsoluteFile): string {.gcsafe.} =
+      {.cast(gcsafe).}:
+        if normalizedPath(path.string).startsWith(normalizedPath(vapp)):
+          return "virtual"
+        return ""
+  )
+
+  let sess = createReplSession(
+    scriptName = vmain,
+    searchPaths = [vlib, vlib / "pure", vlib / "core", vapp],
+    defines = @[("noSignalHandler", "true")],
+    sourceProvider = provider
+  )
+  defer: sess.destroyReplSession()
+
+  # 9a. Verify getPrefixDir works safely without host getAppDir()
+  let conf = sess.interp.getGraph().config
+  doAssert getPrefixDir(conf) == AbsoluteDir(normalizedPath(vroot))
+
+  # 9b. Verify implementRoutine("virtual", "my_mod", ...) works with ZERO .nimble files
+  sess.implementRoutine("virtual", "my_mod", "hostDouble", proc (a: VmArgs) {.gcsafe.} =
+    {.cast(gcsafe).}:
+      setResult(a, getInt(a, 0) * 2)
+  )
+  var r = sess.evalChunk("""
+import my_mod
+callHost(20)
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue and r.valueNode.intVal == 41
+
+  # 9c. Define unrelated REPL binding `kept = 42`, import myhelpers v1, check v1 behavior
+  r = sess.evalChunk("""
+let kept = 42
+import myhelpers
+(greet(), ver, makeRec().a)
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue
+  doAssert formatValueBudgeted(r.valueNode, r.valueType) == """("v1", "v1", 10)"""
+
+  # 9d. Overwrite myhelpers with v2 (updated proc, new proc, updated const/var/object layout),
+  #     invalidate, re-import, and verify v2 + intact `kept == 42`
+  files[normalizedPath(vhelpers)] = """
+const ver* = "v2"
+var state* = 99
+type Rec* = object
+  a*: int
+  b*: string
+proc greet*(): string = "v2"
+proc extra*(x: int): int = x * 3
+proc makeRec*(): Rec = Rec(a: state, b: "ok")
+"""
+  doAssert sess.invalidateModule("myhelpers")
+  # Nonexistent / protected modules return false cleanly
+  doAssert not sess.invalidateModule("no_such_module_xyz")
+  doAssert not sess.invalidateModule("system")
+
+  r = sess.evalChunk("""
+import myhelpers
+(greet(), extra(7), kept, ver, makeRec())
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue
+  doAssert formatValueBudgeted(r.valueNode, r.valueType) ==
+    """("v2", 21, 42, "v2", Rec(a: 99, b: "ok"))""",
+    "got: " & formatValueBudgeted(r.valueNode, r.valueType)
+
+  # Verify cached diagnostic source lines refreshed to v2
+  let helpersIdx = fileInfoIdx(conf, AbsoluteFile(vhelpers))
+  doAssert conf.sourceLine(newLineInfo(helpersIdx, 1, 0)) == "const ver* = \"v2\""
+
+  # 9e. Hot-reload a module with host-bridged `implementRoutine` (callbacks remain wired)
+  files[normalizedPath(vmod)] = """
+proc hostDouble*(x: int): int =
+  discard
+proc callHost*(x: int): int = hostDouble(x) + 10
+"""
+  doAssert sess.invalidateModule("my_mod")
+  r = sess.evalChunk("""
+import my_mod
+callHost(20)
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue and r.valueNode.intVal == 50
+
+  # 9f. Transitive invalidation: mid imports leaf; updating leaf & invalidating leaf
+  #     recompiles both leaf and mid on next `import mid`
+  r = sess.evalChunk("""
+import mid
+midVal()
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue and r.valueNode.intVal == 105
+
+  files[normalizedPath(vleaf)] = "proc leafVal*(): int = 200\n"
+  doAssert sess.invalidateModule("leaf")
+  r = sess.evalChunk("""
+import mid
+(midVal(), kept)
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue
+  doAssert formatValueBudgeted(r.valueNode, r.valueType) == "(205, 42)"
 
 echo "nimrepl passed"

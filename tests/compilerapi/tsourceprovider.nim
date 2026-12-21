@@ -4,7 +4,7 @@ discard """
   matrix: "--mm:orc; --mm:refc"
 """
 
-import ../../compiler/[lineinfos, msgs, nimeval, options, pathutils]
+import ../../compiler/[lineinfos, msgs, nimeval, options, pathutils, vm, vmdef]
 import ../../dist/checksums/src/checksums/sha1
 import std/[algorithm, importutils, os, strtabs, strutils, tables]
 
@@ -171,4 +171,89 @@ let nativeConf = newConfigRef()
 let nativePackage = getNimbleFile(nativeConf, currentSourcePath())
 doAssert nativePackage.len > 0
 doAssert getNimbleFile(bareConf, currentSourcePath()) == ""
+# getPrefixDir under SourceProvider derives from libpath without host getAppDir()
+block prefixDirVirtual:
+  let spConf = newConfigRef()
+  spConf.sourceProvider = noListing
+  spConf.libpath = AbsoluteDir(library & "/")
+  doAssert getPrefixDir(spConf) == AbsoluteDir(root)
+  doAssert spConf.prefixDir == AbsoluteDir(root)
+  doAssert pathSubs(spConf, "$nim/doc", "") == normalizedPath(root / "doc")
+
+  let emptyLibConf = newConfigRef()
+  emptyLibConf.sourceProvider = noListing
+  doAssert getPrefixDir(emptyLibConf) == AbsoluteDir("/")
+  doAssert emptyLibConf.prefixDir == AbsoluteDir("/")
+
+# First-class SourceProvider.packageName without any .nimble files
+block virtualPackageName:
+  let vpRoot = getTempDir() / "nim_compilerapi_vpkg_only"
+  doAssert not dirExists(vpRoot)
+  let vpLib = vpRoot / "lib"
+  let vpApp = vpRoot / "app"
+  let vpMain = vpApp / "main.nim"
+  let vpMod = vpApp / "my_mod.nim"
+
+  var vpFiles = initTable[string, string]()
+  for path in walkDirRec(nativeLibrary):
+    if path.endsWith(".nim"):
+      vpFiles[key(vpLib / relativePath(path, nativeLibrary))] = readFile(path)
+  vpFiles[key(vpMod)] = """
+proc hostGreet*(name: string): string =
+  discard
+"""
+  vpFiles[key(vpMain)] = """
+import ./my_mod
+let greeting* = hostGreet("world")
+"""
+
+  var pkgCalls = 0
+  let vpProvider = SourceProvider(
+    exists: proc(path: AbsoluteFile): bool {.gcsafe.} =
+      {.cast(gcsafe).}: vpFiles.hasKey(key(path.string)),
+    read: proc(path: AbsoluteFile): string {.gcsafe.} =
+      {.cast(gcsafe).}:
+        let k = key(path.string)
+        if not vpFiles.hasKey(k):
+          raise newException(IOError, "missing virtual source: " & k)
+        vpFiles[k],
+    canonicalize: proc(path: AbsoluteFile): AbsoluteFile {.gcsafe.} =
+      doAssert not path.isEmpty
+      AbsoluteFile(key(path.string)),
+    packageName: proc(path: AbsoluteFile): string {.gcsafe.} =
+      {.cast(gcsafe).}:
+        inc pkgCalls
+        let p = key(path.string)
+        if p.startsWith(key(vpApp)):
+          return "virtual"
+        return ""
+  )
+
+  # Verify caching & fallback directly on ConfigRef (ZERO .nimble files)
+  let vpConf = newConfigRef()
+  vpConf.sourceProvider = vpProvider
+  doAssert getNimbleFile(vpConf, vpMod) == ""
+  doAssert getPackageName(vpConf, vpMod) == "virtual"
+  let callsAfterFirst = pkgCalls
+  doAssert getPackageName(vpConf, vpMod) == "virtual"
+  doAssert pkgCalls == callsAfterFirst, "expected packageName result to be cached"
+  doAssert getPackageName(vpConf, vpLib / "system.nim") == "unknown"
+
+  # Verify implementRoutine("virtual", "my_mod", ...) works with ZERO .nimble files
+  let vpInterp = createInterpreter(
+    vpMain,
+    [vpLib, vpLib / "pure", vpLib / "core"],
+    sourceProvider = vpProvider
+  )
+  defer: vpInterp.destroyInterpreter()
+  vpInterp.implementRoutine("virtual", "my_mod", "hostGreet", proc(a: VmArgs) {.gcsafe.} =
+    {.cast(gcsafe).}:
+      let who = getString(a, 0)
+      setResult(a, "hello " & who)
+  )
+  vpInterp.evalScript()
+  let sym = vpInterp.selectUniqueSymbol("greeting")
+  doAssert sym != nil
+  doAssert vpInterp.getGlobalValue(sym).strVal == "hello world"
+
 echo "compiler source provider passed"

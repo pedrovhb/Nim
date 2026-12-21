@@ -17,10 +17,10 @@
 
 import
   ast, astalgo, idents, lineinfos, modulegraphs, msgs,
-  nimeval, options, parser, pipelines, renderer, sem,
-  semdata, sempass2, types, vm, vmdef, vmmem
+  nimeval, options, parser, pathutils, pipelines, renderer, sem,
+  semdata, sempass2, types, vm, vmdef, vmlayout, vmmem
 
-import std/[algorithm, importutils, intsets, os, strutils, tables]
+import std/[algorithm, importutils, intsets, os, sets, strutils, tables]
 
 when defined(nimPreviewSlimSystem):
   import std/[assertions, formatfloat]
@@ -542,6 +542,272 @@ proc registerPureOps*(s: ReplSession) =
   let ctx = PCtx(s.interp.getGraph().vm)
   if ctx != nil:
     registerPureVmOps(ctx)
+
+proc resolveLoadedModuleIdx(s: ReplSession; nameOrPath: string): FileIndex =
+  result = InvalidFileIdx
+  if nameOrPath.len == 0:
+    return
+  let graph = s.interp.getGraph()
+  let conf = graph.config
+  let mainMod = s.interp.getMainModule()
+  let mainIdx = mainMod.fileIdx
+  let sysIdx = conf.m.systemFileIdx
+
+  proc isEvictable(idx: FileIndex): bool =
+    if idx == InvalidFileIdx or idx == mainIdx or idx == sysIdx:
+      return false
+    let m = graph.getModule(idx)
+    if m != nil:
+      if sfMainModule in m.flags or sfSystemModule in m.flags:
+        return false
+      return true
+    result = graph.inclToMod.hasKey(idx)
+
+  # 1. Try compiler module/file resolution relative to main REPL module.
+  let mainPath = toFullPath(conf, mainIdx)
+  let modPath = findModule(conf, nameOrPath, mainPath)
+  if not modPath.isEmpty and fileInfoKnown(conf, modPath):
+    let idx = fileInfoIdx(conf, modPath)
+    if isEvictable(idx):
+      return idx
+
+  let directFile = findFile(conf, nameOrPath)
+  if not directFile.isEmpty and fileInfoKnown(conf, directFile):
+    let idx = fileInfoIdx(conf, directFile)
+    if isEvictable(idx):
+      return idx
+
+  for candidate in [nameOrPath, addFileExt(nameOrPath, NimExt)]:
+    let absCand = AbsoluteFile(candidate)
+    if not absCand.isEmpty and fileInfoKnown(conf, absCand):
+      let idx = fileInfoIdx(conf, absCand)
+      if isEvictable(idx):
+        return idx
+
+  # 2. Match against already-loaded modules by normalized path, module name,
+  #    import alias, or filename stem.
+  let normTarget = normalizedPath(nameOrPath)
+  let targetStem = splitFile(nameOrPath).name
+  var nameMatch = InvalidFileIdx
+  var styleMatch = InvalidFileIdx
+  var stemMatch = InvalidFileIdx
+
+  for i in 0'i32 ..< graph.ifaces.len.int32:
+    let m = graph.ifaces[i].module
+    if m == nil: continue
+    let idx = FileIndex(i)
+    if not isEvictable(idx): continue
+    let full = normalizedPath(toFullPath(conf, idx))
+    if full == normTarget:
+      return idx
+    if m.name.s == nameOrPath:
+      nameMatch = idx
+    elif styleMatch == InvalidFileIdx and cmpIgnoreStyle(m.name.s, nameOrPath) == 0:
+      styleMatch = idx
+    elif stemMatch == InvalidFileIdx and targetStem.len > 0 and
+        cmpIgnoreStyle(splitFile(full).name, targetStem) == 0:
+      stemMatch = idx
+
+  if nameMatch != InvalidFileIdx: return nameMatch
+  if styleMatch != InvalidFileIdx: return styleMatch
+  if stemMatch != InvalidFileIdx: return stemMatch
+
+  # 3. Check REPL import aliases (e.g. `import myhelpers as mh`).
+  if s.semantic != nil:
+    for im in s.semantic.imports:
+      if im.m != nil:
+        let idx = im.m.position.FileIndex
+        if isEvictable(idx) and
+            (im.m.name.s == nameOrPath or cmpIgnoreStyle(im.m.name.s, nameOrPath) == 0):
+          return idx
+
+  # 4. Check tracked include files.
+  for incIdx in graph.inclToMod.keys:
+    if not isEvictable(incIdx): continue
+    let full = normalizedPath(toFullPath(conf, incIdx))
+    if full == normTarget or
+        (targetStem.len > 0 and cmpIgnoreStyle(splitFile(full).name, targetStem) == 0):
+      return incIdx
+
+proc filterScopeModules(scope: PScope; evictedSet: IntSet) =
+  if scope == nil: return
+  var kept = initStrTable()
+  for sym in scope.symbols:
+    if sym.kind == skModule and sym.position in evictedSet:
+      continue
+    strTableAdd(kept, sym)
+  scope.symbols = kept
+
+proc purgeVmModuleCaches(vmCtx: PCtx; evicted: openArray[FileIndex]) =
+  if vmCtx == nil or evicted.len == 0:
+    return
+  privateAccess(LayoutCache)
+  privateAccess(VmMemory)
+
+  template delItemIdKeys(tab; targetMod: int32) =
+    var toDel: seq[ItemId] = @[]
+    for k in tab.keys:
+      if k.module == targetMod:
+        toDel.add k
+    for k in toDel:
+      tab.del k
+
+  for ev in evicted:
+    let evIdx = ev.int32
+    let loId = toId(itemId(evIdx, 0'i32))
+    let hiId = toId(itemId(evIdx + 1'i32, 0'i32))
+    let loBk = toId(backendItemId(evIdx, 0'i32))
+    let hiBk = toId(backendItemId(evIdx + 1'i32, 0'i32))
+
+    var staleProcs: seq[int] = @[]
+    for k in vmCtx.procToCodePos.keys:
+      if (k >= loId and k < hiId) or (k >= loBk and k < hiBk):
+        staleProcs.add k
+    for k in staleProcs:
+      vmCtx.procToCodePos.del k
+
+    var staleExc: seq[int] = @[]
+    for k in vmCtx.excNames.keys:
+      if (k >= loId and k < hiId) or (k >= loBk and k < hiBk):
+        staleExc.add k
+    for k in staleExc:
+      vmCtx.excNames.del k
+
+    delItemIdKeys(vmCtx.globalAddrs, evIdx)
+    delItemIdKeys(vmCtx.constAddrs, evIdx)
+    delItemIdKeys(vmCtx.procShapes, evIdx)
+    delItemIdKeys(vmCtx.layouts.tab, evIdx)
+    delItemIdKeys(vmCtx.mem.procIds, evIdx)
+
+proc invalidateModule*(s: ReplSession; nameOrPath: string): bool =
+  ## Evicts a previously loaded module (and any non-main transitive importers)
+  ## from the session's `ModuleGraph`, REPL `PContext` import tables, and VM
+  ## bytecode/address caches so a subsequent `import` re-reads updated source
+  ## from `SourceProvider` without resetting unrelated REPL bindings.
+  requireSession(s)
+  let fileIdx = resolveLoadedModuleIdx(s, nameOrPath)
+  if fileIdx == InvalidFileIdx:
+    return false
+
+  let graph = s.interp.getGraph()
+  let evicted = modulegraphs.invalidateModule(graph, fileIdx, keepMainModule = true)
+  if evicted.len == 0:
+    return false
+
+  var evictedSet = initIntSet()
+  var evictedModIds = initIntSet()
+  for ev in evicted:
+    evictedSet.incl(ev.int)
+    evictedModIds.incl(toId(itemId(ev.int32, 0'i32)))
+
+  let c = s.semantic
+  if c != nil:
+    # Remove stale imports of evicted modules and collect their alias IDs.
+    var keptImports: seq[ImportedModule] = @[]
+    for im in c.imports:
+      if im.m != nil and im.m.position in evictedSet:
+        evictedModIds.incl(im.m.id)
+        if c.importModuleMap.hasKey(im.m.id):
+          evictedModIds.incl(c.importModuleMap[im.m.id])
+      else:
+        keptImports.add im
+    c.imports = keptImports
+
+    # Also collect any module alias symbols stored in REPL scopes.
+    var scope = c.currentScope
+    while scope != nil:
+      for sym in scope.symbols:
+        if sym.kind == skModule and sym.position in evictedSet:
+          evictedModIds.incl(sym.id)
+      scope = scope.parent
+
+    # Strip evicted skModule bindings from REPL scopes while preserving all
+    # user-defined bindings (`let`/`var`/`proc`/`type`/etc.) and other imports.
+    filterScopeModules(c.moduleScope, evictedSet)
+    filterScopeModules(c.topLevelScope, evictedSet)
+    if c.currentScope != c.topLevelScope and c.currentScope != c.moduleScope:
+      filterScopeModules(c.currentScope, evictedSet)
+
+    var staleMapKeys: seq[int] = @[]
+    for aliasId, realId in c.importModuleMap.pairs:
+      if aliasId in evictedModIds or realId in evictedModIds:
+        staleMapKeys.add aliasId
+    for k in staleMapKeys:
+      c.importModuleMap.del k
+
+    var emptyLookupKeys: seq[int] = @[]
+    for nameId, ids in c.importModuleLookup.mpairs:
+      var keptIds: seq[int] = @[]
+      for id in ids:
+        if id notin evictedModIds:
+          keptIds.add id
+      if keptIds.len == 0:
+        emptyLookupKeys.add nameId
+      else:
+        ids = keptIds
+    for k in emptyLookupKeys:
+      c.importModuleLookup.del k
+
+    var keptUnused: seq[(PSym, TLineInfo)] = @[]
+    for entry in c.unusedImports:
+      if entry[0] == nil or entry[0].position notin evictedSet:
+        keptUnused.add entry
+    c.unusedImports = keptUnused
+
+    var keptIndir = initHashSet[(int, int)]()
+    for pair in c.exportIndirections:
+      if pair[0] notin evictedModIds:
+        var symEvicted = false
+        for ev in evicted:
+          let loId = toId(itemId(ev.int32, 0'i32))
+          let hiId = toId(itemId(ev.int32 + 1'i32, 0'i32))
+          if pair[1] >= loId and pair[1] < hiId:
+            symEvicted = true
+            break
+        if not symEvicted:
+          keptIndir.incl pair
+    c.exportIndirections = keptIndir
+
+    var keptConverters: seq[PSym] = @[]
+    for conv in c.converters:
+      if conv == nil or conv.itemId.module notin evictedSet:
+        keptConverters.add conv
+    c.converters = keptConverters
+
+    var keptPatterns: seq[PSym] = @[]
+    for pat in c.patterns:
+      if pat == nil or pat.itemId.module notin evictedSet:
+        keptPatterns.add pat
+    c.patterns = keptPatterns
+
+    var keptPureEnums = initStrTable()
+    for sym in c.pureEnumFields:
+      if sym.itemId.module notin evictedSet:
+        strTableAdd(keptPureEnums, sym)
+    c.pureEnumFields = keptPureEnums
+
+    var keptGenerics: seq[TInstantiationPair] = @[]
+    for gpair in c.generics:
+      let gEv = gpair.genericSym != nil and gpair.genericSym.itemId.module in evictedSet
+      let iEv = gpair.inst != nil and gpair.inst.sym != nil and
+                gpair.inst.sym.itemId.module in evictedSet
+      if not gEv and not iEv:
+        keptGenerics.add gpair
+    c.generics = keptGenerics
+
+    for ev in evicted:
+      c.includedFiles.excl(ev.int)
+
+  let mainIdx = s.interp.getMainModule().fileIdx
+  if graph.importDeps.hasKey(mainIdx):
+    var keptMainDeps: seq[FileIndex] = @[]
+    for dep in graph.importDeps[mainIdx]:
+      if dep.int notin evictedSet:
+        keptMainDeps.add dep
+    graph.importDeps[mainIdx] = keptMainDeps
+
+  purgeVmModuleCaches(PCtx(graph.vm), evicted)
+  result = true
 
 proc chunkFilename(s: ReplSession; chunkName: string; turnNum: int): string =
   if chunkName.len > 0:

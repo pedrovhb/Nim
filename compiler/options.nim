@@ -428,11 +428,15 @@ type
     ## The first three callbacks are required. read raises IOError on a miss.
     ## listFiles returns immediate children, in the host's preferred order, and
     ## is optional: nil means no package-file candidates, never native fallback.
+    ## packageName maps a canonicalized source path to its Nim package name
+    ## without requiring synthetic `.nimble` files; it is optional, and nil or
+    ## returning `""` falls back to `.nimble` discovery.
     ## Keep the provider and its contents stable for the lifetime of a graph.
     exists*: proc(path: AbsoluteFile): bool {.closure, gcsafe.}
     read*: proc(path: AbsoluteFile): string {.closure, gcsafe.}
     canonicalize*: proc(path: AbsoluteFile): AbsoluteFile {.closure, gcsafe.}
     listFiles*: proc(directory: AbsoluteDir): seq[AbsoluteFile] {.closure, gcsafe.}
+    packageName*: proc(path: AbsoluteFile): string {.closure, gcsafe.}
 
   ConfigRef* {.acyclic.} = ref object ## every global configuration
                           ## fields marked with '*' are subject to
@@ -565,6 +569,7 @@ type
                              ## symbols are always guaranteed to be style
                              ## insensitive. Otherwise hell would break lose.
     packageCache*: StringTableRef
+    packageNameCache*: StringTableRef
     nimblePaths*: seq[AbsoluteDir]
     searchPaths*: seq[AbsoluteDir]
     lazyPaths*: seq[AbsoluteDir]
@@ -767,6 +772,7 @@ proc newConfigRef*(): ConfigRef =
     configVars: newStringTable(modeStyleInsensitive),
     symbols: newStringTable(modeStyleInsensitive),
     packageCache: newPackageCache(),
+    packageNameCache: newPackageCache(),
     searchPaths: @[],
     lazyPaths: @[],
     outFile: RelativeFile"",
@@ -946,6 +952,17 @@ proc prepareToWriteOutput*(conf: ConfigRef): AbsoluteFile =
   result = conf.absOutFile
   createDir result.string.parentDir
 
+proc derivePrefixDirFromLibpath(conf: ConfigRef): AbsoluteDir =
+  if not conf.libpath.isEmpty:
+    let cleanLib = normalizedPath(conf.libpath.string)
+    let libParent = splitPath(cleanLib).head
+    if libParent.len > 0:
+      result = AbsoluteDir libParent
+    else:
+      result = conf.libpath
+  else:
+    result = AbsoluteDir "/"
+
 proc getPrefixDir*(conf: ConfigRef): AbsoluteDir =
   ## Gets the prefix dir, usually the parent directory where the binary resides.
   ##
@@ -956,16 +973,36 @@ proc getPrefixDir*(conf: ConfigRef): AbsoluteDir =
   ## and `result/lib/system.nim`
   if not conf.prefixDir.isEmpty: result = conf.prefixDir
   else:
-    let binParent = AbsoluteDir splitPath(getAppDir()).head
-    when defined(posix):
-      if binParent == AbsoluteDir"/usr":
-        result = AbsoluteDir"/usr/lib/nim"
-      elif binParent == AbsoluteDir"/usr/local":
-        result = AbsoluteDir"/usr/local/lib/nim"
-      else:
-        result = binParent
+    if conf.sourceProvider != nil or defined(emscripten):
+      result = derivePrefixDirFromLibpath(conf)
     else:
-      result = binParent
+      var appDir = ""
+      var probeAppDir = true
+      when not defined(windows) and not defined(macosx) and not defined(linux) and
+          declared(paramCount):
+        try:
+          if paramCount() < 0:
+            probeAppDir = false
+        except OSError:
+          probeAppDir = false
+      if probeAppDir:
+        try:
+          appDir = getAppDir()
+        except IndexDefect, OSError:
+          appDir = ""
+      if appDir.len == 0:
+        result = derivePrefixDirFromLibpath(conf)
+      else:
+        let binParent = AbsoluteDir splitPath(appDir).head
+        when defined(posix):
+          if binParent == AbsoluteDir"/usr":
+            result = AbsoluteDir"/usr/lib/nim"
+          elif binParent == AbsoluteDir"/usr/local":
+            result = AbsoluteDir"/usr/local/lib/nim"
+          else:
+            result = binParent
+        else:
+          result = binParent
     conf.prefixDir = result
 
 proc setDefaultLibpath*(conf: ConfigRef) =

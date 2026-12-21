@@ -1154,7 +1154,7 @@ proc dependsOn(a, b: int): int {.inline.} = (a shl 15) + b
 
 proc addDep*(g: ModuleGraph; m: PSym, dep: FileIndex) =
   assert m.position == m.info.fileIndex.int32
-  if g.suggestMode:
+  if g.suggestMode or g.config.sourceProvider != nil or g.pipelinePass == EvalPass:
     g.deps.incl m.position.dependsOn(dep.int)
     # we compute the transitive closure later when querying the graph lazily.
     # this improves efficiency quite a lot:
@@ -1229,6 +1229,130 @@ proc needsCompilation*(g: ModuleGraph, fileIdx: FileIndex): bool =
     let m = g.ifaces[i].module
     if m != nil and g.isDirty(m) and g.deps.contains(fileIdx.int32.dependsOn(i)):
       return true
+
+proc invalidateModule*(g: ModuleGraph; fileIdx: FileIndex;
+                       keepMainModule = true): seq[FileIndex] =
+  ## Evicts `fileIdx` and any loaded transitive dependent modules from `g`
+  ## (preserving `system` and, when `keepMainModule` is true, `sfMainModule`)
+  ## so subsequent imports re-read source, re-semcheck, and rebuild interfaces.
+  ## Returns the list of evicted `FileIndex` values (including `fileIdx`).
+  result = @[]
+  if g == nil or fileIdx == InvalidFileIdx:
+    return
+  let seedMod = g.getModule(fileIdx)
+  if seedMod != nil:
+    if sfSystemModule in seedMod.flags:
+      return
+    if keepMainModule and sfMainModule in seedMod.flags:
+      return
+
+  var seen = initIntSet()
+  var queue: seq[FileIndex] = @[fileIdx]
+  seen.incl(fileIdx.int)
+
+  if seedMod == nil and g.inclToMod.hasKey(fileIdx):
+    let ownerIdx = g.inclToMod[fileIdx]
+    let ownerMod = g.getModule(ownerIdx)
+    if ownerMod != nil and sfSystemModule notin ownerMod.flags and
+        not (keepMainModule and sfMainModule in ownerMod.flags) and
+        not seen.containsOrIncl(ownerIdx.int):
+      queue.add ownerIdx
+
+  var qHead = 0
+  while qHead < queue.len:
+    let cur = queue[qHead]
+    inc qHead
+    result.add cur
+    for i in 0'i32 ..< g.ifaces.len.int32:
+      let m = g.ifaces[i].module
+      if m == nil: continue
+      if sfSystemModule in m.flags: continue
+      if keepMainModule and sfMainModule in m.flags: continue
+      if i.int in seen: continue
+      var depends = g.deps.contains(i.int.dependsOn(cur.int))
+      if not depends:
+        let ideps = g.importDeps.getOrDefault(FileIndex(i))
+        if cur in ideps:
+          depends = true
+      if depends:
+        seen.incl(i.int)
+        queue.add FileIndex(i)
+
+  template delItemIdKeys(tab; targetMod: int32) =
+    var toDel: seq[ItemId] = @[]
+    for k in tab.keys:
+      if k.module == targetMod:
+        toDel.add k
+    for k in toDel:
+      tab.del k
+
+  for ev in result:
+    let evIdx = ev.int32
+    if evIdx >= 0 and evIdx < g.ifaces.len:
+      g.ifaces[evIdx] = default(Iface)
+    g.cachedMods.excl(ev.int)
+    g.hookClosure.excl(ev.int)
+    g.clearInstCaches(ev.int)
+
+    for op in TTypeAttachedOp:
+      delItemIdKeys(g.attachedOps[op], evIdx)
+    delItemIdKeys(g.methodsPerGenericType, evIdx)
+    delItemIdKeys(g.memberProcsPerType, evIdx)
+    delItemIdKeys(g.initializersPerType, evIdx)
+    delItemIdKeys(g.enumToStringProcs, evIdx)
+    delItemIdKeys(g.methodsPerType, evIdx)
+    delItemIdKeys(g.bucketTable, evIdx)
+    delItemIdKeys(g.objectTree, evIdx)
+
+    var staleDisambs: seq[(int, int32)] = @[]
+    for k, v in g.instDisambs.pairs:
+      if v.module == evIdx:
+        staleDisambs.add k
+    for k in staleDisambs:
+      g.instDisambs.del k
+
+    let loId = toId(itemId(evIdx, 0'i32))
+    let hiId = toId(itemId(evIdx + 1'i32, 0'i32))
+    let loBk = toId(backendItemId(evIdx, 0'i32))
+    let hiBk = toId(backendItemId(evIdx + 1'i32, 0'i32))
+    var staleBodyHashes: seq[int] = @[]
+    for k in g.symBodyHashes.keys:
+      if (k >= loId and k < hiId) or (k >= loBk and k < hiBk):
+        staleBodyHashes.add k
+    for k in staleBodyHashes:
+      g.symBodyHashes.del k
+
+    g.importDeps.del(ev)
+    g.suggestSymbols.del(ev)
+    g.suggestErrors.del(ev)
+    g.nifReplayActions.del(evIdx)
+    g.nifExpansions.del(evIdx)
+
+    var staleIncl: seq[FileIndex] = @[]
+    for incFile, modFile in g.inclToMod.pairs:
+      if incFile == ev or modFile == ev:
+        staleIncl.add incFile
+    for incFile in staleIncl:
+      g.inclToMod.del incFile
+
+    if g.config != nil and evIdx >= 0 and evIdx < g.config.m.fileInfos.len:
+      let path = toFullPath(g.config, ev)
+      if g.cachedFiles != nil:
+        g.cachedFiles.del(path)
+      if g.config.packageNameCache != nil:
+        g.config.packageNameCache.del(path)
+      g.config.m.fileInfos[evIdx].lines.setLen(0)
+      g.config.m.fileInfos[evIdx].hash = ""
+      when defined(nimpretty):
+        g.config.m.fileInfos[evIdx].fullContent = ""
+
+  # Remove stale dependency edges originating from evicted modules.
+  var keptDeps = initIntSet()
+  for edge in g.deps:
+    let srcMod = edge shr 15
+    if srcMod notin seen:
+      keptDeps.incl(edge)
+  g.deps = keptDeps
 
 proc getBody*(g: ModuleGraph; s: PSym): PNode {.inline.} =
   if g.config.cmd == cmdNifC: g.icBodyDeps.incl s.itemId.module
