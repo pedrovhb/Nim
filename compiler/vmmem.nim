@@ -49,8 +49,11 @@ type
     rgStack, rgGlobals, rgConst, rgHeapChunk, rgBigBlock, rgForeign,
     rgProcs
 
+  VmMemLimitError* = object of CatchableError
+
   Region* = object
     start*, size*: Address
+    rawStart: pointer          # raw host allocation base passed to `dealloc`
     kind*: RegionKind
 
   StackSegment = object
@@ -81,6 +84,10 @@ type
     globals: BumpArea
     consts: BumpArea
     bytesInUse*: int           # heap bytes handed out (excluding headers)
+    maxBytesInUse*: int        # optional heap limit in bytes (0 = unlimited)
+    stackSegmentSize*: int     # stack segment size in bytes (0 = StackSegmentSize)
+    heapChunkSize*: int        # heap chunk size in bytes (0 = HeapChunkSize)
+    bumpChunkSize*: int        # bump area chunk size in bytes (0 = BumpChunkSize)
     nodes*: seq[PNode]         # NimNode handles
     nodeRc: seq[int32]         # reference count of a NimNode handle
     freeNodes: seq[int32]      # NimNode handles to reuse
@@ -91,10 +98,18 @@ type
     procIds: Table[ItemId, int32]
     procChunks: seq[Address]
 
+when defined(nimVmSmallChunks):
+  const
+    HeapChunkSize* = 64 * 1024
+    BumpChunkSize* = 16 * 1024
+    StackSegmentSize* = 128 * 1024
+else:
+  const
+    HeapChunkSize* = 256 * 1024
+    BumpChunkSize* = 64 * 1024
+    StackSegmentSize* = 2 * 1024 * 1024
+
 const
-  HeapChunkSize = 256 * 1024
-  BumpChunkSize = 64 * 1024
-  StackSegmentSize* = 2 * 1024 * 1024
   MaxSmallBlock = 32 * 1024
   BlockHeaderSize* = 16    # every heap block starts with (size, state)
   BlockAlign* = 16
@@ -115,7 +130,7 @@ template `-!`*(a: Address; b: int): Address = a - cast[Address](int64(b))
 template toPtr*(a: Address): pointer =
   when sizeof(pointer) == 8: cast[pointer](a)
   else: cast[pointer](uint32(a and 0xFFFF_FFFF'u64))
-template toAddr*(p: pointer): Address = Address(cast[uint64](p))
+template toAddr*(p: pointer): Address = Address(cast[uint](p))
 
 template ld*[T](a: Address): T = cast[ptr T](toPtr(a))[]
 template st*[T](a: Address; v: T) = cast[ptr T](toPtr(a))[] = v
@@ -127,20 +142,41 @@ template stInt*(a: Address; v: int) = st[int64](a, int64(v))
 
 proc alignUp(x, a: int): int {.inline.} = (x + a - 1) and not (a - 1)
 
+proc alignUpAddr(a: Address; align: int): Address {.inline.} =
+  let mask = Address(align - 1)
+  (a + mask) and not mask
+
+proc effectiveStackSegmentSize(m: VmMemory): int {.inline.} =
+  if m.stackSegmentSize > 0: m.stackSegmentSize else: StackSegmentSize
+
+proc effectiveHeapChunkSize(m: VmMemory): int {.inline.} =
+  if m.heapChunkSize > 0: m.heapChunkSize else: HeapChunkSize
+
+proc effectiveBumpChunkSize(m: VmMemory): int {.inline.} =
+  if m.bumpChunkSize > 0: m.bumpChunkSize else: BumpChunkSize
+
+proc checkHeapLimit(m: VmMemory; bytes: int) {.inline.} =
+  if m.maxBytesInUse > 0 and bytes > m.maxBytesInUse - m.bytesInUse:
+    raise newException(VmMemLimitError,
+      "VM heap memory limit exceeded: requested " & $bytes &
+      " bytes with " & $m.bytesInUse & "/" & $m.maxBytesInUse & " bytes in use")
+
 # ------------------------- regions -------------------------------------------
 
-proc addRegion(m: var VmMemory; start: Address; size: int; kind: RegionKind) =
+proc addRegion(m: var VmMemory; start: Address; size: int; kind: RegionKind;
+               rawStart: pointer = nil) =
   var i = m.regions.len
   m.regions.add Region()
   while i > 0 and m.regions[i-1].start > start:
     m.regions[i] = m.regions[i-1]
     dec i
-  m.regions[i] = Region(start: start, size: Address(size), kind: kind)
+  m.regions[i] = Region(start: start, size: Address(size), rawStart: rawStart, kind: kind)
   m.lastHit = i
 
-proc removeRegion(m: var VmMemory; start: Address) =
+proc removeRegion(m: var VmMemory; start: Address): pointer =
   for i in 0..<m.regions.len:
     if m.regions[i].start == start:
+      result = m.regions[i].rawStart
       m.regions.delete i
       m.lastHit = 0
       return
@@ -191,15 +227,20 @@ proc registerForeign*(m: var VmMemory; p: pointer; size: int) =
     addRegion(m, toAddr(p), size, rgForeign)
 
 proc unregisterForeign*(m: var VmMemory; p: pointer) =
-  removeRegion(m, toAddr(p))
+  discard removeRegion(m, toAddr(p))
 
 # ------------------------- host memory ---------------------------------------
 
-proc hostAlloc(size: int): Address =
-  result = toAddr(alloc0(size))
-  assert (result and Address(BlockAlign-1)) == 0
+proc hostAlloc(size: int): tuple[aligned: Address, raw: pointer] =
+  assert size > 0
+  let raw = alloc0(size + BlockAlign)
+  let aligned = alignUpAddr(toAddr(raw), BlockAlign)
+  assert (aligned and Address(BlockAlign - 1)) == 0
+  result = (aligned, raw)
 
-proc hostDealloc(a: Address) = dealloc(toPtr(a))
+proc hostDealloc(p: pointer) =
+  if p != nil:
+    dealloc(p)
 
 proc disposeMemory*(m: var VmMemory) =
   ## Releases all regions owned by this VM and clears its allocator and handle
@@ -209,7 +250,7 @@ proc disposeMemory*(m: var VmMemory) =
   ## This releases storage without executing interpreted destructor hooks.
   for region in m.regions:
     if region.kind != rgForeign:
-      hostDealloc(region.start)
+      hostDealloc(region.rawStart)
   reset(m)
 
 # ------------------------- heap ----------------------------------------------
@@ -229,15 +270,20 @@ proc sizeClass(size: int): (int, int) =
 
 proc rawHeapAlloc(m: var VmMemory; size: int): Address =
   ## allocates a zeroed heap block for `size` bytes, 16 byte aligned.
+  if size > high(int) - BlockHeaderSize - BlockAlign:
+    raise newException(VmMemLimitError, "VM heap allocation size overflow: " & $size)
   if size > MaxSmallBlock:
-    let total = BlockHeaderSize + alignUp(size, BlockAlign)
-    let b = hostAlloc(total)
-    addRegion(m, b, total, rgBigBlock)
-    st[uint64](b, uint64(alignUp(size, BlockAlign)))
+    let aligned = alignUp(size, BlockAlign)
+    checkHeapLimit(m, aligned)
+    let total = BlockHeaderSize + aligned
+    let (b, raw) = hostAlloc(total)
+    addRegion(m, b, total, rgBigBlock, raw)
+    st[uint64](b, uint64(aligned))
     st[uint64](b +! 8, StateAllocated)
-    m.bytesInUse += alignUp(size, BlockAlign)
+    m.bytesInUse += aligned
     return b +! BlockHeaderSize
   let (cls, bs) = sizeClass(size)
+  checkHeapLimit(m, bs)
   var b = m.freeLists[cls]
   if b != 0:
     m.freeLists[cls] = ld[Address](b +! BlockHeaderSize)
@@ -245,9 +291,11 @@ proc rawHeapAlloc(m: var VmMemory; size: int): Address =
   else:
     let total = BlockHeaderSize + bs
     if m.heapLeft < total:
-      m.heapCur = hostAlloc(HeapChunkSize)
-      m.heapLeft = HeapChunkSize
-      addRegion(m, m.heapCur, HeapChunkSize, rgHeapChunk)
+      let chunkSize = alignUp(max(m.effectiveHeapChunkSize(), total), BlockAlign)
+      let (chunk, raw) = hostAlloc(chunkSize)
+      m.heapCur = chunk
+      m.heapLeft = chunkSize
+      addRegion(m, chunk, chunkSize, rgHeapChunk, raw)
     b = m.heapCur
     m.heapCur = m.heapCur +! total
     m.heapLeft -= total
@@ -264,15 +312,19 @@ proc heapAlloc*(m: var VmMemory; size: int): Address =
 proc isHeapBlock*(m: var VmMemory; p: Address): bool =
   ## true if `p` is the start of a live heap block.
   if p < BlockHeaderSize or (p and Address(BlockAlign-1)) != 0: return false
-  let i = findRegion(m, p -! BlockHeaderSize)
+  let b = p -! BlockHeaderSize
+  let i = findRegion(m, b)
   if i < 0 or m.regions[i].kind notin {rgHeapChunk, rgBigBlock}: return false
+  if m.regions[i].kind == rgBigBlock and m.regions[i].start != b: return false
   result = ld[uint64](p -! 8) == StateAllocated
 
 proc isFreedBlock*(m: var VmMemory; p: Address): bool =
   ## true if `p` is the start of a heap block that was freed.
   if p < BlockHeaderSize or (p and Address(BlockAlign-1)) != 0: return false
-  let i = findRegion(m, p -! BlockHeaderSize)
+  let b = p -! BlockHeaderSize
+  let i = findRegion(m, b)
   if i < 0 or m.regions[i].kind notin {rgHeapChunk, rgBigBlock}: return false
+  if m.regions[i].kind == rgBigBlock and m.regions[i].start != b: return false
   result = ld[uint64](p -! 8) == StateFree
 
 proc blockSize*(m: var VmMemory; p: Address): int =
@@ -288,8 +340,8 @@ proc heapDealloc*(m: var VmMemory; p: Address): bool =
   let bs = int(ld[uint64](b))
   m.bytesInUse -= bs
   if bs > MaxSmallBlock:
-    removeRegion(m, b)
-    hostDealloc(b)
+    let raw = removeRegion(m, b)
+    hostDealloc(raw)
   else:
     let (cls, _) = sizeClass(bs)
     st[uint64](b +! 8, StateFree)
@@ -318,10 +370,11 @@ proc bumpAlloc(m: var VmMemory; area: var BumpArea; size, align: int): Address =
   let size = max(size, 1)
   var pad = int(((area.cur +! (align-1)) and not Address(align-1)) - area.cur)
   if area.cur == 0 or area.left < pad + size:
-    let chunk = max(BumpChunkSize, alignUp(size, BlockAlign))
-    area.cur = hostAlloc(chunk)
+    let chunk = alignUp(max(m.effectiveBumpChunkSize(), size), BlockAlign)
+    let (b, raw) = hostAlloc(chunk)
+    area.cur = b
     area.left = chunk
-    addRegion(m, area.cur, chunk, area.kind)
+    addRegion(m, b, chunk, area.kind, raw)
     pad = 0
   result = area.cur +! pad
   area.cur = result +! size
@@ -344,16 +397,18 @@ proc stackMark*(m: VmMemory): StackMark {.inline.} = m.sp
 proc pushFrame*(m: var VmMemory; size: int): Address =
   ## allocates a zeroed frame of `size` bytes (a multiple of 8). Restore
   ## the `stackMark` taken before this call to pop it.
-  assert size <= StackSegmentSize
   var seg = m.sp.seg
   var used = m.sp.used
   if seg >= m.stack.len or used + size > m.stack[seg].cap:
     if seg < m.stack.len: inc seg
     used = 0
+    while seg < m.stack.len and size > m.stack[seg].cap:
+      inc seg
     if seg >= m.stack.len:
-      let b = hostAlloc(StackSegmentSize)
-      addRegion(m, b, StackSegmentSize, rgStack)
-      m.stack.add StackSegment(base: b, cap: StackSegmentSize)
+      let segSize = alignUp(max(m.effectiveStackSegmentSize(), size), BlockAlign)
+      let (b, raw) = hostAlloc(segSize)
+      addRegion(m, b, segSize, rgStack, raw)
+      m.stack.add StackSegment(base: b, cap: segSize)
   result = m.stack[seg].base +! used
   zeroMem(toPtr(result), size)
   m.sp = StackMark(seg: seg, used: used + size, boxes: m.boxes.len)
@@ -402,13 +457,14 @@ proc isLiteralPayload*(p: Address): bool {.inline.} =
 
 proc storeString*(m: var VmMemory; dest: Address; s: string; inConst: bool) =
   ## writes a string value (len, p) to `dest`. The empty string has no payload.
-  stInt(dest, s.len)
   if s.len == 0:
+    stInt(dest, 0)
     st[Address](dest +! 8, 0)
   else:
     let p = if inConst: newConstPayload(m, s.len, 1, 1, true)
             else: newPayload(m, s.len, 1, 1, true)
     copyMem(toPtr(p +! 8), unsafeAddr s[0], s.len)
+    stInt(dest, s.len)
     st[Address](dest +! 8, p)
 
 proc loadString*(src: Address): string =
@@ -559,8 +615,8 @@ proc procAddress*(m: var VmMemory; s: PSym): Address =
   let chunk = idx div ProcChunkSize
   while chunk >= m.procChunks.len:
     # address space only: the memory is never touched
-    let b = hostAlloc(ProcChunkSize)
-    addRegion(m, b, ProcChunkSize, rgProcs)
+    let (b, raw) = hostAlloc(ProcChunkSize)
+    addRegion(m, b, ProcChunkSize, rgProcs, raw)
     m.procChunks.add b
   result = m.procChunks[chunk] +! (idx mod ProcChunkSize)
 

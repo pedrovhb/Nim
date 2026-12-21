@@ -13,7 +13,6 @@ from std/math import sqrt, ln, log10, log2, exp, round, arccos, arcsin,
   arctan, arctan2, cos, cosh, hypot, sinh, sin, tan, tanh, pow, trunc,
   floor, ceil, `mod`, cbrt, arcsinh, arccosh, arctanh, erf, erfc, gamma,
   lgamma, divmod
-from std/sequtils import toSeq
 when declared(math.copySign):
   # pending bug #18762, avoid renaming math
   from std/math as math2 import copySign
@@ -22,18 +21,19 @@ when declared(math.signbit):
   # ditto
   from std/math as math3 import signbit
 
-
-from std/envvars import getEnv, existsEnv, delEnv, putEnv, envPairs
-from std/os import getAppFilename
-from std/private/oscommon import dirExists, fileExists
-from std/private/osdirs import walkDir, createDir
-from std/private/ospaths2 import getCurrentDir
-
 from std/times import cpuTime
 from std/hashes import hash
-when not defined(nimNoVmProcesses):
-  from std/osproc import nil
 
+when not defined(nimNoVmOsOps):
+  from std/sequtils import toSeq
+  from std/envvars import getEnv, existsEnv, delEnv, putEnv, envPairs
+  from std/os import getAppFilename
+  from std/private/oscommon import dirExists, fileExists
+  from std/private/osdirs import walkDir, createDir
+  from std/private/ospaths2 import getCurrentDir
+  from std/compilesettings import SingleValueSetting, MultipleValueSetting
+when not defined(nimNoVmOsOps) and not defined(nimNoVmProcesses):
+  from std/osproc import nil
 
 when defined(nimPreviewSlimSystem):
   import std/syncio
@@ -44,7 +44,9 @@ when not defined(nimPreviewSlimSystem):
 
 
 # There are some useful procs in vmconv.
-import vmconv, vmmarshal
+when not defined(nimNoVmOsOps):
+  import vmconv
+import vmmarshal
 
 template mathop(op) {.dirty.} =
   registerCallback(c, "stdlib.math." & astToStr(op), `op Wrapper`)
@@ -156,63 +158,53 @@ proc nimVmIterExceptionWrapper(a: VmArgs) {.nimcall.} =
 proc raiseDefectWrapper(a: VmArgs) {.nimcall.} =
   discard
 
-proc staticWalkDirImpl(path: string, relative: bool): PNode =
-  result = newNode(nkBracket)
-  for k, f in walkDir(path, relative):
-    result.add toLit((k, f))
+when not defined(nimNoVmOsOps):
+  proc staticWalkDirImpl(path: string, relative: bool): PNode =
+    result = newNode(nkBracket)
+    for k, f in walkDir(path, relative):
+      result.add toLit((k, f))
 
-from std / compilesettings import SingleValueSetting, MultipleValueSetting
+  proc querySettingImpl(conf: ConfigRef, switch: BiggestInt): string =
+    {.push warning[Deprecated]:off.}
+    case SingleValueSetting(switch)
+    of arguments: result = conf.arguments
+    of outFile: result = conf.outFile.string
+    of outDir: result = conf.outDir.string
+    of nimcacheDir: result = conf.getNimcacheDir().string
+    of projectName: result = conf.projectName
+    of projectPath: result = conf.projectPath.string
+    of projectFull: result = conf.projectFull.string
+    of command: result = conf.command
+    of commandLine: result = conf.commandLine
+    of linkOptions: result = conf.linkOptions
+    of compileOptions: result = conf.compileOptions
+    of ccompilerPath: result = conf.cCompilerPath
+    of backend: result = $conf.backend
+    of libPath: result = conf.libpath.string
+    of gc: result = $conf.selectedGC
+    of mm: result = $conf.selectedGC
+    {.pop.}
 
-proc querySettingImpl(conf: ConfigRef, switch: BiggestInt): string =
-  {.push warning[Deprecated]:off.}
-  case SingleValueSetting(switch)
-  of arguments: result = conf.arguments
-  of outFile: result = conf.outFile.string
-  of outDir: result = conf.outDir.string
-  of nimcacheDir: result = conf.getNimcacheDir().string
-  of projectName: result = conf.projectName
-  of projectPath: result = conf.projectPath.string
-  of projectFull: result = conf.projectFull.string
-  of command: result = conf.command
-  of commandLine: result = conf.commandLine
-  of linkOptions: result = conf.linkOptions
-  of compileOptions: result = conf.compileOptions
-  of ccompilerPath: result = conf.cCompilerPath
-  of backend: result = $conf.backend
-  of libPath: result = conf.libpath.string
-  of gc: result = $conf.selectedGC
-  of mm: result = $conf.selectedGC
-  {.pop.}
+  proc querySettingSeqImpl(conf: ConfigRef, switch: BiggestInt): seq[string] =
+    template copySeq(field: untyped): untyped =
+      result = @[]
+      for i in field: result.add i.string
 
-proc querySettingSeqImpl(conf: ConfigRef, switch: BiggestInt): seq[string] =
-  template copySeq(field: untyped): untyped =
-    result = @[]
-    for i in field: result.add i.string
-
-  case MultipleValueSetting(switch)
-  of nimblePaths: copySeq(conf.nimblePaths)
-  of searchPaths: copySeq(conf.searchPaths)
-  of lazyPaths: copySeq(conf.lazyPaths)
-  of commandArgs: result = conf.commandArgs
-  of cincludes: copySeq(conf.cIncludes)
-  of clibs: copySeq(conf.cLibs)
+    case MultipleValueSetting(switch)
+    of nimblePaths: copySeq(conf.nimblePaths)
+    of searchPaths: copySeq(conf.searchPaths)
+    of lazyPaths: copySeq(conf.lazyPaths)
+    of commandArgs: result = conf.commandArgs
+    of cincludes: copySeq(conf.cIncludes)
+    of clibs: copySeq(conf.cLibs)
 
 proc stackTrace2(c: PCtx, msg: string, n: PNode) =
   stackTrace(c, PStackFrame(prc: c.prc.sym, comesFrom: 0, next: nil), c.exceptionInstr, msg, n.info)
 
 
-proc registerAdditionalOps*(c: PCtx) =
-
-  template wrapIterator(fqname: string, iter: untyped) =
-    registerCallback c, fqname, proc(a: VmArgs) =
-      setResult(a, toLit(toSeq(iter)))
-
-
-  proc gorgeExWrapper(a: VmArgs) =
-    let ret = opGorge(getString(a, 0), getString(a, 1), getString(a, 2),
-                         a.currentLineInfo, c.config)
-    setResult a, ret.toLit
-
+proc registerPureVmOps*(c: PCtx) =
+  ## Registers VM callbacks that do not access the host filesystem,
+  ## environment variables, or external processes.
   proc getProjectPathWrapper(a: VmArgs) =
     setResult a, c.config.projectPath.string
 
@@ -267,38 +259,10 @@ proc registerAdditionalOps*(c: PCtx) =
   systemop getCurrentException
   systemop closureIterSetExc
   systemop nimVmIterException
-
   when defined(nimcore):
-    wrap2s(getEnv, envvarsop)
-    wrap1s(existsEnv, envvarsop)
-    wrap2svoid(putEnv, envvarsop)
-    wrap1svoid(delEnv, envvarsop)
-    wrap1s(dirExists, oscommonop)
-    wrap1s(fileExists, oscommonop)
-    wrapDangerous2svoid(writeFile, ioop)
-    wrapDangerous1svoid(createDir, osdirsop)
-    wrap1s(readFile, ioop)
-    wrap2si(readLines, ioop)
     systemop raiseDefect
-    registerCallback c, "stdlib.staticos.staticWalkDir", proc (a: VmArgs) {.nimcall.} =
-      setResult(a, staticWalkDirImpl(getString(a, 0), getBool(a, 1)))
-    registerCallback c, "stdlib.staticos.staticDirExists", proc (a: VmArgs) {.nimcall.} =
-      setResult(a, dirExists(getString(a, 0)))
-    registerCallback c, "stdlib.staticos.staticFileExists", proc (a: VmArgs) {.nimcall.} =
-      setResult(a, fileExists(getString(a, 0)))
-    registerCallback c, "stdlib.compilesettings.querySetting", proc (a: VmArgs) =
-      setResult(a, querySettingImpl(c.config, getInt(a, 0)))
-    registerCallback c, "stdlib.compilesettings.querySettingSeq", proc (a: VmArgs) =
-      setResult(a, querySettingSeqImpl(c.config, getInt(a, 0)))
 
-    if defined(nimsuggest) or c.config.cmd == cmdCheck:
-      discard "don't run staticExec for 'nim suggest'"
-    else:
-      systemop gorgeEx
   macrosop getProjectPath
-
-  registerCallback c, "stdlib.os.getCurrentCompilerExe", proc (a: VmArgs) {.nimcall.} =
-    setResult(a, getAppFilename())
 
   registerCallback c, "stdlib.macros.symBodyHash", proc (a: VmArgs) =
     let n = getNode(a, 0)
@@ -360,26 +324,6 @@ proc registerAdditionalOps*(c: PCtx) =
     proc cpuTime(): float = 5.391245e-44  # Randomly chosen
     wrap0(cpuTime, timesop)
 
-  if vmopsDanger in c.config.features:
-    ## useful procs but these should be opt-in because they may impact
-    ## reproducible builds and users need to understand that this runs at CT.
-    ## Note that `staticExec` can already do equal amount of damage so it's more
-    ## of a semantic issue than a security issue.
-    registerCallback c, "stdlib.ospaths2.getCurrentDir", proc (a: VmArgs) {.nimcall.} =
-      setResult(a, getCurrentDir())
-    when defined(nimNoVmProcesses):
-      let config = c.config
-      registerCallback c, "stdlib.osproc.execCmdEx", proc (a: VmArgs) =
-        globalError(config, a.currentLineInfo, vmProcessUnavailable)
-    else:
-      registerCallback c, "stdlib.osproc.execCmdEx", proc (a: VmArgs) {.nimcall.} =
-        let options = getNode(a, 1).fromLit(set[osproc.ProcessOption])
-        a.setResult osproc.execCmdEx(getString(a, 0), options,
-          workingDir = getString(a, 3), input = getString(a, 4)).toLit
-    registerCallback c, "stdlib.times.getTimeImpl", proc (a: VmArgs) =
-      let obj = a.getNode(0).typ.n
-      setResult(a, times.getTime().toTimeLit(c, obj, a.currentLineInfo))
-
   proc getEffectList(c: PCtx; a: VmArgs; effectIndex: int) =
     let fn = getNode(a, 0)
     var list = newNodeI(nkBracket, fn.info)
@@ -432,8 +376,6 @@ proc registerAdditionalOps*(c: PCtx) =
     setResult(a, formatBiggestFloat(a.getFloat(0), FloatFormatMode(a.getInt(1)),
                                     a.getInt(2), chr(a.getInt(3))))
 
-  wrapIterator("stdlib.envvars.envPairsImplSeq"): envPairs()
-
   registerCallback c, "stdlib.marshal.toVM", proc(a: VmArgs) =
     let typ = a.getNode(0).typ
     case typ.kind
@@ -449,3 +391,69 @@ proc registerAdditionalOps*(c: PCtx) =
     var res: string = ""
     storeAny(res, typ, a.getNode(1), c.config)
     setResult(a, res)
+
+
+proc registerAdditionalOps*(c: PCtx) =
+  registerPureVmOps(c)
+
+  when not defined(nimNoVmOsOps):
+    template wrapIterator(fqname: string, iter: untyped) =
+      registerCallback c, fqname, proc(a: VmArgs) =
+        setResult(a, toLit(toSeq(iter)))
+
+    proc gorgeExWrapper(a: VmArgs) =
+      let ret = opGorge(getString(a, 0), getString(a, 1), getString(a, 2),
+                           a.currentLineInfo, c.config)
+      setResult a, ret.toLit
+
+    when defined(nimcore):
+      wrap2s(getEnv, envvarsop)
+      wrap1s(existsEnv, envvarsop)
+      wrap2svoid(putEnv, envvarsop)
+      wrap1svoid(delEnv, envvarsop)
+      wrap1s(dirExists, oscommonop)
+      wrap1s(fileExists, oscommonop)
+      wrapDangerous2svoid(writeFile, ioop)
+      wrapDangerous1svoid(createDir, osdirsop)
+      wrap1s(readFile, ioop)
+      wrap2si(readLines, ioop)
+      registerCallback c, "stdlib.staticos.staticWalkDir", proc (a: VmArgs) {.nimcall.} =
+        setResult(a, staticWalkDirImpl(getString(a, 0), getBool(a, 1)))
+      registerCallback c, "stdlib.staticos.staticDirExists", proc (a: VmArgs) {.nimcall.} =
+        setResult(a, dirExists(getString(a, 0)))
+      registerCallback c, "stdlib.staticos.staticFileExists", proc (a: VmArgs) {.nimcall.} =
+        setResult(a, fileExists(getString(a, 0)))
+      registerCallback c, "stdlib.compilesettings.querySetting", proc (a: VmArgs) =
+        setResult(a, querySettingImpl(c.config, getInt(a, 0)))
+      registerCallback c, "stdlib.compilesettings.querySettingSeq", proc (a: VmArgs) =
+        setResult(a, querySettingSeqImpl(c.config, getInt(a, 0)))
+
+      if defined(nimsuggest) or c.config.cmd == cmdCheck:
+        discard "don't run staticExec for 'nim suggest'"
+      else:
+        systemop gorgeEx
+
+    registerCallback c, "stdlib.os.getCurrentCompilerExe", proc (a: VmArgs) {.nimcall.} =
+      setResult(a, getAppFilename())
+
+    if vmopsDanger in c.config.features:
+      ## useful procs but these should be opt-in because they may impact
+      ## reproducible builds and users need to understand that this runs at CT.
+      ## Note that `staticExec` can already do equal amount of damage so it's more
+      ## of a semantic issue than a security issue.
+      registerCallback c, "stdlib.ospaths2.getCurrentDir", proc (a: VmArgs) {.nimcall.} =
+        setResult(a, getCurrentDir())
+      when defined(nimNoVmProcesses):
+        let config = c.config
+        registerCallback c, "stdlib.osproc.execCmdEx", proc (a: VmArgs) =
+          globalError(config, a.currentLineInfo, vmProcessUnavailable)
+      else:
+        registerCallback c, "stdlib.osproc.execCmdEx", proc (a: VmArgs) {.nimcall.} =
+          let options = getNode(a, 1).fromLit(set[osproc.ProcessOption])
+          a.setResult osproc.execCmdEx(getString(a, 0), options,
+            workingDir = getString(a, 3), input = getString(a, 4)).toLit
+      registerCallback c, "stdlib.times.getTimeImpl", proc (a: VmArgs) =
+        let obj = a.getNode(0).typ.n
+        setResult(a, times.getTime().toTimeLit(c, obj, a.currentLineInfo))
+
+    wrapIterator("stdlib.envvars.envPairsImplSeq"): envPairs()
