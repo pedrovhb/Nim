@@ -37,14 +37,26 @@ proc caught(cond: bool) =
   var l: LinearTicket
   try:
     discard risky(cond)
-  except ValueError, Defect: # `raises` never lists a Defect
+  except ValueError: # linear discharge is modulo Defects, matching `raises`
     discard
   discard redeem(l)
 
 proc callback(cb: proc() {.raises: [].}): int =
   var l = LinearTicket(id: 4)
+  cb()
+  result = redeem(l)
+
+proc callbackListed(cb: proc() {.raises: [ValueError].}): int =
+  var l = LinearTicket(id: 5)
   try: cb()
-  except Defect: discard
+  except ValueError: discard
+  result = redeem(l)
+
+proc withAssert(cond: bool): int =
+  var l = LinearTicket(id: 6)
+  doAssert cond
+  if not cond:
+    raise newException(AssertionDefect, "unreachable")
   result = redeem(l)
 
 proc probe(t: sink LinearTicket, cond: bool) =
@@ -83,7 +95,7 @@ proc probe(t: sink LinearTicket, cond: bool) =
       except IOError: discard
       discard redeem(l)
     ))
-    doAssert not compiles((
+    doAssert compiles((
       var l = LinearTicket()
       try: discard risky(cond)
       except ValueError: discard
@@ -92,7 +104,28 @@ proc probe(t: sink LinearTicket, cond: bool) =
     doAssert compiles((
       var l = LinearTicket()
       try: discard risky(cond)
-      except CatchableError, Defect: discard
+      except CatchableError: discard
+      discard redeem(l)
+    ))
+    doAssert compiles((
+      var l = LinearTicket()
+      if cond: raise newException(AssertionDefect, "bug")
+      discard redeem(l)
+    ))
+    doAssert not compiles((proc() =
+      var l = LinearTicket()
+      try: raise newException(Defect, "caught locally")
+      except Defect: return
+      discard redeem(l)
+    ))
+    doAssert not compiles((proc(cb: proc()) =
+      var l = LinearTicket()
+      cb()
+      discard redeem(l)
+    ))
+    doAssert compiles((proc(cb: proc() {.raises: [].}) =
+      var l = LinearTicket()
+      cb()
       discard redeem(l)
     ))
     doAssert not compiles((
@@ -119,7 +152,8 @@ proc probe(t: sink LinearTicket, cond: bool) =
 
 main()
 doAssert callback(proc() = discard) == 4
-doAssert callback(proc() = raise newException(Defect, "not in raises")) == 4
+doAssert callbackListed(proc() {.raises: [ValueError].} = raise newException(ValueError, "v")) == 5
+doAssert withAssert(true) == 6
 for cond in [true, false]:
   branches(cond)
   caught(cond)

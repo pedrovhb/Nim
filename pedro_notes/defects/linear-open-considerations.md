@@ -5,26 +5,15 @@ None is a confirmed defect.
 Each entry says what is known, what was not tested, and what a next step would be.
 The analysis is `track` in `compiler/optimizer.nim`; the lowering is in `compiler/injectdestructors.nim`.
 
-## Policy: Defects and specific handlers
+## Policy: Defects and specific handlers (settled: modulo Defects)
 
-Since [call Defects](linear-call-defects.md), every call whose callee lacks `sfNeverRaises` has a `Defect` exit.
-A handler for specific catchable exceptions therefore never discharges a ticket after an ordinary call.
+Linear discharge is now explicitly defined **modulo `Defect`**, matching Nim's `raises` effect system:
 
-```nim
-try: discard risky(cond)
-except ValueError: discard
-discard redeem(l)   # rejected
-```
-
-The alternative is to state the guarantee modulo Defects, treating a Defect as a program bug.
-That would accept the code above and reject nothing on account of a Defect that only a callee can raise.
-This is a decision about the feature's contract and has not been made explicitly; the current behaviour follows the review's recommendation.
-
-Not checked: the behaviour under `--panics:on`.
-Defects abort there, so every Defect exit would be a spurious rejection.
-
-Recording Defect-free routines in the effect pass was tried and gives almost nothing.
-`sempass2` sets `canRaiseDefect` for any routine that touches a type whose hooks lack `sfNeverRaises`, which includes every exception `ref`, so even `proc p(e: ref ValueError) = raise e` does not qualify.
+- Normal control flow (`fallthrough`, `return`, `break`, overwrites, composites) and catchable / declared / unknown exception exits (`canRaise` / `effects[exceptionEffects]`) are strictly tracked and must discharge every live linear value.
+- `builtinDefects` and synthetic `Defect` call exits have been retired from `compiler/optimizer.nim`. Uncaught `Defect` exits at scope exit are ignored, while an explicit `raise SomeDefect` caught locally by `except Defect:` still flows into the handler so forgetting to discharge before returning from that handler is caught.
+- `{.raises: [].}` calls, indirect `{.raises: [].}` callbacks, checked expressions, `doAssert`, and `try: risky() except ValueError:` all discharge cleanly, and `--panics:on` produces no spurious rejections.
+- `findLeak` now attaches an exit-site witness (`LeakWitness`) to non-fallthrough `=destroy` diagnostics so early `return`, `break`, and unhandled-exception leaks report the offending statement or callee directly.
+- Retiring `builtinDefects` also resolved a `nim js` compiler crash (`invalid kind for lastOrd(tyString)`) when mutating a `var seq[string]` alongside a live linear `sink` parameter.
 
 ## Temporaries have no slot
 

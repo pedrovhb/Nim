@@ -242,7 +242,8 @@ proc directRootSym(n: PNode): PSym =
   result = if x.kind == nkSym: x.sym else: nil
 
 proc checkForErrorPragma(c: var Con; t: PType; ri: PNode; opname: string;
-                         inferredFromCopy = false; op: PSym = nil) =
+                         inferredFromCopy = false; op: PSym = nil;
+                         witness = LeakWitness()) =
   var m = "'" & opname & "' is not available for type <" & typeToString(t) & ">"
   if inferredFromCopy:
     m.add ", which is inferred from unavailable '=copy'"
@@ -280,6 +281,42 @@ proc checkForErrorPragma(c: var Con; t: PType; ri: PNode; opname: string;
         m.add "; try to make "
         m.add renderTree(ri)
         m.add " a 'sink' parameter"
+  case witness.kind
+  of lkNone, lkFallthrough:
+    discard
+  of lkReturn:
+    m.add "; may remain live on early return at "
+    m.add c.graph.config $ witness.info
+  of lkBreak:
+    m.add "; may remain live on break at "
+    m.add c.graph.config $ witness.info
+  of lkRaise:
+    let excName = typeToString(witness.exception.skipTypes(skipPtrs))
+    if witness.callee != nil:
+      let calleeName = if witness.callee.kind == nkSym: witness.callee.sym.name.s
+                       else: renderTree(witness.callee)
+      m.add "; may remain live if '"
+      m.add calleeName
+      m.add "' raises "
+      m.add excName
+    else:
+      m.add "; may remain live on unhandled "
+      m.add excName
+    if witness.info != unknownLineInfo:
+      m.add " at "
+      m.add c.graph.config $ witness.info
+  of lkUnknownRaise:
+    if witness.callee != nil:
+      let calleeName = if witness.callee.kind == nkSym: witness.callee.sym.name.s
+                       else: renderTree(witness.callee)
+      m.add "; may remain live if '"
+      m.add calleeName
+      m.add "' raises an exception"
+    else:
+      m.add "; may remain live on unhandled exception"
+    if witness.info != unknownLineInfo:
+      m.add " at "
+      m.add c.graph.config $ witness.info
   m.add "; routine: "
   m.add c.owner.name.s
   let customMsg = customErrorMsg(op)
@@ -393,15 +430,13 @@ proc registerMoves(c: var Con; s: Scope; body: PNode) =
   for (dest, op) in s.mustMove:
     c.moveChecks.add (body, dest, op)
 
-proc checkMoves(c: var Con; lowered: PNode; isFragment: bool) =
+proc checkMoves(c: var Con; lowered: PNode) =
   if c.moveChecks.len == 0 and c.overwriteChecks.len == 0: return
-  let opts = if isFragment or c.owner.kind == skModule: c.graph.config.options
-             else: c.owner.options
-  let defects = builtinDefects(c.graph, lowered, opts)
+  let defectType = defectBase(c.graph, lowered.info)
   var overwriteErrors: seq[PSym] = @[]
   for (dest, call, op, replaceSink) in c.overwriteChecks:
     let t = dest.typ.skipTypes({tyGenericInst, tyAlias, tySink})
-    if emptyBefore(lowered, dest.sym, c.findOp(t, attachedWasMoved), defects, call,
+    if emptyBefore(lowered, dest.sym, c.findOp(t, attachedWasMoved), call,
                    replaceSink):
       if replaceSink:
         let value = call[^1]
@@ -420,9 +455,10 @@ proc checkMoves(c: var Con; lowered: PNode; isFragment: bool) =
         call.sons.setLen 0
   for (body, dest, op) in c.moveChecks:
     let t = dest.typ.skipTypes({tyGenericInst, tyAlias, tySink})
-    if dest.sym notin overwriteErrors and
-        needsDestroy(body, dest.sym, c.findOp(t, attachedWasMoved), defects):
-      c.checkForErrorPragma(t, dest, "=destroy", op = op)
+    if dest.sym notin overwriteErrors:
+      let witness = findLeak(body, dest.sym, c.findOp(t, attachedWasMoved), defectType)
+      if witness.kind != lkNone:
+        c.checkForErrorPragma(t, dest, "=destroy", op = op, witness = witness)
 
 proc canBeMoved(c: Con; t: PType): bool {.inline.} =
   let t = t.skipTypes({tyGenericInst, tyAlias, tySink})
@@ -2028,7 +2064,7 @@ proc injectDestructorCalls*(g: ModuleGraph; idgen: IdGenerator; owner: PSym; n: 
   #if optNimV2 in c.graph.config.globalOptions:
   #  injectDefaultCalls(n, c)
   result = processScope(c, scope, body)
-  c.checkMoves(result, isFragment)
+  c.checkMoves(result)
   result = optimize(result)
   if sinkParams.len > 0:
     result = addSinkCopy(c, scope, sinkParams, result)

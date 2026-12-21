@@ -38,15 +38,15 @@ proc take(w: sink Wrap, n: int) =
 
 proc wrap(t: sink LinearTicket): Wrap = Wrap(t: t)
 
-proc pendingWrap(d: int) =
+proc pendingWrap(cond: bool) =
   var t = LinearTicket(id: 1) #[tt.Error
-      ^ '=destroy' is not available for type <LinearTicket>; routine: pendingWrap; LinearTicket must be redeemed]#
-  take(Wrap(t: t), 10 div d)
+      ^ '=destroy' is not available for type <LinearTicket>; may remain live if 'risky' raises ValueError at tlinear_composite_leaks.nim(44, 25); routine: pendingWrap; LinearTicket must be redeemed]#
+  take(Wrap(t: t), risky(cond))
 
-proc pendingResult(d: int) =
+proc pendingResult(cond: bool) =
   var t = LinearTicket(id: 1) #[tt.Error
-      ^ '=destroy' is not available for type <LinearTicket>; routine: pendingResult; LinearTicket must be redeemed]#
-  take(wrap(t), 10 div d)
+      ^ '=destroy' is not available for type <LinearTicket>; may remain live if 'risky' raises ValueError at tlinear_composite_leaks.nim(49, 22); routine: pendingResult; LinearTicket must be redeemed]#
+  take(wrap(t), risky(cond))
 
 dropWrap()
 dropSecond()
@@ -54,5 +54,5 @@ dropTuple()
 dropArray()
 dropOption()
 dropHolder()
-pendingWrap(0)
-pendingResult(0)
+pendingWrap(false)
+pendingResult(false)

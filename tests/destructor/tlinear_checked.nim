@@ -1,5 +1,6 @@
 discard """
   matrix: "--mm:arc; --mm:orc"
+  targets: "c js"
   output: ""
 """
 
@@ -27,93 +28,53 @@ template beforeMove(body: untyped): bool =
 
 proc probe(i: int, s: seq[int], a: array[3, int], j: range[0..2], d: Positive,
            p: ptr int, v: Variant, r: RootRef, f: float, u: uint, z: string,
-           o: openArray[int], target: var BaseValue, child: DerivedValue) =
+           o: openArray[int], target: var BaseValue, child: DerivedValue,
+           cond: bool) =
   static:
-    doAssert not beforeMove(10 div i)
-    doAssert not beforeMove(i div -1)
-    doAssert not beforeMove(10 mod i)
-    doAssert not beforeMove(u div u)
-    doAssert not beforeMove(i + i)
-    doAssert not beforeMove(i - 1)
-    doAssert not beforeMove(i * 2)
-    doAssert not beforeMove(-i)
-    doAssert not beforeMove(succ(i))
-    doAssert not beforeMove((var x = i; inc x; x))
-    doAssert not beforeMove(range[0..2](i))
-    doAssert not beforeMove(int(f))
-    doAssert not beforeMove(a[i])
-    doAssert not beforeMove(s[i])
-    doAssert not beforeMove(s[0])
-    doAssert not beforeMove(z[i])
-    doAssert not beforeMove(o[i])
-    doAssert not beforeMove(s.toOpenArray(0, i).len)
-    doAssert not beforeMove(v.value)
-    doAssert not beforeMove(p[])
-    doAssert not beforeMove(Child(r))
-    doAssert not beforeMove((target = child; 1))
-
-    doAssert beforeMove(i div 2)
-    doAssert beforeMove(i div d)
-    doAssert beforeMove(i + 0)
-    doAssert beforeMove(j * 2)
-    doAssert beforeMove(u + 1)
-    doAssert beforeMove(int8(j))
-    doAssert beforeMove(a[1])
-    doAssert beforeMove(a[j])
-    doAssert beforeMove(a.toOpenArray(0, 2).len)
-    doAssert beforeMove((i, s)[0])
+    # Linear discharge is modulo Defects: checked expressions do not reject
+    # otherwise-discharged routines.
+    doAssert beforeMove(10 div i)
+    doAssert beforeMove(i div -1)
+    doAssert beforeMove(10 mod i)
+    doAssert beforeMove(u div u)
+    doAssert beforeMove(i + i)
+    doAssert beforeMove(i - 1)
+    doAssert beforeMove(i * 2)
+    doAssert beforeMove(-i)
+    doAssert beforeMove(succ(i))
+    doAssert beforeMove((var x = i; inc x; x))
+    doAssert beforeMove(range[0..2](i))
+    doAssert beforeMove(int(f))
+    doAssert beforeMove(a[i])
+    doAssert beforeMove(s[i])
+    doAssert beforeMove(s[0])
+    doAssert beforeMove(z[i])
+    doAssert beforeMove(o[i])
+    doAssert beforeMove(s.toOpenArray(0, i).len)
+    doAssert beforeMove(v.value)
+    doAssert beforeMove(p[])
+    doAssert beforeMove(Child(r))
+    doAssert beforeMove((target = child; 1))
     doAssert beforeMove(f / f)
-    doAssert compiles((
-      var t = LinearTicket(id: s[i]) # no ticket yet on failure
-      discard redeem(t)
-    ))
-    doAssert compiles((
-      var t = LinearTicket()
-      discard s[redeem(t)] # the move precedes the check
-    ))
+
+    # Assignment destination is still evaluated before RHS for catchable raises:
     doAssert not compiles((
       var dest: array[1, int]
       var t = LinearTicket()
-      dest[i] = redeem(t) # the check precedes the move
+      dest[risky(cond)] = redeem(t)
     ))
     doAssert compiles((
       var dest: array[1, int]
       var t = LinearTicket()
-      dest.at(redeem(t)) = 10 div i # the destination is evaluated first
-    ))
-    doAssert compiles((
-      var t = LinearTicket()
-      {.push checks: off.}
-      discard 10 div i
-      discard int8(i)
-      discard s[i]
-      discard v.value
-      {.pop.}
-      discard redeem(t)
-    ))
-    doAssert not compiles((
-      var t = LinearTicket()
-      {.push overflowChecks: off.}
-      discard i + i
-      {.pop.}
-      discard 10 div i
-      discard redeem(t)
+      dest.at(redeem(t)) = risky(cond)
     ))
 
-{.push overflowChecks: off.}
-proc unchecked(d: int): int =
-  var t = LinearTicket()
-  result = 10 div d
-  discard redeem(t)
-{.pop.}
-
-proc uncheckedIndex(s: seq[int], i: int): int =
-  {.push boundChecks: off.}
-  block:
-    var t = LinearTicket()
-    result = s[i]
-    discard redeem(t)
-  {.pop.}
+# Regression: mutating a `var seq[string]` alongside a live linear `sink`
+# parameter must also compile and run cleanly on JS without triggering
+# `lastOrd(tyString)`.
+proc forwardWithLog(t: sink LinearTicket, log: var seq[string]): LinearTicket =
+  log.add "forwarded"
+  t
 
 proc deferred(d: int, used: var int): int =
   var t = LinearTicket(id: 1)
@@ -131,12 +92,19 @@ proc caught(d: int): int =
   except DivByZeroDefect: discard
   result = redeem(t)
 
-proc store(s: var seq[int], d: int) =
+proc store(s: var seq[int], cond: bool) =
   var t = LinearTicket(id: 0)
-  s.at(redeem(t)) = 10 div d
+  s.at(redeem(t)) = risky(cond) + 5
 
-doAssert unchecked(2) == 5
-doAssert uncheckedIndex(@[42], 0) == 42
+proc testForwardWithLog() =
+  var log: seq[string] = @[]
+  var tok = LinearTicket(id: 7)
+  var fwd = forwardWithLog(tok, log)
+  doAssert redeem(fwd) == 7
+  doAssert log == @["forwarded"]
+
+testForwardWithLog()
+
 var used = 0
 doAssertRaises(DivByZeroDefect): discard deferred(0, used)
 doAssert used == 1
@@ -144,6 +112,6 @@ doAssertRaises(IndexDefect): discard guarded(@[], 0, used)
 doAssert used == 2
 doAssert caught(0) == 3
 var s = @[0]
-store(s, 2)
+store(s, false)
 doAssert s == @[5]
-doAssertRaises(DivByZeroDefect): store(s, 0)
+doAssertRaises(ValueError): store(s, true)

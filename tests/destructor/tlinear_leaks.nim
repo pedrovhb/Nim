@@ -16,19 +16,19 @@ proc partial(cond: bool) =
 
 proc earlyReturn(cond: bool) =
   var l = LinearTicket() #[tt.Error
-      ^ '=destroy' is not available for type <LinearTicket>; routine: earlyReturn; LinearTicket must be redeemed]#
+      ^ '=destroy' is not available for type <LinearTicket>; may remain live on early return at tlinear_leaks.nim(20, 12); routine: earlyReturn; LinearTicket must be redeemed]#
   if cond: return
   discard redeem(l)
 
 proc earlyRaise(cond: bool) =
   var l = LinearTicket() #[tt.Error
-      ^ '=destroy' is not available for type <LinearTicket>; routine: earlyRaise; LinearTicket must be redeemed]#
+      ^ '=destroy' is not available for type <LinearTicket>; may remain live on unhandled ValueError at tlinear_leaks.nim(26, 12); routine: earlyRaise; LinearTicket must be redeemed]#
   if cond: raise newException(ValueError, "interrupted")
   discard redeem(l)
 
 proc beforeMove(cond: bool) =
   var l = LinearTicket() #[tt.Error
-      ^ '=destroy' is not available for type <LinearTicket>; routine: beforeMove; LinearTicket must be redeemed]#
+      ^ '=destroy' is not available for type <LinearTicket>; may remain live if 'risky' raises ValueError at tlinear_leaks.nim(32, 16); routine: beforeMove; LinearTicket must be redeemed]#
   discard risky(cond)
   discard redeem(l)
 
@@ -37,7 +37,7 @@ proc take(t: sink LinearTicket, arg: int) =
 
 proc laterArgument(cond: bool) =
   var l = LinearTicket() #[tt.Error
-      ^ '=destroy' is not available for type <LinearTicket>; routine: laterArgument; LinearTicket must be redeemed]#
+      ^ '=destroy' is not available for type <LinearTicket>; may remain live if 'risky' raises ValueError at tlinear_leaks.nim(41, 16); routine: laterArgument; LinearTicket must be redeemed]#
   take(l, risky(cond))
 
 proc partialSink(t: sink LinearTicket, cond: bool) = #[tt.Error
@@ -54,38 +54,38 @@ proc doubleUse() =
                  ^ '=dup' is not available for type <LinearTicket>, which is inferred from unavailable '=copy'; requires a copy because it's not the last read of 'l'; another read is done here: tlinear_leaks.nim(55, 18); routine: doubleUse; LinearTicket cannot be copied]#
   discard redeem(l)
 
-proc fail() {.raises: [].} =
-  raise newException(Defect, "not in raises")
-
-proc beforeDefect() =
+proc wrongHandler(cond: bool) =
   var l = LinearTicket() #[tt.Error
-      ^ '=destroy' is not available for type <LinearTicket>; routine: beforeDefect; LinearTicket must be redeemed]#
-  fail()
+      ^ '=destroy' is not available for type <LinearTicket>; may remain live if 'risky' raises ValueError at tlinear_leaks.nim(60, 21); routine: wrongHandler; LinearTicket must be redeemed]#
+  try: discard risky(cond)
+  except IOError: discard
   discard redeem(l)
 
-proc listed(d: int): int {.raises: [ValueError].} =
-  if d < 0: raise newException(ValueError, "negative")
-  result = 10 div d
-
-proc listedOnly(d: int) =
+proc indirectUnknown(cb: proc()) =
   var l = LinearTicket() #[tt.Error
-      ^ '=destroy' is not available for type <LinearTicket>; routine: listedOnly; LinearTicket must be redeemed]#
-  try: discard listed(d)
-  except ValueError: discard
-  discard redeem(l)
-
-proc indirect(cb: proc() {.raises: [].}) =
-  var l = LinearTicket() #[tt.Error
-      ^ '=destroy' is not available for type <LinearTicket>; routine: indirect; LinearTicket must be redeemed]#
+      ^ '=destroy' is not available for type <LinearTicket>; may remain live if 'cb' raises an exception at tlinear_leaks.nim(67, 5); routine: indirectUnknown; LinearTicket must be redeemed]#
   cb()
   discard redeem(l)
 
-proc indirectListed(cb: proc() {.raises: [ValueError].}) =
+proc indirectWrongHandler(cb: proc() {.raises: [ValueError].}) =
   var l = LinearTicket() #[tt.Error
-      ^ '=destroy' is not available for type <LinearTicket>; routine: indirectListed; LinearTicket must be redeemed]#
+      ^ '=destroy' is not available for type <LinearTicket>; may remain live if 'cb' raises ValueError at tlinear_leaks.nim(73, 10); routine: indirectWrongHandler; LinearTicket must be redeemed]#
   try: cb()
-  except ValueError: discard
+  except IOError: discard
   discard redeem(l)
+
+proc caughtDefectReturn(cond: bool) =
+  var l = LinearTicket() #[tt.Error
+      ^ '=destroy' is not available for type <LinearTicket>; may remain live on early return at tlinear_leaks.nim(82, 18); routine: caughtDefectReturn; LinearTicket must be redeemed]#
+  try:
+    if cond: raise newException(Defect, "caught")
+  except Defect: return
+  discard redeem(l)
+
+proc assignDestRaises(s: var seq[int], cond: bool) =
+  var l = LinearTicket() #[tt.Error
+      ^ '=destroy' is not available for type <LinearTicket>; may remain live if 'risky' raises ValueError at tlinear_leaks.nim(88, 10); routine: assignDestRaises; LinearTicket must be redeemed]#
+  s[risky(cond)] = redeem(l)
 
 unused()
 partial(true)
@@ -96,7 +96,9 @@ laterArgument(false)
 partialSink(LinearTicket(), true)
 onlyField(LinearTicket())
 doubleUse()
-beforeDefect()
-listedOnly(0)
-indirect(fail)
-indirectListed(proc() {.raises: [ValueError].} = discard)
+wrongHandler(false)
+indirectUnknown(proc() = discard)
+indirectWrongHandler(proc() {.raises: [ValueError].} = discard)
+caughtDefectReturn(false)
+var s = @[0]
+assignDestRaises(s, false)

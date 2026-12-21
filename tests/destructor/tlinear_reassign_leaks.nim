@@ -55,13 +55,13 @@ proc overwriteWrapper(id: int) =
   ^ '=destroy' is not available for type <Wrap>; routine: overwriteWrapper; LinearTicket must be redeemed]#
   discard redeem(unwrap(w))
 
-proc interruptedField(id, d: int) =
+proc interruptedField(id: int, cond: bool) =
   var p = Pair(a: LinearTicket(id: 1), b: LinearTicket(id: 2))
   discard redeem(move(p.a))
   discard redeem(move(p.b))
   wasMoved(p)
-  p = Pair(a: LinearTicket(id: id), b: LinearTicket(id: 10 div d)) #[tt.Error
-                          ^ '=destroy' is not available for type <LinearTicket>; routine: interruptedField; LinearTicket must be redeemed]#
+  p = Pair(a: LinearTicket(id: id), b: LinearTicket(id: risky(cond))) #[tt.Error
+                          ^ '=destroy' is not available for type <LinearTicket>; may remain live if 'risky' raises ValueError at tlinear_reassign_leaks.nim(63, 62); routine: interruptedField; LinearTicket must be redeemed]#
   discard redeem(move(p.a))
   discard redeem(move(p.b))
   wasMoved(p)
@@ -91,5 +91,5 @@ overwriteMaybe(true)
 overwriteCall()
 overwriteLoop()
 overwriteWrapper(2)
-interruptedField(3, 0)
+interruptedField(3, false)
 overwriteCaseObject()
