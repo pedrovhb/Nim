@@ -1305,6 +1305,7 @@ proc wrapIntoTryExcept(ctx: var Ctx, n: PNode): PNode {.inline.} =
                      newTree(nkExceptBranch, exceptBody))
 
   # if :state == 0:
+  #   :state = -1
   #   closureIterSetExc(:externExc)
   #   raise
   block:
@@ -1316,7 +1317,10 @@ proc wrapIntoTryExcept(ctx: var Ctx, n: PNode): PNode {.inline.} =
       newIntTypeNode(0, intTyp))
 
     let raiseStmt = newTree(nkRaiseStmt, ctx.newCurExcAccess())
-    let ifBody = newTree(nkStmtList, ctx.newRestoreExternException(), raiseStmt)
+    let ifBody = newTree(nkStmtList,
+                         ctx.newStateAssgn(ctx.g.newIntLit(info, -1)),
+                         ctx.newRestoreExternException(),
+                         raiseStmt)
     let ifBranch = newTree(nkElifBranch, cond, ifBody)
     let ifStmt = newTree(nkIfStmt, ifBranch)
     result.add(ifStmt)
@@ -1356,6 +1360,16 @@ proc wrapIntoStateLoop(ctx: var Ctx, n: PNode): PNode =
                       ctx.newTempVarDef(ctx.externExcSym, getCurExc),
                       setCurExc,
                       result)
+  else:
+    # Ensure any unhandled exception escaping a closure iterator without yields
+    # inside try blocks still marks the iterator finished (:state = -1).
+    let info = n.info
+    let exceptBody = newTreeI(nkStmtList, info,
+                              ctx.newStateAssgn(ctx.g.newIntLit(info, -1)),
+                              newTreeI(nkRaiseStmt, info, ctx.g.emptyNode))
+    result = newTreeI(nkTryStmt, info,
+                      newTreeI(nkStmtList, info, result),
+                      newTreeI(nkExceptBranch, info, exceptBody))
 
 proc countStateOccurences(ctx: var Ctx, n: PNode, stateOccurences: var openArray[int]) =
   ## Find all nkGotoState(stateIdx) nodes that do not follow nkYield.

@@ -35,7 +35,7 @@
 ## addresses are unique, so they can be told apart from integers that are
 ## cast to a proc type, yet they cannot be read or written.
 
-import std/tables
+import std/[sets, tables]
 import ast
 
 when defined(nimPreviewSlimSystem):
@@ -72,6 +72,10 @@ type
     left: int
     kind: RegionKind
 
+  TrackedRef* = object
+    align*: int32
+    typeHandle*: int32
+
   VmMemory* = object
     regions: seq[Region]       # sorted by `start`
     lastHit: int
@@ -97,6 +101,11 @@ type
     procs*: seq[PSym]          # proc i has the address procChunks[i div ProcChunkSize] + i mod ProcChunkSize
     procIds: Table[ItemId, int32]
     procChunks: seq[Address]
+    trackedRefs*: Table[Address, TrackedRef]
+    gcThreshold*: int
+    retainedExcA*: Address
+    retainedExcB*: Address
+    vmExecDepth*: int
 
 when defined(nimVmSmallChunks):
   const
@@ -481,10 +490,11 @@ proc loadString*(src: Address): string =
 
 proc refBlockOffset*(align: int): int {.inline.} = alignUp(RefHeaderSize, max(align, 1))
 
-proc newRef*(m: var VmMemory; size, align: int): Address =
+proc newRef*(m: var VmMemory; size, align: int; typeHandle: int32 = 0): Address =
   ## `nimNewObj` for the VM: returns the address of the zeroed object.
   let off = refBlockOffset(align)
   result = heapAlloc(m, off + max(size, 1)) +! off
+  m.trackedRefs[result] = TrackedRef(align: int32(align), typeHandle: typeHandle)
 
 proc newConstRef*(m: var VmMemory; size, align: int): Address =
   let off = refBlockOffset(align)
@@ -516,6 +526,70 @@ proc disposeRef*(m: var VmMemory; p: Address; align: int): bool =
   if p == 0: return true
   if (ld[int64](p -! RefHeaderSize) and RcImmortal) != 0: return true
   result = heapDealloc(m, p -! refBlockOffset(align))
+  if result:
+    m.trackedRefs.del(p)
+
+proc findUnmarkedRefs*(m: var VmMemory; extraRoots: openArray[Address]): seq[(Address, TrackedRef)] =
+  ## Conservative mark phase over live globals, active stack segments/boxes,
+  ## and extra roots. Returns tracked refs that are unreachable and can be
+  ## destroyed and disposed when the VM runs without `optSeqDestructors`.
+  result = @[]
+  if m.trackedRefs.len == 0: return
+  var markedRefs = initHashSet[Address]()
+  var visitedBlocks = initHashSet[Address]()
+  var worklist: seq[Address] = @[]
+
+  proc markWord(m: var VmMemory; w: Address;
+                markedRefs, visitedBlocks: var HashSet[Address];
+                worklist: var seq[Address]) =
+    if w == 0 or (w and 7'u64) != 0: return
+    if m.trackedRefs.hasKey(w):
+      if w notin markedRefs:
+        markedRefs.incl(w)
+        let info = m.trackedRefs[w]
+        let blk = w -! refBlockOffset(int(info.align))
+        if blk notin visitedBlocks and isHeapBlock(m, blk):
+          visitedBlocks.incl(blk)
+          worklist.add(blk)
+    elif (w and Address(BlockAlign - 1)) == 0 and w notin visitedBlocks and isHeapBlock(m, w):
+      visitedBlocks.incl(w)
+      worklist.add(w)
+
+  proc scanRange(m: var VmMemory; start: Address; byteLen: int;
+                 markedRefs, visitedBlocks: var HashSet[Address];
+                 worklist: var seq[Address]) =
+    let words = byteLen div 8
+    for i in 0..<words:
+      markWord(m, ld[Address](start +! (i * 8)), markedRefs, visitedBlocks, worklist)
+
+  for r in extraRoots:
+    markWord(m, r, markedRefs, visitedBlocks, worklist)
+  for i in 0..<m.boxes.len:
+    markWord(m, m.boxes[i], markedRefs, visitedBlocks, worklist)
+
+  let activeSegs = min(m.sp.seg, m.stack.len)
+  for i in 0..<activeSegs:
+    scanRange(m, m.stack[i].base, m.stack[i].cap, markedRefs, visitedBlocks, worklist)
+  if m.sp.seg < m.stack.len and m.sp.used > 0:
+    scanRange(m, m.stack[m.sp.seg].base, m.sp.used, markedRefs, visitedBlocks, worklist)
+
+  for i in 0..<m.regions.len:
+    let r = m.regions[i]
+    if r.kind == rgGlobals:
+      var limit = int(r.size)
+      if m.globals.cur >= r.start and m.globals.cur <= r.start + r.size:
+        limit = int(m.globals.cur - r.start)
+      scanRange(m, r.start, limit, markedRefs, visitedBlocks, worklist)
+
+  while worklist.len > 0:
+    let blk = worklist.pop()
+    scanRange(m, blk, blockSize(m, blk), markedRefs, visitedBlocks, worklist)
+
+  for p, info in m.trackedRefs:
+    if p notin markedRefs:
+      result.add((p, info))
+  let liveCount = m.trackedRefs.len - result.len
+  m.gcThreshold = max(256, liveCount * 2)
 
 # ------------------------- handles -------------------------------------------
 

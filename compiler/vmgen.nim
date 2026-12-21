@@ -2138,7 +2138,7 @@ proc genObjConstr(c: PCtx, n: PNode, dest: var TDest) =
     let objType = t.elementType.skipTypes(abstractInst+{tyOwned})
     # construct into a fresh temporary so that `x = Foo(a: x)` works (bug #26393):
     let target = if c.isTemp(dest): TRegister(dest) else: c.getIntTemp()
-    c.gABCW(n, opcNewRef, target, 0, 0, packAddr(vmSize(c, objType), vmAlign(c, objType)))
+    c.gABCW(n, opcNewRef, target, 0, 0, uint64(typeHandle(c, objType)))
     if needsInitObj(c, objType):
       c.gABCW(n, opcInitObj, target, 0, 0, uint64(typeHandle(c, objType)))
     for i in 1..<n.len:
@@ -2871,7 +2871,7 @@ proc genMagic(c: PCtx; n: PNode; dest: var TDest; flags: TGenFlags = {}, m: TMag
     let target = n[1].skipAddr
     let objType = target.typ.skipTypes(abstractVar+{tyOwned}-{tyTypeDesc}).elementType.skipTypes(abstractInst)
     let t = c.getIntTemp()
-    c.gABCW(n, opcNewRef, t, 0, 0, packAddr(vmSize(c, objType), vmAlign(c, objType)))
+    c.gABCW(n, opcNewRef, t, 0, 0, uint64(typeHandle(c, objType)))
     if needsInitObj(c, objType):
       c.gABCW(n, opcInitObj, t, 0, 0, uint64(typeHandle(c, objType)))
     var loc = genLoc(c, target)

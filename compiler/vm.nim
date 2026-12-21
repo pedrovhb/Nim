@@ -304,6 +304,12 @@ proc seqSetLen(c: PCtx; s: Address; newLen, esize, ealign: int): bool =
     let p = ld[Address](s +! StrPayloadOffset)
     let dataOff = payloadDataOffset(ealign)
     zeroMem(toPtr(p +! (dataOff + len*esize)), (newLen - len)*esize)
+  elif newLen < len:
+    let p = ld[Address](s +! StrPayloadOffset)
+    if p != 0 and not isLiteralPayload(p):
+      let dataOff = payloadDataOffset(ealign)
+      if not canWrite(c.mem, p, dataOff + len*esize): return false
+      zeroMem(toPtr(p +! (dataOff + newLen*esize)), (len - newLen)*esize)
   stInt(s, newLen)
   result = true
 
@@ -715,6 +721,10 @@ proc newFrame(c: PCtx; prc: PSym; slots: int; comesFrom: int; next: PStackFrame)
                        comesFrom: comesFrom, top: c.mem.stackMark,
                        callDepth: c.callDepth)
 
+proc releaseVmRef(c: PCtx; p: Address)
+proc syncRetainedExceptions(c: PCtx)
+proc collectVmRefs(c: PCtx)
+
 when hasFFI:
   proc resolveFfiCallback(ctx: pointer; fnAddr: Address; sig: FfiCallbackSig;
                           info: TLineInfo): pointer {.nimcall.}
@@ -722,6 +732,8 @@ when hasFFI:
 proc rawExecute(c: PCtx, start: int, tos: PStackFrame): Address =
   ## executes the code at `start`; returns the address of the result value
   ## (in register format), which is valid until the stack is popped.
+  inc c.mem.vmExecDepth
+  defer: dec c.mem.vmExecDepth
   let entryCallDepth = c.callDepth
   defer: c.callDepth = entryCallDepth
   result = 0
@@ -1381,8 +1393,18 @@ proc rawExecute(c: PCtx, start: int, tos: PStackFrame): Address =
 
     # ----------------------------- refs and objects
     of opcNewRef:
-      let w = wImm()
-      rAdr(ra) = newRef(c.mem, int(w and 0xFFFF_FFFF'u64), int(w shr 32))
+      let th = int32(wImm())
+      let objType = getType(c.mem, int64(th))
+      let size = vmSizeOf(c.layouts, c.config, objType)
+      let align = vmAlignOf(c.layouts, c.config, objType)
+      if optSeqDestructors notin c.config.globalOptions and c.mem.trackedRefs.len > 0:
+        let threshold = if c.mem.gcThreshold > 0: c.mem.gcThreshold else: 256
+        let needForLimit = c.mem.maxBytesInUse > 0 and
+          (refBlockOffset(align) + max(size, 1) + BlockAlign >
+           c.mem.maxBytesInUse - c.mem.bytesInUse)
+        if needForLimit or c.mem.trackedRefs.len >= threshold:
+          collectVmRefs(c)
+      rAdr(ra) = newRef(c.mem, size, align, th)
     of opcIncRef:
       let p = rAdr(ra)
       if p != 0:
@@ -1523,6 +1545,7 @@ proc rawExecute(c: PCtx, start: int, tos: PStackFrame): Address =
                    res: slotAddr(rb + 2), shape: addr shape,
                    currentException: c.currentExceptionA,
                    currentLineInfo: c.debug[pc], tos: tos))
+          syncRetainedExceptions(c)
         except IOError, OSError:
           # a host proc like `readFile` failed; report it like an unhandled
           # VM exception instead of crashing the compiler (#22558, #24530)
@@ -1650,6 +1673,7 @@ proc rawExecute(c: PCtx, start: int, tos: PStackFrame): Address =
           c.mem.popFrames(m)
           switchFrame(savedFrame)
     of opcRaise:
+      let isExplicitRaise = not reraising and rInt(ra) != 0
       let raised =
         # after a `finally` section the register may have been reused:
         if reraising: c.currentExceptionA
@@ -1659,10 +1683,17 @@ proc rawExecute(c: PCtx, start: int, tos: PStackFrame): Address =
       reraising = false
       if raised == 0:
         stackTrace(c, tos, pc, "no exception to reraise")
-      if raised != c.currentExceptionA:
-        # the VM holds on to the current exception:
-        incRef(raised)
-      c.currentExceptionA = raised
+      if isExplicitRaise and optSeqDestructors in c.config.globalOptions:
+        # `pRaiseStmt` in `injectdestructors` passes explicit `raise expr` as a
+        # `sinkArg`, transferring one owned reference to the runtime.
+        let oldA = c.mem.retainedExcA
+        c.currentExceptionA = raised
+        c.mem.retainedExcA = raised
+        if oldA != 0:
+          releaseVmRef(c, oldA)
+      else:
+        c.currentExceptionA = raised
+        syncRetainedExceptions(c)
       setExceptionName(c, raised)
       c.exceptionInstr = pc
 
@@ -1827,6 +1858,7 @@ proc rawExecute(c: PCtx, start: int, tos: PStackFrame): Address =
                res: slotAddr(ra), shape: addr shape,
                currentException: c.currentExceptionA,
                currentLineInfo: c.debug[pc], tos: tos))
+      syncRetainedExceptions(c)
       let n = node(ra)
       if n != nil: n.flags.incl nfIsRef
     of opcNChild:
@@ -2333,6 +2365,116 @@ proc rawExecute(c: PCtx, start: int, tos: PStackFrame): Address =
     if instr.opcode in largeInstrs: inc pc
     inc pc
 
+proc runRefDestructor(c: PCtx; p: Address; t: PType; align: int) =
+  let op = getAttachedOp(c.graph, t, attachedDestructor)
+  if op == nil or isTrivial(op):
+    if hasPayloads(t):
+      discard destroyValue(c, p, t)
+    discard disposeRef(c.mem, p, align)
+    return
+  let savedExcA = c.currentExceptionA
+  let savedExcB = c.currentExceptionB
+  let savedRetA = c.mem.retainedExcA
+  let savedRetB = c.mem.retainedExcB
+  let savedExcInstr = c.exceptionInstr
+  let savedCallDepth = c.callDepth
+  c.currentExceptionA = 0
+  c.currentExceptionB = 0
+  c.mem.retainedExcA = 0
+  c.mem.retainedExcB = 0
+  try:
+    if c.callDepth <= 0:
+      c.callDepth = c.config.maxCallDepthVM
+    let procInfo = compile(c, op)
+    let nf = newFrame(c, op, procInfo.frameSlots, 0, nil)
+    defer: c.mem.popFrames(nf.mark)
+    let firstParam = nf.fp +! max(procInfo.resultSlots, 1) * SlotSize
+    let pt = op.typ.firstParamType
+    if pt.skipTypes(abstractInst).kind in {tyVar, tyLent}:
+      st[int64](firstParam, cast[int64](p))
+    else:
+      let size = vmSizeOf(c.layouts, c.config, t)
+      if isBig(c.layouts, c.config, t):
+        let box = allocBox(c.mem, size)
+        copyMem(toPtr(box), toPtr(p), size)
+        st[int64](firstParam, cast[int64](box))
+      else:
+        copyMem(toPtr(firstParam), toPtr(p), size)
+    discard rawExecute(c, procInfo.pc, nf)
+  finally:
+    c.currentExceptionA = 0
+    c.currentExceptionB = 0
+    syncRetainedExceptions(c)
+    c.currentExceptionA = savedExcA
+    c.currentExceptionB = savedExcB
+    c.mem.retainedExcA = savedRetA
+    c.mem.retainedExcB = savedRetB
+    c.exceptionInstr = savedExcInstr
+    c.callDepth = savedCallDepth
+    discard disposeRef(c.mem, p, align)
+
+proc releaseVmRef(c: PCtx; p: Address) =
+  if p == 0: return
+  if not canRead(c.mem, p -! RefHeaderSize, RefHeaderSize): return
+  if decRefIsLast(p):
+    let t = dynamicType(c, p)
+    if t != nil:
+      let align = vmAlignOf(c.layouts, c.config, t)
+      if optSeqDestructors in c.config.globalOptions:
+        runRefDestructor(c, p, t, align)
+      else:
+        if hasPayloads(t):
+          discard destroyValue(c, p, t)
+        discard disposeRef(c.mem, p, align)
+
+proc syncRetainedExceptions(c: PCtx) =
+  if optSeqDestructors notin c.config.globalOptions:
+    c.mem.retainedExcA = c.currentExceptionA
+    c.mem.retainedExcB = c.currentExceptionB
+    return
+  let newA = c.currentExceptionA
+  let newB = c.currentExceptionB
+  let oldA = c.mem.retainedExcA
+  let oldB = c.mem.retainedExcB
+  if newA == oldA and newB == oldB: return
+  if newA != 0 and newA != oldA:
+    if canWrite(c.mem, newA -! RefHeaderSize, RefHeaderSize):
+      incRef(newA)
+  if newB != 0 and newB != oldB:
+    if canWrite(c.mem, newB -! RefHeaderSize, RefHeaderSize):
+      incRef(newB)
+  c.mem.retainedExcA = newA
+  c.mem.retainedExcB = newB
+  if oldA != 0 and oldA != newA:
+    releaseVmRef(c, oldA)
+  if oldB != 0 and oldB != newB:
+    releaseVmRef(c, oldB)
+
+proc collectVmRefs(c: PCtx) =
+  if c.mem.trackedRefs.len == 0: return
+  let dead = findUnmarkedRefs(c.mem, [c.currentExceptionA, c.currentExceptionB,
+                                      c.mem.retainedExcA, c.mem.retainedExcB])
+  for (p, info) in dead:
+    let blk = p -! refBlockOffset(int(info.align))
+    if not isHeapBlock(c.mem, blk):
+      c.mem.trackedRefs.del(p)
+      continue
+    if info.typeHandle > 0:
+      let t = getType(c.mem, int64(info.typeHandle))
+      if t != nil and hasPayloads(t):
+        discard destroyValue(c, p, t)
+    discard disposeRef(c.mem, p, int(info.align))
+
+proc finishTopLevelVm(c: PCtx) =
+  if c.mem.vmExecDepth != 0: return
+  if c.currentExceptionA != 0 or c.currentExceptionB != 0 or
+      c.mem.retainedExcA != 0 or c.mem.retainedExcB != 0:
+    c.currentExceptionA = 0
+    c.currentExceptionB = 0
+    syncRetainedExceptions(c)
+  if optSeqDestructors notin c.config.globalOptions and c.mem.trackedRefs.len > 0:
+    collectVmRefs(c)
+
 when hasFFI:
   proc execFfiCallback(ctx: pointer; prc: PSym; sig: ptr FfiCallbackSig;
                        ret: pointer; args: ptr UncheckedArray[pointer]) {.nimcall.} =
@@ -2343,12 +2485,16 @@ when hasFFI:
       return
     let savedExcA = c.currentExceptionA
     let savedExcB = c.currentExceptionB
+    let savedRetA = c.mem.retainedExcA
+    let savedRetB = c.mem.retainedExcB
     let savedExcInstr = c.exceptionInstr
     let savedCallDepth = c.callDepth
     let savedProfTos = c.profiler.tos
     let prevErrCount = c.config.errorCounter
     c.currentExceptionA = 0
     c.currentExceptionB = 0
+    c.mem.retainedExcA = 0
+    c.mem.retainedExcB = 0
     c.exceptionInstr = 0
     try:
       if c.callDepth <= 0:
@@ -2382,8 +2528,13 @@ when hasFFI:
       if sig.hasResult:
         zeroFfiReturn(sig.ret, ret)
     finally:
+      c.currentExceptionA = 0
+      c.currentExceptionB = 0
+      syncRetainedExceptions(c)
       c.currentExceptionA = savedExcA
       c.currentExceptionB = savedExcB
+      c.mem.retainedExcA = savedRetA
+      c.mem.retainedExcB = savedRetB
       c.exceptionInstr = savedExcInstr
       c.callDepth = savedCallDepth
       c.profiler.tos = savedProfTos
@@ -2410,6 +2561,7 @@ when hasFFI:
 proc execute(c: PCtx, start: int; resultType: PType; info: TLineInfo): PNode =
   ## runs top level code; returns the result as an AST if `resultType` is
   ## not nil.
+  defer: finishTopLevelVm(c)
   let tos = newFrame(c, nil, max(c.prc.regInfo.len, 1), 0, nil)
   defer: c.mem.popFrames(tos.mark)
   let a = rawExecute(c, start, tos)
@@ -2433,6 +2585,7 @@ proc execProc*(c: PCtx; sym: PSym; args: openArray[PNode]): PNode =
     else:
       let start = genProc(c, sym)
       let shape = callShapeOf(c, sym)
+      defer: finishTopLevelVm(c)
       let tos = newFrame(c, sym, start.frameSlots, 0, nil)
       # Frame memory is zero-initialized, so the caller-owned slots can also
       # be released after a partially completed argument conversion.
@@ -2504,6 +2657,8 @@ proc setGlobalValue*(c: PCtx; s: PSym, val: PNode) =
   if a == 0:
     a = allocGlobal(c.mem, size, vmAlignOf(c.layouts, c.config, s.typ))
     c.globalAddrs[s.itemId] = a
+  elif hasPayloads(s.typ):
+    discard destroyValue(c, a, s.typ)
   zeroMem(toPtr(a), size)
   let vc = valueConv(c)
   storeValue(vc, a, val, s.typ, inConst = false)
@@ -2562,6 +2717,7 @@ proc evalConstExprAux(module: PSym; idgen: IdGenerator;
   if c.code[start].opcode == opcEof: return newNodeI(nkEmpty, n.info)
   assert c.code[start].opcode != opcEof
   when debugEchoCode or defined(nimVmListing): c.echoCode start
+  defer: finishTopLevelVm(c)
   let tos = newFrame(c, prc, max(c.prc.regInfo.len, 1), 0, nil)
   defer: c.mem.popFrames(tos.mark)
   let a = rawExecute(c, start, tos)
@@ -2672,6 +2828,7 @@ proc evalMacroCall*(module: PSym; idgen: IdGenerator; g: ModuleGraph; templInstC
   if c.cannotEval:
     return errorNode(idgen, module, n)
 
+  defer: finishTopLevelVm(c)
   let tos = newFrame(c, sym, start.frameSlots, 0, nil)
   defer: c.mem.popFrames(tos.mark)
   let shape = callShapeOf(c, sym)
