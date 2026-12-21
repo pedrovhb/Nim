@@ -1,0 +1,1033 @@
+#
+#
+#           The Nim Compiler
+#        (c) Copyright 2026 Andreas Rumpf
+#
+#    See the file "copying.txt", included in this
+#    distribution, for details about the copyright.
+#
+
+## Stateful interactive REPL session over the Nim VM with:
+## - persistent multi-turn semantic and VM state,
+## - top-level shadowing across turns (preserving old closures/procs),
+## - atomic compile-error and static effect-policy rollback,
+## - structured diagnostic & stdout capture,
+## - runtime exception recovery,
+## - binding introspection and budgeted value formatting.
+
+import
+  ast, astalgo, idents, lineinfos, modulegraphs, msgs,
+  nimeval, options, parser, pipelines, renderer, sem,
+  semdata, sempass2, types, vm, vmdef, vmmem
+
+import std/[algorithm, importutils, intsets, os, strutils, tables]
+
+when defined(nimPreviewSlimSystem):
+  import std/[assertions, formatfloat]
+
+export
+  vmdef.TSandboxFlags, vmdef.TSandboxFlag,
+  options.SourceProvider,
+  lineinfos.Severity,
+  vmdef.VmArgs,
+  vm.getString, vm.getInt, vm.getFloat, vm.getBool, vm.getNode,
+  vm.setResult
+
+type
+  TurnStatus* = enum
+    tsOk, tsCompileError, tsPolicyBlocked, tsRuntimeError
+
+  ReplDiagnostic* = object
+    severity*: Severity
+    file*: string
+    line*, col*: int
+    msg*: string
+
+  TurnEffects* = object
+    tags*: seq[string]
+    raises*: seq[string]
+    canRaiseDefect*: bool
+
+  TurnResult* = object
+    status*: TurnStatus
+    hasValue*: bool
+    valueNode*: PNode
+    valueType*: PType
+    valueTypeStr*: string
+    stdoutBuf*: string
+    diagnostics*: seq[ReplDiagnostic]
+    effects*: TurnEffects
+    vmHeapBytes*: int
+
+  EffectPolicy* = proc (effects: TurnEffects; checkedAst: PNode): bool {.closure, gcsafe.}
+
+  CaptureState = ref object
+    diags: seq[ReplDiagnostic]
+    stdoutLines: seq[string]
+    capturingDiags: bool
+    capturingStdout: bool
+
+  ReplSession* = ref object
+    interp*: Interpreter
+    semantic*: PContext
+    turnIndex*: int
+    effectPolicy*: EffectPolicy
+    scriptName: string
+    destroyed: bool
+    capture: CaptureState
+
+  IfaceSnapshot = object
+    valid: bool
+    convertersLen: int
+    patternsLen: int
+    pureEnumsLen: int
+    interf: TStrTable
+    interfHidden: TStrTable
+
+  SemCheckpoint = object
+    moduleScopeSymbols: TStrTable
+    topLevelScope: PScope
+    topLevelScopeSymbols: TStrTable
+    imports: seq[ImportedModule]
+    convertersLen: int
+    patternsLen: int
+    pureEnumFields: TStrTable
+    userPragmas: TStrTable
+    optionStack: seq[POptionEntry]
+    options: TOptions
+    notes: TNoteKinds
+    warningAsErrors: TNoteKinds
+    features: set[Feature]
+    genericsLen: int
+    lastGenericIdx: int
+    unusedImportsLen: int
+    importModuleMap: Table[int, int]
+    importModuleLookup: Table[int, seq[int]]
+    includedFiles: IntSet
+    unknownIdents: IntSet
+    topStmts: int
+    iface: IfaceSnapshot
+    errorCounter: int
+    exitcode: int8
+
+const
+  NonExprTailKinds = {
+    nkEmpty, nkCommentStmt,
+    nkVarSection, nkLetSection, nkConstSection, nkTypeSection,
+    nkProcDef, nkFuncDef, nkMethodDef, nkIteratorDef,
+    nkTemplateDef, nkMacroDef, nkConverterDef,
+    nkImportStmt, nkImportExceptStmt, nkFromStmt,
+    nkExportStmt, nkExportExceptStmt, nkIncludeStmt,
+    nkAsgn, nkDiscardStmt,
+    nkForStmt, nkWhileStmt, nkRaiseStmt, nkPragma,
+    nkReturnStmt, nkBreakStmt, nkContinueStmt,
+    nkUsingStmt, nkMixinStmt, nkBindStmt, nkDefer
+  }
+
+  StackTraceBanner = "stack trace: (most recent call last)"
+
+proc requireSession(s: ReplSession) =
+  if s == nil or s.destroyed or s.interp == nil:
+    raise newException(ValueError, "REPL session has been destroyed or is nil")
+
+proc cloneStrTable(t: TStrTable): TStrTable =
+  if t.counter == 0:
+    return initStrTable()
+  result = initStrTable(t.counter)
+  for sym in t.data:
+    if sym != nil:
+      strTableAdd(result, sym)
+
+proc cloneIntSet(src: IntSet): IntSet =
+  result = initIntSet()
+  for v in src:
+    result.incl(v)
+
+proc cloneImports(src: seq[ImportedModule]): seq[ImportedModule] =
+  result = newSeqOfCap[ImportedModule](src.len)
+  for im in src:
+    case im.mode
+    of importAll:
+      result.add ImportedModule(m: im.m, mode: importAll)
+    of importSet:
+      result.add ImportedModule(
+        m: im.m,
+        mode: importSet,
+        imported: cloneIntSet(im.imported),
+        importedNames: cloneIntSet(im.importedNames)
+      )
+    of importExcept:
+      result.add ImportedModule(
+        m: im.m,
+        mode: importExcept,
+        exceptSet: cloneIntSet(im.exceptSet)
+      )
+
+proc cloneOptionStack(src: seq[POptionEntry]): seq[POptionEntry] =
+  result = newSeqOfCap[POptionEntry](src.len)
+  for entry in src:
+    if entry == nil:
+      result.add nil
+    else:
+      var copyEntry = POptionEntry()
+      copyEntry[] = entry[]
+      result.add copyEntry
+
+proc cloneImportLookup(src: Table[int, seq[int]]): Table[int, seq[int]] =
+  result = initTable[int, seq[int]]()
+  for k, v in src.pairs:
+    result[k] = v
+
+proc takeCheckpoint(c: PContext): SemCheckpoint =
+  privateAccess(Iface)
+  let conf = c.config
+  result = SemCheckpoint(
+    moduleScopeSymbols: cloneStrTable(c.moduleScope.symbols),
+    topLevelScope: c.topLevelScope,
+    topLevelScopeSymbols: cloneStrTable(c.topLevelScope.symbols),
+    imports: cloneImports(c.imports),
+    convertersLen: c.converters.len,
+    patternsLen: c.patterns.len,
+    pureEnumFields: cloneStrTable(c.pureEnumFields),
+    userPragmas: cloneStrTable(c.userPragmas),
+    optionStack: cloneOptionStack(c.optionStack),
+    options: conf.options,
+    notes: conf.notes,
+    warningAsErrors: conf.warningAsErrors,
+    features: c.features,
+    genericsLen: c.generics.len,
+    lastGenericIdx: c.lastGenericIdx,
+    unusedImportsLen: c.unusedImports.len,
+    importModuleMap: c.importModuleMap,
+    importModuleLookup: cloneImportLookup(c.importModuleLookup),
+    includedFiles: cloneIntSet(c.includedFiles),
+    unknownIdents: cloneIntSet(c.unknownIdents),
+    topStmts: c.topStmts,
+    errorCounter: conf.errorCounter,
+    exitcode: conf.exitcode
+  )
+  let pos = c.module.position
+  if pos >= 0 and pos < c.graph.ifaces.len:
+    let iface = c.graph.ifaces[pos]
+    result.iface = IfaceSnapshot(
+      valid: true,
+      convertersLen: iface.converters.len,
+      patternsLen: iface.patterns.len,
+      pureEnumsLen: iface.pureEnums.len,
+      interf: cloneStrTable(iface.interf),
+      interfHidden: cloneStrTable(iface.interfHidden)
+    )
+
+proc restoreCheckpoint(c: PContext; vmCtx: PCtx; cp: SemCheckpoint) =
+  privateAccess(Iface)
+  let conf = c.config
+  c.moduleScope.symbols = cp.moduleScopeSymbols
+  c.topLevelScope = cp.topLevelScope
+  c.topLevelScope.symbols = cp.topLevelScopeSymbols
+  c.currentScope = c.topLevelScope
+  while c.graph.owners.len > 0 and getCurrOwner(c).kind != skModule:
+    popOwner(c)
+  while c.p != nil and c.p.owner.kind != skModule:
+    c.p = c.p.next
+  c.imports = cp.imports
+  c.converters.setLen(cp.convertersLen)
+  c.patterns.setLen(cp.patternsLen)
+  c.pureEnumFields = cp.pureEnumFields
+  c.userPragmas = cp.userPragmas
+  c.optionStack = cp.optionStack
+  conf.options = cp.options
+  conf.notes = cp.notes
+  conf.warningAsErrors = cp.warningAsErrors
+  c.features = cp.features
+  c.generics.setLen(cp.genericsLen)
+  c.lastGenericIdx = cp.lastGenericIdx
+  c.unusedImports.setLen(cp.unusedImportsLen)
+  c.importModuleMap = cp.importModuleMap
+  c.importModuleLookup = cp.importModuleLookup
+  c.includedFiles = cp.includedFiles
+  c.unknownIdents = cp.unknownIdents
+  c.topStmts = cp.topStmts
+  c.bodyTasks.setLen(0)
+  c.bodyTaskIndex.clear()
+  if cp.iface.valid:
+    let pos = c.module.position
+    if pos >= 0 and pos < c.graph.ifaces.len:
+      c.graph.ifaces[pos].converters.setLen(cp.iface.convertersLen)
+      c.graph.ifaces[pos].patterns.setLen(cp.iface.patternsLen)
+      c.graph.ifaces[pos].pureEnums.setLen(cp.iface.pureEnumsLen)
+      c.graph.ifaces[pos].interf = cp.iface.interf
+      c.graph.ifaces[pos].interfHidden = cp.iface.interfHidden
+  conf.errorCounter = cp.errorCounter
+  conf.exitcode = cp.exitcode
+  if vmCtx != nil:
+    vmCtx.oldErrorCount = conf.errorCounter
+
+proc symShadowedBy(oldSym, newSym: PSym): bool =
+  if oldSym.name.id != newSym.name.id:
+    return false
+  # Module names coexist with overloadable symbols in Nim scopes only when both
+  # are overloadable; redefining a non-overloadable symbol or shadowing across
+  # non-overloadable/overloadable kinds replaces the prior binding.
+  if newSym.kind notin OverloadableSyms or oldSym.kind notin OverloadableSyms:
+    return true
+  if oldSym.kind == skModule and newSym.kind == skModule:
+    return true
+  if oldSym.kind == newSym.kind:
+    if oldSym.typ != nil and newSym.typ != nil and
+        oldSym.typ.n != nil and newSym.typ.n != nil:
+      let eq = equalParams(oldSym.typ.n, newSym.typ.n)
+      if eq in {paramsEqual, paramsIncompatible}:
+        return true
+    elif oldSym.kind in {skTemplate, skMacro}:
+      # Untyped templates/macros may have nil typ or identical AST param counts.
+      if oldSym.ast != nil and newSym.ast != nil and
+          oldSym.ast.len > paramsPos and newSym.ast.len > paramsPos and
+          oldSym.ast[paramsPos].len == newSym.ast[paramsPos].len:
+        return true
+  result = false
+
+proc commitTurnScope(c: PContext; turnScope: PScope) =
+  ## Commits symbols declared in `turnScope` into `c.topLevelScope`, shadowing
+  ## conflicting prior-turn symbols while keeping old `PSym` objects intact for
+  ## already-compiled closures/routines and preserving non-conflicting overloads.
+  var newSyms: seq[PSym] = @[]
+  for sym in turnScope.symbols:
+    newSyms.add sym
+
+  if newSyms.len > 0:
+    var merged = initStrTable()
+    for oldSym in c.topLevelScope.symbols:
+      var shadowed = false
+      for newSym in newSyms:
+        if symShadowedBy(oldSym, newSym):
+          shadowed = true
+          break
+      if not shadowed:
+        strTableAdd(merged, oldSym)
+    for newSym in newSyms:
+      strTableAdd(merged, newSym)
+    c.topLevelScope.symbols = merged
+
+  c.currentScope = c.topLevelScope
+
+proc isCandidateTailExpr(n: PNode): bool =
+  if n == nil:
+    return false
+  if n.kind in NonExprTailKinds:
+    return false
+  case n.kind
+  of nkIfStmt, nkWhenStmt:
+    # Only value-candidate if it has an `else` branch; an `if` without `else`
+    # is always a statement.
+    result = n.len > 0 and n[^1].kind == nkElse
+  else:
+    result = true
+
+proc splitPrefixAndTail(parsed: PNode): tuple[prefix, tail: PNode] =
+  result = (nil, nil)
+  if parsed == nil or parsed.kind == nkEmpty:
+    return (nil, nil)
+  if parsed.kind != nkStmtList:
+    if isCandidateTailExpr(parsed):
+      return (nil, parsed)
+    else:
+      return (parsed, nil)
+
+  var lastIdx = -1
+  for i in countdown(parsed.len - 1, 0):
+    if parsed[i].kind notin {nkEmpty, nkCommentStmt}:
+      lastIdx = i
+      break
+
+  if lastIdx < 0:
+    return (nil, nil)
+
+  let lastStmt = parsed[lastIdx]
+  if isCandidateTailExpr(lastStmt):
+    if lastIdx > 0:
+      var pref = newNodeI(nkStmtList, parsed.info)
+      for i in 0 ..< lastIdx:
+        if parsed[i].kind notin {nkEmpty, nkCommentStmt}:
+          pref.add parsed[i]
+      if pref.len > 0:
+        result.prefix = pref
+    result.tail = lastStmt
+  else:
+    result.prefix = parsed
+    result.tail = nil
+
+proc collectEffects(effectsNode: PNode; canRaiseDefect: bool; dst: var TurnEffects) =
+  if canRaiseDefect:
+    dst.canRaiseDefect = true
+  if effectsNode == nil or effectsNode.kind != nkEffectList or
+      effectsNode.len < effectListLen:
+    return
+  let tagsNode = effectsNode[tagEffects]
+  if tagsNode != nil:
+    for e in items(tagsNode):
+      if e.typ != nil:
+        let name = typeToString(e.typ.skipTypes(skipPtrs))
+        if name.len > 0 and name notin dst.tags:
+          dst.tags.add name
+  let excNode = effectsNode[exceptionEffects]
+  if excNode != nil:
+    for e in items(excNode):
+      if e.typ != nil:
+        let name = typeToString(e.typ.skipTypes(skipPtrs))
+        if name.len > 0 and name notin dst.raises:
+          dst.raises.add name
+
+proc combineCheckedAst(checkedPrefix, checkedTail: PNode): PNode =
+  if checkedPrefix != nil and checkedTail != nil:
+    result = newNodeI(nkStmtList, checkedPrefix.info)
+    if checkedPrefix.kind == nkStmtList:
+      for child in checkedPrefix:
+        result.add child
+    else:
+      result.add checkedPrefix
+    result.add checkedTail
+  elif checkedPrefix != nil:
+    result = checkedPrefix
+  else:
+    result = checkedTail
+
+proc queryTurnEffects(c: PContext; module: PSym;
+                      checkedPrefix, checkedTail: PNode): TurnEffects =
+  ## Runs `trackStmtEffects` on checked prefix and tail ASTs without emitting
+  result = TurnEffects()
+  ## duplicate diagnostics (semcheck already emitted real diagnostics).
+  let conf = c.config
+  let savedHook = conf.structuredErrorHook
+  let savedOutputs = conf.m.errorOutputs
+  let savedWarn = conf.warnCounter
+  let savedHint = conf.hintCounter
+  let savedErr = conf.errorCounter
+  conf.structuredErrorHook = nil
+  conf.m.errorOutputs = {}
+  defer:
+    conf.structuredErrorHook = savedHook
+    conf.m.errorOutputs = savedOutputs
+    conf.warnCounter = savedWarn
+    conf.hintCounter = savedHint
+    conf.errorCounter = savedErr
+
+  if checkedPrefix != nil and checkedPrefix.kind != nkEmpty:
+    let (eff, defect) = trackStmtEffects(c, module, checkedPrefix, isTopLevel = true)
+    collectEffects(eff, defect, result)
+  if checkedTail != nil and checkedTail.kind != nkEmpty:
+    let (eff, defect) = trackStmtEffects(c, module, checkedTail, isTopLevel = true)
+    collectEffects(eff, defect, result)
+
+proc createReplSession*(scriptName: string;
+                        searchPaths: openArray[string];
+                        flags: TSandboxFlags = {};
+                        defines = @[("nimscript", "true")];
+                        registerOps = true;
+                        sourceProvider: SourceProvider = nil;
+                        effectPolicy: EffectPolicy = nil): ReplSession =
+  let interp = createInterpreter(
+    scriptName = scriptName,
+    searchPaths = searchPaths,
+    flags = flags,
+    defines = defines,
+    registerOps = registerOps,
+    sourceProvider = sourceProvider
+  )
+  let graph = interp.getGraph()
+  let conf = graph.config
+  let mainMod = interp.getMainModule()
+  let idgen = interp.getIdgen()
+
+  # Enable ERecoverableError recovery inside semWithPContextImpl (sem.nim:1009)
+  # instead of exiting the host process on compile/runtime errors.
+  conf.setErrorMaxHighMaybe()
+  conf.m.errorOutputs = {}
+
+  let cap = CaptureState(
+    diags: @[],
+    stdoutLines: @[],
+    capturingDiags: false,
+    capturingStdout: false
+  )
+
+  conf.structuredErrorHook = proc (config: ConfigRef; info: TLineInfo; msg: string;
+                                   severity: Severity) {.gcsafe.} =
+    if severity == Severity.Error and cap.capturingStdout:
+      # Prevent the formatted compiler error line from entering stdoutBuf.
+      cap.capturingStdout = false
+    if cap.capturingDiags:
+      let file =
+        if info != unknownLineInfo: toFilename(config, info)
+        else: ""
+      let line = if info != unknownLineInfo: toLinenumber(info) else: 0
+      let col = if info != unknownLineInfo: toColumn(info) + ColOffset else: 0
+      cap.diags.add ReplDiagnostic(
+        severity: severity,
+        file: file,
+        line: line,
+        col: col,
+        msg: msg
+      )
+
+  let semantic = preparePContext(graph, mainMod, idgen)
+
+  # Warm up system import once before adjusting scope depths, so even if Turn 1
+  # fails and rolls back, `system` stays cleanly imported in `moduleScope` and
+  # `c.imports`.
+  let warmupName =
+    if scriptName.len > 0: scriptName
+    else: "repl_init.nim"
+  let warmupAst = parseString("discard", graph.cache, conf, warmupName)
+  discard semWithPContext(semantic, warmupAst)
+
+  # Position committed scopes at depths 0 (moduleScope) and 1 (topLevelScope)
+  # so every tentative turn scope opened as a child of `topLevelScope` sits at
+  # depth 2:
+  # - `isTopLevel(c)` (`depthLevel <= 2`) remains true for `sfGlobal`, `import`,
+  #   `from`, `export`, `converter`, `method`, `using`, and generic instantiation.
+  # - `isShadowScope(turnScope)` (`parent.depthLevel == depthLevel`) is false, so
+  #   redefining a proc in a new turn does not collide with prior turns in
+  #   `searchForProc`, while duplicate definitions inside the same turn still error.
+  # - `lastOverloadScope` gives turnScope depth 2 > committed depth 1 > imports 0,
+  #   so a redefined proc shadows prior-turn overloads of identical signature even
+  #   within the same turn before commit.
+  semantic.moduleScope.depthLevel = 0
+  semantic.topLevelScope.depthLevel = 1
+  semantic.currentScope = semantic.topLevelScope
+
+  result = ReplSession(
+    interp: interp,
+    semantic: semantic,
+    turnIndex: 0,
+    effectPolicy: effectPolicy,
+    scriptName: scriptName,
+    destroyed: false,
+    capture: cap
+  )
+
+proc implementRoutine*(s: ReplSession; pkg, module, name: string;
+                       impl: proc (a: VmArgs) {.closure, gcsafe.}) =
+  requireSession(s)
+  nimeval.implementRoutine(s.interp, pkg, module, name, impl)
+
+proc setEffectPolicy*(s: ReplSession; policy: EffectPolicy) =
+  requireSession(s)
+  s.effectPolicy = policy
+
+proc identCache*(s: ReplSession): IdentCache =
+  ## Returns the session's shared `IdentCache` for constructing AST nodes
+  ## inside host-implemented VM callbacks.
+  if s != nil and s.semantic != nil:
+    result = s.semantic.cache
+  else:
+    result = nil
+
+proc vmCtx*(s: ReplSession): PCtx =
+  ## Returns the underlying VM execution context for host bridges (`vmmem`,
+  ## foreign-region registration, and custom pure-op profiles).
+  requireSession(s)
+  result = PCtx(s.interp.getGraph().vm)
+
+proc setMaxHeapBytes*(s: ReplSession; maxBytes: int) =
+  ## Sets the VM heap allocation ceiling (`0` disables the limit).
+  requireSession(s)
+  let ctx = PCtx(s.interp.getGraph().vm)
+  if ctx != nil:
+    ctx.mem.maxBytesInUse = maxBytes
+
+proc registerPureOps*(s: ReplSession) =
+  ## Registers only host-FS-free, process-free VM ops (for browser WASM hosts
+  ## initialized with `registerOps = false`).
+  requireSession(s)
+  let ctx = PCtx(s.interp.getGraph().vm)
+  if ctx != nil:
+    registerPureVmOps(ctx)
+
+proc chunkFilename(s: ReplSession; chunkName: string; turnNum: int): string =
+  if chunkName.len > 0:
+    return chunkName
+  let base = "repl_turn_" & $turnNum & ".nim"
+  let dir = parentDir(s.scriptName)
+  if dir.len > 0:
+    result = dir / base
+  else:
+    result = base
+
+proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
+  requireSession(s)
+  let graph = s.interp.getGraph()
+  let conf = graph.config
+  let mainMod = s.interp.getMainModule()
+  let idgen = s.interp.getIdgen()
+  let vmCtx = PCtx(graph.vm)
+  let c = s.semantic
+  let cap = s.capture
+
+  inc s.turnIndex
+  let fname = chunkFilename(s, chunkName, s.turnIndex)
+
+  cap.diags.setLen(0)
+  cap.stdoutLines.setLen(0)
+  cap.capturingDiags = true
+  defer:
+    cap.capturingDiags = false
+
+  let cp = takeCheckpoint(c)
+
+  # 1. Parse source chunk.
+  var parsed: PNode = nil
+  var parseFailed = false
+  try:
+    parsed = parseString(code, graph.cache, conf, fname)
+  except ERecoverableError:
+    parseFailed = true
+
+  if parseFailed or conf.errorCounter > cp.errorCounter:
+    restoreCheckpoint(c, vmCtx, cp)
+    return TurnResult(
+      status: tsCompileError,
+      diagnostics: cap.diags,
+      vmHeapBytes: vmCtx.mem.bytesInUse
+    )
+
+  let (prefix, tailExpr) = splitPrefixAndTail(parsed)
+  if prefix == nil and tailExpr == nil:
+    return TurnResult(
+      status: tsOk,
+      diagnostics: cap.diags,
+      vmHeapBytes: vmCtx.mem.bytesInUse
+    )
+
+  # 2. Open tentative turn scope at depthLevel 2 (child of committed topLevelScope).
+  let turnScope = PScope(
+    parent: c.topLevelScope,
+    symbols: initStrTable(),
+    depthLevel: 2,
+    optionStackLen: c.optionStack.len
+  )
+  c.currentScope = turnScope
+
+  # 3. Semcheck prefix statements and optional trailing expression.
+  var checkedPrefix: PNode = nil
+  var checkedTail: PNode = nil
+  var semFailed = false
+
+  try:
+    if prefix != nil:
+      prePass(c, prefix)
+      checkedPrefix = semWithPContext(c, prefix)
+    if conf.errorCounter == cp.errorCounter and tailExpr != nil:
+      checkedTail = semExprWithPContext(c, tailExpr)
+  except ERecoverableError:
+    semFailed = true
+
+  if semFailed or conf.errorCounter > cp.errorCounter:
+    restoreCheckpoint(c, vmCtx, cp)
+    return TurnResult(
+      status: tsCompileError,
+      diagnostics: cap.diags,
+      vmHeapBytes: vmCtx.mem.bytesInUse
+    )
+
+  # 4. Static effect analysis & policy gate BEFORE committing or running VM code.
+  let effects = queryTurnEffects(c, mainMod, checkedPrefix, checkedTail)
+  let checkedAst = combineCheckedAst(checkedPrefix, checkedTail)
+
+  if s.effectPolicy != nil and not s.effectPolicy(effects, checkedAst):
+    restoreCheckpoint(c, vmCtx, cp)
+    return TurnResult(
+      status: tsPolicyBlocked,
+      diagnostics: cap.diags,
+      effects: effects,
+      vmHeapBytes: vmCtx.mem.bytesInUse
+    )
+
+  # 5. Commit turn scope into topLevelScope (with shadowing).
+  commitTurnScope(c, turnScope)
+
+  # 6. Execute in VM with stdout capture and exception recovery.
+  let prevWritelnHook = conf.writelnHook
+  cap.stdoutLines.setLen(0)
+  cap.capturingStdout = true
+  conf.writelnHook = proc (output: string) {.gcsafe.} =
+    if cap.capturingStdout:
+      cap.stdoutLines.add output
+
+  defer:
+    cap.capturingStdout = false
+    conf.writelnHook = prevWritelnHook
+
+  setupGlobalCtx(mainMod, graph, idgen)
+  vmCtx.oldErrorCount = conf.errorCounter
+  vmCtx.loopIterations = conf.maxLoopIterationsVM
+  vmCtx.callDepth = conf.maxCallDepthVM
+  vmCtx.currentExceptionA = 0
+  vmCtx.currentExceptionB = 0
+  vmCtx.exceptionInstr = 0
+
+  let errCountBeforeExec = conf.errorCounter
+  var runtimeErr = false
+  var runtimeErrMsg = ""
+  var valNode: PNode = nil
+
+  try:
+    if checkedPrefix != nil and checkedPrefix.kind != nkEmpty:
+      discard interpreterCode(vmCtx, checkedPrefix)
+    if conf.errorCounter == errCountBeforeExec and
+        checkedTail != nil and checkedTail.kind != nkEmpty:
+      valNode = evalExpr(vmCtx, checkedTail)
+  except CatchableError as e:
+    runtimeErr = true
+    runtimeErrMsg = e.msg
+  finally:
+    # Always reset transient VM exception/budget/error-sync state so turn N+1
+    # executes cleanly even after an unhandled exception or loop/call limit.
+    vmCtx.currentExceptionA = 0
+    vmCtx.currentExceptionB = 0
+    vmCtx.exceptionInstr = 0
+    vmCtx.loopIterations = conf.maxLoopIterationsVM
+    vmCtx.callDepth = conf.maxCallDepthVM
+
+  if runtimeErr or conf.errorCounter > errCountBeforeExec:
+    # Strip VM stack-trace lines appended right before bailout from stdoutBuf.
+    var cutAt = -1
+    for i in countdown(cap.stdoutLines.len - 1, 0):
+      if cap.stdoutLines[i] == StackTraceBanner:
+        cutAt = i
+        break
+    if cutAt >= 0:
+      cap.stdoutLines.setLen(cutAt)
+
+    # Ensure at least one Error diagnostic is present if an exception escaped
+    # without firing structuredErrorHook.
+    var hasErrDiag = false
+    for d in cap.diags:
+      if d.severity == Severity.Error:
+        hasErrDiag = true
+        break
+    if not hasErrDiag and runtimeErrMsg.len > 0:
+      cap.diags.add ReplDiagnostic(
+        severity: Severity.Error,
+        file: fname,
+        line: 0,
+        col: 0,
+        msg: runtimeErrMsg
+      )
+
+    # Restore error counters so subsequent turns are not skipped by interpreterCode
+    # or aborted by errorMax.
+    conf.errorCounter = errCountBeforeExec
+    conf.exitcode = 0'i8
+    vmCtx.oldErrorCount = conf.errorCounter
+
+    var outBuf = ""
+    for line in cap.stdoutLines:
+      outBuf.add line
+      outBuf.add '\n'
+
+    return TurnResult(
+      status: tsRuntimeError,
+      stdoutBuf: outBuf,
+      diagnostics: cap.diags,
+      effects: effects,
+      vmHeapBytes: vmCtx.mem.bytesInUse
+    )
+
+  var outBuf = ""
+  for line in cap.stdoutLines:
+    outBuf.add line
+    outBuf.add '\n'
+
+  result = TurnResult(
+    status: tsOk,
+    stdoutBuf: outBuf,
+    diagnostics: cap.diags,
+    effects: effects,
+    vmHeapBytes: vmCtx.mem.bytesInUse
+  )
+
+  if checkedTail != nil and checkedTail.typ != nil and
+      not isEmptyType(checkedTail.typ) and
+      valNode != nil and valNode.kind != nkEmpty:
+    result.hasValue = true
+    result.valueNode = valNode
+    result.valueType = checkedTail.typ
+    result.valueTypeStr = typeToString(checkedTail.typ)
+
+proc symKindLabel(k: TSymKind): string =
+  case k
+  of skVar: "var"
+  of skLet: "let"
+  of skConst: "const"
+  of skProc: "proc"
+  of skFunc: "func"
+  of skMethod: "method"
+  of skIterator: "iterator"
+  of skConverter: "converter"
+  of skType: "type"
+  of skTemplate: "template"
+  of skMacro: "macro"
+  else: $k
+
+proc listBindings*(s: ReplSession): seq[tuple[name, kind, typ: string]] =
+  ## Walks active top-level bindings and returns the newest-shadowed binding
+  ## per name/overload (variables, constants, procs, types, templates, macros).
+  requireSession(s)
+  result = @[]
+  const VisibleKinds = {
+    skVar, skLet, skConst,
+    skProc, skFunc, skMethod, skIterator, skConverter,
+    skType, skTemplate, skMacro
+  }
+  var seen = initTable[string, int]()
+  var scope = s.semantic.currentScope
+  while scope != nil and scope != s.semantic.moduleScope:
+    for sym in scope.symbols:
+      if sym.kind notin VisibleKinds: continue
+      if sfGenSym in sym.flags: continue
+      if sym.name.s.len == 0 or sym.name.s[0] == ':': continue
+      let kindStr = symKindLabel(sym.kind)
+      let typStr = if sym.typ != nil: typeToString(sym.typ) else: ""
+      let key =
+        if sym.kind in OverloadableSyms: sym.name.s & "\0" & kindStr & "\0" & typStr
+        else: sym.name.s
+      if not seen.hasKey(key):
+        seen[key] = result.len
+        result.add (name: sym.name.s, kind: kindStr, typ: typStr)
+    scope = scope.parent
+
+  result.sort(proc (a, b: tuple[name, kind, typ: string]): int =
+    result = cmp(a.name, b.name)
+    if result == 0: result = cmp(a.kind, b.kind)
+    if result == 0: result = cmp(a.typ, b.typ)
+  )
+
+proc enumFieldName(t: PType; val: BiggestInt): string =
+  if t != nil and t.n != nil:
+    for f in t.n:
+      if f.kind == nkSym and f.sym.position == val:
+        return f.sym.name.s
+  result = $val
+
+proc formatScalar(n: PNode; t: PType; maxChars: int): string =
+  let baseType = if t != nil: t.skipTypes(abstractRange) else: nil
+  case n.kind
+  of nkNilLit:
+    result = "nil"
+  of nkCharLit..nkUInt64Lit:
+    if baseType != nil:
+      case baseType.kind
+      of tyBool:
+        result = if n.intVal != 0: "true" else: "false"
+      of tyChar:
+        let ch = chr(int(n.intVal and 0xFF))
+        result = "'" & escape($ch, "", "") & "'"
+      of tyEnum:
+        result = enumFieldName(baseType, n.intVal)
+      of tyUInt..tyUInt64:
+        result = $cast[uint64](n.intVal)
+      else:
+        result = $n.intVal
+    elif n.kind == nkCharLit:
+      let ch = chr(int(n.intVal and 0xFF))
+      result = "'" & escape($ch, "", "") & "'"
+    else:
+      result = $n.intVal
+  of nkFloatLit..nkFloat128Lit:
+    result = $n.floatVal
+  of nkStrLit..nkTripleStrLit:
+    let raw = n.strVal
+    let budget = max(maxChars, 16)
+    let quoted = escape(raw)
+    if quoted.len <= budget:
+      result = quoted
+    else:
+      let previewBudget = max(budget - 32, 8)
+      var preview = ""
+      var shownRaw = 0
+      for ch in raw:
+        let piece = escape($ch, "", "")
+        if preview.len + piece.len > previewBudget:
+          break
+        preview.add piece
+        inc shownRaw
+      let remaining = raw.len - shownRaw
+      result = "\"" & preview & "...\" (" & $remaining & " more chars, len=" & $raw.len & ")"
+  of nkSym:
+    result = n.sym.name.s
+  else:
+    result = renderTree(n)
+
+proc formatValueAux(n: PNode; t: PType; maxItems, maxChars, depth: int): string =
+  if n == nil or n.kind == nkEmpty:
+    return ""
+  if depth > 6:
+    return "..."
+
+  let effType =
+    if t != nil: t.skipTypes(abstractInst + {tyRange})
+    elif n.typ != nil: n.typ.skipTypes(abstractInst + {tyRange})
+    else: nil
+
+  case n.kind
+  of nkNilLit, nkCharLit..nkUInt64Lit, nkFloatLit..nkFloat128Lit,
+     nkStrLit..nkTripleStrLit, nkSym:
+    return formatScalar(n, effType, maxChars)
+  of nkBracket:
+    let isSeq = effType != nil and effType.kind == tySequence
+    let elemType =
+      if effType != nil and effType.kind in {tySequence, tyArray, tyOpenArray}:
+        effType.elementType
+      else: nil
+    let total = n.len
+    let limit = min(total, max(maxItems, 0))
+    var parts: seq[string] = @[]
+    var used = if isSeq: 2 else: 1
+    var shown = 0
+    for i in 0 ..< limit:
+      let remBudget = max(maxChars - used - 24, 24)
+      let itemStr = formatValueAux(n[i], elemType, maxItems, remBudget, depth + 1)
+      if shown > 0 and used + 2 + itemStr.len + 24 > maxChars:
+        break
+      parts.add itemStr
+      used += itemStr.len + (if shown > 0: 2 else: 0)
+      inc shown
+    let omitted = total - shown
+    result = if isSeq: "@[" else: "["
+    result.add parts.join(", ")
+    if omitted > 0:
+      if parts.len > 0: result.add ", "
+      result.add "... (" & $omitted & " more)"
+    result.add "]"
+    if omitted > 0:
+      result.add " (len=" & $total & ")"
+  of nkCurly:
+    let elemType =
+      if effType != nil and effType.kind == tySet: effType.elementType
+      else: nil
+    let total = n.len
+    let limit = min(total, max(maxItems, 0))
+    var parts: seq[string] = @[]
+    var used = 1
+    var shown = 0
+    for i in 0 ..< limit:
+      let ch = n[i]
+      let itemStr =
+        if ch.kind == nkRange and ch.len == 2:
+          formatValueAux(ch[0], elemType, maxItems, maxChars div 2, depth + 1) &
+          ".." & formatValueAux(ch[1], elemType, maxItems, maxChars div 2, depth + 1)
+        else:
+          formatValueAux(ch, elemType, maxItems, maxChars div 2, depth + 1)
+      if shown > 0 and used + 2 + itemStr.len + 24 > maxChars:
+        break
+      parts.add itemStr
+      used += itemStr.len + (if shown > 0: 2 else: 0)
+      inc shown
+    let omitted = total - shown
+    result = "{" & parts.join(", ")
+    if omitted > 0:
+      if parts.len > 0: result.add ", "
+      result.add "... (" & $omitted & " more)"
+    result.add "}"
+  of nkTupleConstr, nkPar:
+    let total = n.len
+    let limit = min(total, max(maxItems, 0))
+    var parts: seq[string] = @[]
+    var used = 1
+    var shown = 0
+    for i in 0 ..< limit:
+      let ch = n[i]
+      let remBudget = max(maxChars - used - 24, 24)
+      var itemStr: string
+      if ch.kind == nkExprColonExpr and ch.len == 2:
+        let fieldName = if ch[0].kind == nkSym: ch[0].sym.name.s else: renderTree(ch[0])
+        let fieldType =
+          if effType != nil and effType.kind == tyTuple and i < effType.len: effType[i]
+          else: ch[1].typ
+        itemStr = fieldName & ": " & formatValueAux(ch[1], fieldType, maxItems, remBudget, depth + 1)
+      else:
+        let fieldType =
+          if effType != nil and effType.kind == tyTuple and i < effType.len: effType[i]
+          else: ch.typ
+        let valStr = formatValueAux(ch, fieldType, maxItems, remBudget, depth + 1)
+        if effType != nil and effType.kind == tyTuple and effType.n != nil and
+            i < effType.n.len and effType.n[i].kind == nkSym:
+          itemStr = effType.n[i].sym.name.s & ": " & valStr
+        else:
+          itemStr = valStr
+      if shown > 0 and used + 2 + itemStr.len + 24 > maxChars:
+        break
+      parts.add itemStr
+      used += itemStr.len + (if shown > 0: 2 else: 0)
+      inc shown
+    let omitted = total - shown
+    result = "(" & parts.join(", ")
+    if total == 1 and omitted == 0 and (effType == nil or effType.n == nil):
+      result.add ","
+    if omitted > 0:
+      if parts.len > 0: result.add ", "
+      result.add "... (" & $omitted & " more)"
+    result.add ")"
+  of nkObjConstr:
+    let objType =
+      if effType != nil: effType.skipTypes(skipPtrs + abstractInst)
+      else: nil
+    let typeName =
+      if objType != nil and objType.sym != nil: objType.sym.name.s
+      elif effType != nil: typeToString(effType)
+      else: "object"
+    let total = max(n.len - 1, 0)
+    let limit = min(total, max(maxItems, 0))
+    var parts: seq[string] = @[]
+    var used = typeName.len + 2
+    var shown = 0
+    for i in 1 .. limit:
+      let ch = n[i]
+      let remBudget = max(maxChars - used - 24, 24)
+      let itemStr =
+        if ch.kind == nkExprColonExpr and ch.len == 2:
+          let fieldName = if ch[0].kind == nkSym: ch[0].sym.name.s else: renderTree(ch[0])
+          let fieldType = if ch[0].kind == nkSym: ch[0].sym.typ else: ch[1].typ
+          fieldName & ": " & formatValueAux(ch[1], fieldType, maxItems, remBudget, depth + 1)
+        else:
+          formatValueAux(ch, ch.typ, maxItems, remBudget, depth + 1)
+      if shown > 0 and used + 2 + itemStr.len + 24 > maxChars:
+        break
+      parts.add itemStr
+      used += itemStr.len + (if shown > 0: 2 else: 0)
+      inc shown
+    let omitted = total - shown
+    result = typeName & "(" & parts.join(", ")
+    if omitted > 0:
+      if parts.len > 0: result.add ", "
+      result.add "... (" & $omitted & " more)"
+    result.add ")"
+  else:
+    result = renderTree(n)
+
+proc formatValueBudgeted*(n: PNode; t: PType; maxItems = 10; maxChars = 1500): string =
+  ## Formats a VM-materialized `PNode` value cleanly under strict item and
+  ## character budgets so large values never overwhelm an agent context window.
+  result = formatValueAux(n, t, maxItems, maxChars, 0)
+  if maxChars > 0 and result.len > maxChars:
+    if maxChars <= 3:
+      result = result[0 ..< maxChars]
+    else:
+      const suffix = "... (truncated)"
+      if maxChars > suffix.len + 4:
+        result = result[0 ..< (maxChars - suffix.len)] & suffix
+      else:
+        result = result[0 ..< (maxChars - 3)] & "..."
+
+proc destroyReplSession*(s: ReplSession) =
+  ## Releases the underlying VM interpreter, semantic context, and hooks.
+  if s == nil or s.destroyed:
+    return
+  s.destroyed = true
+  let interp = s.interp
+  s.semantic = nil
+  s.effectPolicy = nil
+  s.capture = nil
+  s.interp = nil
+  if interp != nil:
+    destroyInterpreter(interp)

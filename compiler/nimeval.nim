@@ -32,6 +32,26 @@ proc requireInterpreter(i: Interpreter) =
   if i == nil or i.graph == nil:
     raise newException(ValueError, "interpreter has been destroyed or is nil")
 
+proc getGraph*(i: Interpreter): ModuleGraph {.inline.} =
+  ## Returns the interpreter's underlying `ModuleGraph`.
+  requireInterpreter(i)
+  result = i.graph
+
+proc getMainModule*(i: Interpreter): PSym {.inline.} =
+  ## Returns the interpreter's main module symbol.
+  requireInterpreter(i)
+  result = i.mainModule
+
+proc getIdgen*(i: Interpreter): IdGenerator {.inline.} =
+  ## Returns the interpreter's `IdGenerator`.
+  requireInterpreter(i)
+  result = i.idgen
+
+proc getScriptName*(i: Interpreter): string {.inline.} =
+  ## Returns the interpreter's script name.
+  requireInterpreter(i)
+  result = i.scriptName
+
 template withActiveInterpreter(i: Interpreter; body: untyped) =
   requireInterpreter(i)
   inc i.activeCalls

@@ -1,0 +1,657 @@
+discard """
+  output: "nimrepl passed"
+  joinable: false
+  matrix: "--mm:orc; --mm:refc"
+"""
+
+import ../../compiler/[ast, lineinfos, nimeval, nimrepl, pathutils, sempass2, vm, vmdef, vmmem]
+import std/[os, strutils, tables]
+
+let stdlib = findNimStdLibCompileTime()
+let searchPaths = [stdlib, stdlib / "pure", stdlib / "core"]
+
+proc newTestSession(name = "repl_session.nim",
+                    policy: EffectPolicy = nil): ReplSession =
+  createReplSession(
+    scriptName = name,
+    searchPaths = searchPaths,
+    defines = @[("noSignalHandler", "true")],
+    effectPolicy = policy
+  )
+
+# =============================================================================
+# 1. Multi-turn state: var, let, const, type, proc, template, macro, import
+# =============================================================================
+block multiTurnState:
+  let s = newTestSession("multi_turn.nim")
+  defer: s.destroyReplSession()
+
+  var r = s.evalChunk("""
+import std/strutils
+var counter = 10
+let base = 5
+const factor = 2
+type Pair = object
+  a: int
+  b: string
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert not r.hasValue
+
+  r = s.evalChunk("""
+proc bump(delta: int): int =
+  counter += delta
+  counter * factor + base
+
+template twice(body: untyped): untyped =
+  body
+  body
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert not r.hasValue
+
+  r = s.evalChunk("""
+import std/macros
+macro makeAdder(name: untyped; amount: static int): untyped =
+  quote do:
+    proc `name`(v: int): int = v + `amount`
+makeAdder(addSeven, 7)
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+
+  r = s.evalChunk("""
+twice:
+  inc counter
+Pair(a: bump(3) + addSeven(1), b: "ok".toUpperAscii)
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue
+  doAssert r.valueTypeStr == "Pair"
+  let formatted = formatValueBudgeted(r.valueNode, r.valueType)
+  # counter: 10 -> +2 (twice inc) = 12 -> +3 (bump) = 15; bump = 15*2+5 = 35; addSeven(1) = 8; total = 43
+  doAssert formatted == """Pair(a: 43, b: "OK")""", "got: " & formatted
+
+# =============================================================================
+# 2. Multi-statement chunk with trailing auto-captured expression
+#    (overloads, generics, if-expr, void call, explicit discard, empty chunk)
+# =============================================================================
+block trailingExpressions:
+  let s = newTestSession("trailing_expr.nim")
+  defer: s.destroyReplSession()
+
+  var r = s.evalChunk("""
+var acc = 1
+proc combine(x: int): int = acc + x
+proc combine(x: string): string = x & ":" & $acc
+proc id[T](x: T): T = x
+proc bumpVoid() = inc acc
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+
+  # Multi-statement with overloaded + generic trailing expression
+  r = s.evalChunk("""
+inc acc
+id(combine(40))
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue
+  doAssert r.valueNode.intVal == 42
+  doAssert r.valueTypeStr == "int"
+
+  r = s.evalChunk("""combine("val")""")
+  doAssert r.status == tsOk
+  doAssert r.hasValue
+  doAssert r.valueNode.strVal == "val:2"
+  doAssert r.valueTypeStr == "string"
+
+  # if-expression as trailing value
+  r = s.evalChunk("""
+let flag = acc == 2
+if flag: "yes" else: "no"
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue
+  doAssert r.valueNode.strVal == "yes"
+
+  # if-statement without else (void statement, not value)
+  r = s.evalChunk("""
+if acc == 2:
+  inc acc
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert not r.hasValue
+
+  # void call as trailing expression
+  r = s.evalChunk("bumpVoid()")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert not r.hasValue
+
+  r = s.evalChunk("acc")
+  doAssert r.status == tsOk
+  doAssert r.hasValue and r.valueNode.intVal == 4
+
+  # explicit discard produces no value
+  r = s.evalChunk("discard combine(100)")
+  doAssert r.status == tsOk
+  doAssert not r.hasValue
+
+  # comments-only / empty chunk
+  r = s.evalChunk("# just a comment\n")
+  doAssert r.status == tsOk
+  doAssert not r.hasValue
+
+# =============================================================================
+# 3. Top-level shadowing (variables + closures + self-ref + proc redefinition)
+# =============================================================================
+block topLevelShadowing:
+  let s = newTestSession("shadowing.nim")
+  defer: s.destroyReplSession()
+
+  var r = s.evalChunk("""
+let x = 10
+proc getOld(): int = x
+proc compute(a: int): int = a + 1
+proc compute(a: string): string = a & "!"
+proc callOldCompute(): int = compute(5)
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+
+  # Shadow `x` with a completely different type
+  r = s.evalChunk("""let x = "hello"""")
+  doAssert r.status == tsOk, $r.diagnostics
+
+  r = s.evalChunk("x")
+  doAssert r.status == tsOk and r.hasValue and r.valueNode.strVal == "hello"
+
+  # Old proc still closes over the original `x` global (10)
+  r = s.evalChunk("getOld()")
+  doAssert r.status == tsOk and r.hasValue and r.valueNode.intVal == 10
+
+  # Self-referencing shadow (`let y = 3` -> `let y = y * 4`)
+  r = s.evalChunk("let y = 3")
+  doAssert r.status == tsOk
+  r = s.evalChunk("let y = y * 4\ny")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue and r.valueNode.intVal == 12
+
+  # Redefining `proc compute(a: int): int` in a later turn AND calling it in same turn
+  r = s.evalChunk("""
+proc compute(a: int): int = a * 10
+compute(5)
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue and r.valueNode.intVal == 50
+
+  # Subsequent turn still resolves to new `compute(int)`, keeps `compute(string)`,
+  # and `callOldCompute()` still invokes the original `compute(int)`.
+  r = s.evalChunk("compute(7)")
+  doAssert r.status == tsOk and r.hasValue and r.valueNode.intVal == 70
+
+  r = s.evalChunk("""compute("hi")""")
+  doAssert r.status == tsOk and r.hasValue and r.valueNode.strVal == "hi!"
+
+  r = s.evalChunk("callOldCompute()")
+  doAssert r.status == tsOk and r.hasValue and r.valueNode.intVal == 6
+
+  # Within-turn duplicate definition must still be a compile error!
+  r = s.evalChunk("""
+let dup = 1
+let dup = 2
+""")
+  doAssert r.status == tsCompileError
+
+# =============================================================================
+# 4. Atomic compile-error rollback (no side effects executed, no leaked symbols)
+# =============================================================================
+block compileErrorRollback:
+  let s = newTestSession("rollback.nim")
+  defer: s.destroyReplSession()
+
+  var r = s.evalChunk("var hits = 0")
+  doAssert r.status == tsOk
+
+  # Chunk with side effect + new var + import before a semantic error
+  r = s.evalChunk("""
+import std/sequtils
+inc hits
+var leaked = 99
+doesNotExist()
+""")
+  doAssert r.status == tsCompileError
+  doAssert r.diagnostics.len > 0
+  var sawError = false
+  for d in r.diagnostics:
+    if d.severity == Severity.Error:
+      sawError = true
+  doAssert sawError
+
+  # Side effect did NOT execute
+  r = s.evalChunk("hits")
+  doAssert r.status == tsOk and r.hasValue and r.valueNode.intVal == 0
+
+  # `leaked` is NOT visible in the next turn
+  r = s.evalChunk("leaked")
+  doAssert r.status == tsCompileError
+
+  # `doesNotExist` did not leave a stale error symbol in moduleScope; defining it works!
+  r = s.evalChunk("""
+proc doesNotExist(): int = 123
+doesNotExist()
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue and r.valueNode.intVal == 123
+
+  # Syntax error also rolls back cleanly without corrupting the session
+  r = s.evalChunk("let broken = [1, 2,")
+  doAssert r.status == tsCompileError
+  r = s.evalChunk("hits + 5")
+  doAssert r.status == tsOk and r.hasValue and r.valueNode.intVal == 5
+
+# =============================================================================
+# 5. Static effect gating via `trackStmtEffects` (direct + transitive + rollback)
+# =============================================================================
+block staticEffectGating:
+  var readCalls = 0
+  var writeCalls = 0
+
+  let s = newTestSession("effect_gate.nim")
+  defer: s.destroyReplSession()
+
+  let mainMod = s.interp.getMainModule()
+  let pkgName = mainMod.owner.name.s
+  let modName = mainMod.name.s
+
+  s.implementRoutine(pkgName, modName, "readFs", proc (a: VmArgs) {.gcsafe.} =
+    {.cast(gcsafe).}:
+      inc readCalls
+      let path = getString(a, 0)
+      setResult(a, "contents:" & path)
+  )
+  s.implementRoutine(pkgName, modName, "writeFs", proc (a: VmArgs) {.gcsafe.} =
+    {.cast(gcsafe).}:
+      inc writeCalls
+  )
+
+  # Define effect types, tagged host callbacks, and transitive helper procs.
+  # Defining procs must NOT trigger WriteFsEffect because they are not called yet.
+  var r = s.evalChunk("""
+type
+  ReadFsEffect = object of RootEffect
+  WriteFsEffect = object of RootEffect
+
+proc readFs(path: string): string {.tags: [ReadFsEffect].} =
+  discard
+
+proc writeFs(path, data: string) {.tags: [WriteFsEffect].} =
+  discard
+
+proc helperRead(p: string): string =
+  readFs(p)
+
+proc deepWrite(p, d: string) =
+  writeFs(p, d)
+
+proc helperWrite(p: string) =
+  let cur = helperRead(p)
+  deepWrite(p, cur & "!")
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.effects.tags.len == 0, "proc definitions should have no runtime tags: " & $r.effects.tags
+
+  # Install read-only policy: block any turn whose inferred tags include WriteFsEffect.
+  s.setEffectPolicy(proc (effects: TurnEffects; checkedAst: PNode): bool {.gcsafe.} =
+    "WriteFsEffect" notin effects.tags
+  )
+
+  # Direct read passes and infers ReadFsEffect
+  r = s.evalChunk("""readFs("/tmp/a.txt")""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue and r.valueNode.strVal == "contents:/tmp/a.txt"
+  doAssert "ReadFsEffect" in r.effects.tags
+  doAssert "WriteFsEffect" notin r.effects.tags
+  doAssert readCalls == 1
+  doAssert writeCalls == 0
+
+  # Transitive read through helper proc passes and infers ReadFsEffect
+  r = s.evalChunk("""helperRead("/tmp/b.txt")""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue and r.valueNode.strVal == "contents:/tmp/b.txt"
+  doAssert "ReadFsEffect" in r.effects.tags
+  doAssert readCalls == 2
+  doAssert writeCalls == 0
+
+  # Direct write is blocked BEFORE execution; prior side effect and var do NOT leak
+  r = s.evalChunk("""
+var blockedVar = 777
+discard readFs("/tmp/should_not_run.txt")
+writeFs("/tmp/out.txt", "boom")
+""")
+  doAssert r.status == tsPolicyBlocked
+  doAssert "WriteFsEffect" in r.effects.tags
+  doAssert "ReadFsEffect" in r.effects.tags
+  doAssert readCalls == 2, "readFs before blocked writeFs must not have executed"
+  doAssert writeCalls == 0, "blocked writeFs must not have executed"
+
+  # Verify blockedVar was rolled back
+  r = s.evalChunk("blockedVar")
+  doAssert r.status == tsCompileError
+
+  # Transitive write through 2 levels of helper procs is ALSO blocked!
+  r = s.evalChunk("""
+var blockedTransitive = 888
+helperWrite("/tmp/c.txt")
+""")
+  doAssert r.status == tsPolicyBlocked
+  doAssert "WriteFsEffect" in r.effects.tags
+  doAssert "ReadFsEffect" in r.effects.tags
+  doAssert readCalls == 2
+  doAssert writeCalls == 0
+
+  r = s.evalChunk("blockedTransitive")
+  doAssert r.status == tsCompileError
+
+  # Verify raises & canRaiseDefect tracking
+  r = s.evalChunk("""
+proc mayFail(flag: bool): int =
+  if flag: raise newException(ValueError, "bad")
+  result = 7
+mayFail(false)
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue and r.valueNode.intVal == 7
+  doAssert "ValueError" in r.effects.raises
+  doAssert r.effects.canRaiseDefect
+
+# =============================================================================
+# 6. Runtime exception recovery (unhandled ValueError -> tsRuntimeError, session intact)
+# =============================================================================
+block runtimeRecovery:
+  let s = newTestSession("runtime_recovery.nim")
+  defer: s.destroyReplSession()
+
+  var r = s.evalChunk("""
+var preserved = 42
+proc explode(msg: string): int =
+  echo "about to explode"
+  raise newException(ValueError, msg)
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+
+  r = s.evalChunk("""explode("kaboom")""")
+  doAssert r.status == tsRuntimeError
+  doAssert not r.hasValue
+  doAssert r.stdoutBuf == "about to explode\n", "unexpected stdoutBuf: " & repr(r.stdoutBuf)
+  var sawKaboom = false
+  for d in r.diagnostics:
+    if d.severity == Severity.Error and "kaboom" in d.msg and "ValueError" in d.msg:
+      sawKaboom = true
+  doAssert sawKaboom, "expected ValueError diagnostic, got: " & $r.diagnostics
+
+  # Session remains completely usable and prior globals are intact
+  r = s.evalChunk("""
+preserved += 8
+preserved
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue and r.valueNode.intVal == 50
+
+  # Also test runtime exception inside prefix statement
+  r = s.evalChunk("""
+raise newException(ValueError, "prefix boom")
+preserved = 999
+""")
+  doAssert r.status == tsRuntimeError
+  r = s.evalChunk("preserved")
+  doAssert r.status == tsOk and r.hasValue and r.valueNode.intVal == 50
+
+# =============================================================================
+# 7. stdoutBuf capture, listBindings, formatValueBudgeted, destroyReplSession
+# =============================================================================
+block introspectionAndCleanup:
+  let s = newTestSession("introspect.nim")
+  let vmCtx = PCtx(s.interp.getGraph().vm)
+
+  var r = s.evalChunk("""
+echo "line 1"
+echo "line ", 2
+let alpha = 10
+var beta = @[1, 2, 3]
+type Widget = object
+  id: int
+  label: string
+proc makeWidget(i: int): Widget = Widget(id: i, label: "w" & $i)
+template idTpl(x: untyped): untyped = x
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.stdoutBuf == "line 1\nline 2\n", "got stdoutBuf: " & repr(r.stdoutBuf)
+  doAssert r.vmHeapBytes > 0
+
+  # Shadow alpha with string; listBindings must show ONLY newest binding for alpha
+  r = s.evalChunk("""let alpha = "newest"""")
+  doAssert r.status == tsOk
+
+  let bindings = s.listBindings()
+  var alphaEntries: seq[tuple[name, kind, typ: string]] = @[]
+  var names: seq[string] = @[]
+  for b in bindings:
+    names.add b.name
+    if b.name == "alpha":
+      alphaEntries.add b
+  doAssert alphaEntries.len == 1, "expected 1 shadowed entry for alpha, got: " & $alphaEntries
+  doAssert alphaEntries[0].kind == "let" and alphaEntries[0].typ == "string"
+  doAssert "beta" in names
+  doAssert "Widget" in names
+  doAssert "makeWidget" in names
+  doAssert "idTpl" in names
+
+  # Budgeted formatting: huge seq truncation
+  r = s.evalChunk("""
+var big: seq[int] = @[]
+for i in 0 ..< 100: big.add i
+big
+""")
+  doAssert r.status == tsOk and r.hasValue
+  let fmtSeq = formatValueBudgeted(r.valueNode, r.valueType, maxItems = 5, maxChars = 200)
+  doAssert fmtSeq.startsWith("@[0, 1, 2, 3, 4, ... (95 more)]"), "got: " & fmtSeq
+  doAssert "len=100" in fmtSeq
+  doAssert fmtSeq.len <= 200
+
+  # Budgeted formatting: huge string truncation
+  r = s.evalChunk("""
+var sLong = newString(5000)
+for i in 0 ..< sLong.len: sLong[i] = 'x'
+sLong
+""")
+  doAssert r.status == tsOk and r.hasValue
+  let fmtStr = formatValueBudgeted(r.valueNode, r.valueType, maxItems = 10, maxChars = 120)
+  doAssert fmtStr.len <= 120, "fmtStr exceeded maxChars: " & $fmtStr.len
+  doAssert "more chars" in fmtStr or "truncated" in fmtStr, "got: " & fmtStr
+
+  # Budgeted formatting: tuple & object
+  r = s.evalChunk("""(1, true, 'a', makeWidget(7))""")
+  doAssert r.status == tsOk and r.hasValue
+  let fmtTup = formatValueBudgeted(r.valueNode, r.valueType)
+  doAssert fmtTup == """(1, true, 'a', Widget(id: 7, label: "w7"))""", "got: " & fmtTup
+
+  # Destroy releases all VM memory (0 leaked bytes) and rejects post-destroy calls
+  s.destroyReplSession()
+  doAssert vmCtx.mem.bytesInUse == 0, "VM leaked bytes: " & $vmCtx.mem.bytesInUse
+  # Idempotent second destroy
+  s.destroyReplSession()
+  var rejected = false
+  try:
+    discard s.evalChunk("1 + 1")
+  except ValueError:
+    rejected = true
+  doAssert rejected
+
+# =============================================================================
+# 8. Extended edge cases: import rollback, template/type/kind shadowing,
+#    loop-limit recovery, heap/stack stability, direct trackStmtEffects,
+#    and SourceProvider virtual imports
+# =============================================================================
+block extendedEdgeCases:
+  # 8a. Import rollback on compile error & re-import in subsequent turn
+  block importRollback:
+    let s = newTestSession("import_rollback.nim")
+    defer: s.destroyReplSession()
+
+    var r = s.evalChunk("""
+import std/sequtils
+let bad = nonexistentSymbol
+""")
+    doAssert r.status == tsCompileError
+
+    # `mapIt` from rolled-back `std/sequtils` must NOT be visible
+    r = s.evalChunk("@[1, 2, 3].mapIt(it * 2)")
+    doAssert r.status == tsCompileError
+
+    # Re-importing `std/sequtils` in a clean turn works
+    r = s.evalChunk("""
+import std/sequtils
+@[1, 2, 3].mapIt(it * 2)
+""")
+    doAssert r.status == tsOk, $r.diagnostics
+    doAssert r.hasValue
+    doAssert formatValueBudgeted(r.valueNode, r.valueType) == "@[2, 4, 6]"
+
+  # 8b. Template shadowing, type shadowing, and proc <-> let kind shadowing
+  block kindAndTemplateShadowing:
+    let s = newTestSession("kind_shadow.nim")
+    defer: s.destroyReplSession()
+
+    var r = s.evalChunk("""
+template op(x: int): int = x + 1
+type Box = object
+  v: int
+proc makeOldBox(): Box = Box(v: 9)
+proc fn(): int = 1
+""")
+    doAssert r.status == tsOk, $r.diagnostics
+
+    # Redefine template `op`, type `Box`, and shadow `proc fn` with `let fn`
+    r = s.evalChunk("""
+template op(x: int): int = x * 100
+type Box = object
+  label: string
+let fn = 99
+(op(3), Box(label: "new"), fn, makeOldBox())
+""")
+    doAssert r.status == tsOk, $r.diagnostics
+    doAssert r.hasValue
+    doAssert formatValueBudgeted(r.valueNode, r.valueType) ==
+      """(300, Box(label: "new"), 99, Box(v: 9))"""
+
+    # Shadow `let fn` back with a `proc fn`
+    r = s.evalChunk("""
+proc fn(): int = 2
+fn()
+""")
+    doAssert r.status == tsOk, $r.diagnostics
+    doAssert r.hasValue and r.valueNode.intVal == 2
+
+  # 8c. Infinite loop protection recovery & repeated eval heap/stack stability
+  block loopLimitAndMemoryStability:
+    let s = newTestSession("mem_stability.nim")
+    defer: s.destroyReplSession()
+
+    let graph = s.interp.getGraph()
+    let vmCtx = PCtx(graph.vm)
+    var r = s.evalChunk("""
+var steady = 7
+proc managed(): string =
+  result = newString(8192)
+  result[0] = 'a'
+  result[^1] = 'z'
+""")
+    doAssert r.status == tsOk, $r.diagnostics
+
+    # Warm up once
+    r = s.evalChunk("managed()")
+    doAssert r.status == tsOk and r.hasValue and r.valueNode.strVal.len == 8192
+
+    let heapBefore = r.vmHeapBytes
+    let stackBefore = vmCtx.mem.stackMark()
+    for i in 0 ..< 32:
+      r = s.evalChunk("managed()")
+      doAssert r.status == tsOk and r.hasValue and r.valueNode.strVal.len == 8192
+      doAssert r.vmHeapBytes == heapBefore, "heap grew at iter " & $i
+      doAssert vmCtx.mem.stackMark() == stackBefore
+
+    # Trigger loop iteration limit -> tsRuntimeError, then verify clean recovery
+    graph.config.maxLoopIterationsVM = 100
+    r = s.evalChunk("while true: discard")
+    doAssert r.status == tsRuntimeError
+    r = s.evalChunk("steady + 1")
+    doAssert r.status == tsOk and r.hasValue and r.valueNode.intVal == 8
+
+  # 8d. Scalar/enum/set/float/array/nil formatting in formatValueBudgeted
+  block formatCoverage:
+    let s = newTestSession("format_cov.nim")
+    defer: s.destroyReplSession()
+
+    var r = s.evalChunk("""
+type Color = enum
+  cRed, cGreen, cBlue
+type Node = ref object
+  val: int
+(cGreen, {cRed, cBlue}, 3.5, [10, 20, 30], Node(nil))
+""")
+    doAssert r.status == tsOk, $r.diagnostics
+    doAssert r.hasValue
+    let formatted = formatValueBudgeted(r.valueNode, r.valueType)
+    doAssert formatted == "(cGreen, {cRed, cBlue}, 3.5, [10, 20, 30], nil)", "got: " & formatted
+
+  # 8e. Direct trackStmtEffects check on declaration kinds
+  block directTrackStmtEffects:
+    let s = newTestSession("track_direct.nim")
+    defer: s.destroyReplSession()
+    let graph = s.interp.getGraph()
+    let mainMod = s.interp.getMainModule()
+    let declNode = newNodeI(nkProcDef, unknownLineInfo)
+    let (eff, canDefect) = trackStmtEffects(s.semantic, mainMod, declNode, isTopLevel = true)
+    doAssert eff == nil and not canDefect
+    let (nilEff, nilDefect) = trackStmtEffects(s.semantic, mainMod, nil, isTopLevel = true)
+    doAssert nilEff == nil and not nilDefect
+
+  # 8f. SourceProvider integration (virtual module import)
+  block sourceProviderRepl:
+    let root = getTempDir() / "nimrepl_virtual_sources"
+    let vlib = root / "lib"
+    let vapp = root / "app"
+    let vmain = vapp / "session.nim"
+    let vmod = vapp / "vhelper.nim"
+    var files = initTable[string, string]()
+    for path in walkDirRec(stdlib):
+      if path.endsWith(".nim"):
+        files[normalizedPath(vlib / relativePath(path, stdlib))] = readFile(path)
+    files[normalizedPath(vmod)] = "proc triple*(x: int): int = x * 3\n"
+
+    let provider = SourceProvider(
+      exists: proc (path: AbsoluteFile): bool {.gcsafe.} =
+        {.cast(gcsafe).}: files.hasKey(normalizedPath(path.string)),
+      read: proc (path: AbsoluteFile): string {.gcsafe.} =
+        {.cast(gcsafe).}:
+          let k = normalizedPath(path.string)
+          if not files.hasKey(k): raise newException(IOError, "missing: " & k)
+          files[k],
+      canonicalize: proc (path: AbsoluteFile): AbsoluteFile {.gcsafe.} =
+        doAssert not path.isEmpty
+        AbsoluteFile(normalizedPath(path.string))
+    )
+    let s = createReplSession(
+      scriptName = vmain,
+      searchPaths = [vlib, vlib / "pure", vlib / "core"],
+      defines = @[("noSignalHandler", "true")],
+      sourceProvider = provider
+    )
+    defer: s.destroyReplSession()
+
+    var r = s.evalChunk("""
+import ./vhelper
+triple(14)
+""")
+    doAssert r.status == tsOk, $r.diagnostics
+    doAssert r.hasValue and r.valueNode.intVal == 42
+
+echo "nimrepl passed"

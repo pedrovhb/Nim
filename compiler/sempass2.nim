@@ -2130,14 +2130,18 @@ proc trackProc*(c: PContext; s: PSym, body: PNode) =
   if strictNotNil in c.features and s.kind in {skProc, skFunc, skMethod, skConverter}:
     checkNil(s, body, g.config, c.idgen)
 
-proc trackStmt*(c: PContext; module: PSym; n: PNode, isTopLevel: bool) =
+proc trackStmtEffects*(c: PContext; module: PSym; n: PNode;
+                       isTopLevel: bool): tuple[effects: PNode, canRaiseDefect: bool] =
+  if n == nil:
+    return (nil, false)
   case n.kind
   of {nkPragma, nkMacroDef, nkTemplateDef, nkProcDef, nkFuncDef,
                 nkConverterDef, nkMethodDef, nkIteratorDef}:
-    discard
+    result = (nil, false)
   of nkTypeSection:
     if isTopLevel:
       collectObjectTree(c.graph, n)
+    result = (nil, false)
   else:
     let g = c.graph
     var effects = newNodeI(nkEffectList, n.info)
@@ -2146,3 +2150,7 @@ proc trackStmt*(c: PContext; module: PSym; n: PNode, isTopLevel: bool) =
     track(t, n)
     when defined(drnim):
       if c.graph.strongSemCheck != nil: c.graph.strongSemCheck(c.graph, module, n)
+    result = (effects, t.canRaiseDefect)
+
+proc trackStmt*(c: PContext; module: PSym; n: PNode, isTopLevel: bool) =
+  discard trackStmtEffects(c, module, n, isTopLevel)
