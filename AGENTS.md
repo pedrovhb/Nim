@@ -24,6 +24,8 @@ Keep research, tooling, and integration bookkeeping in separate commits. Never
 combine unrelated corrections merely because they touch the same subsystem.
 
 Read `FORK.md` and the relevant existing investigation before changing behavior.
+Before making architectural or API design decisions in Nim—not only when modifying the compiler—consult [`doc/patterns/README.md`](doc/patterns/README.md) (open `typeBoundOps` dispatch, monotonic value contexts, modulo-`Defect` linear types, and cross-target C/VM/JS verification).
+When a recurring, non-obvious design pattern emerges from work on this fork, distill it into `doc/patterns/` rather than leaving it buried in chat or a single downstream library.
 Retain source/compiler provenance; distinguish pristine-upstream failures from
 patched results. Prefer Nim/NimScript for reusable project tooling. Keep generated
 products in ignored build directories. Use the repository's test conventions.

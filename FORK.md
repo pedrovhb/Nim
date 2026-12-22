@@ -58,6 +58,12 @@ precise repair, executed validation, and remaining limitations. Documentation
 corrections likewise remain separate by subject. Bookkeeping and lab integration
 commits do not mix in compiler behavior changes.
 
+Evergreen architectural guidance for writing libraries and APIs on this fork
+lives in [`doc/patterns/`](doc/patterns/README.md) (adjacent to Nim's manual,
+keeping upstream `doc/*.md` files untouched). Unlike `pedro_notes/`, which
+records historical compiler defects and validation receipts, `doc/patterns/`
+captures reusable design patterns with verified C/VM/JS examples.
+
 The original November 10 research is preserved under
 [`pedro_notes/`](pedro_notes/README.md), including its reproducers and raw results.
 Those reports describe their stated historical baselines. The original fix
