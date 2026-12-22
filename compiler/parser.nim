@@ -2117,7 +2117,7 @@ proc parseEnum(p: var Parser): PNode =
         rawSkipComment(p, symPragma)
     result.add(symPragma)
     if p.tok.indent >= 0 and p.tok.indent <= p.currInd or
-        p.tok.tokType == tkEof:
+        p.tok.tokType in {tkEof, tkSemiColon}:
       break
   if not result.has2Sons:
     parMessage(p, errIdentifierExpected, p.tok)
@@ -2551,7 +2551,7 @@ proc parseStmt(p: var Parser): PNode =
       while true:
         if p.tok.indent == p.currInd:
           discard
-        elif p.tok.tokType == tkSemiColon:
+        elif p.tok.tokType == tkSemiColon and p.tok.indent < 0:
           getTok(p)
           if p.tok.indent < 0 or p.tok.indent == p.currInd: discard
           else: break
@@ -2596,7 +2596,7 @@ proc parseStmt(p: var Parser): PNode =
           let err = not p.hasProgress
           if a.kind == nkEmpty: parMessage(p, errExprExpected, p.tok)
           result.add(a)
-          if p.tok.tokType != tkSemiColon: break
+          if p.tok.tokType != tkSemiColon or p.tok.indent >= 0: break
           getTok(p)
           if err and p.tok.tokType == tkEof: break
   setEndInfo()
