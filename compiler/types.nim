@@ -1421,7 +1421,7 @@ proc compatibleEffects*(formal, actual: PType): EffectsCompat =
 
     let sn = spec[forbiddenEffects]
     if not isNil(sn) and sn.kind != nkArgList:
-      if 0 == real.len:
+      if 0 == real.len or real[tagEffects].isNil:
         return efTagsUnknown
       elif hasIncompatibleEffect(sn, real[tagEffects]):
         return efTagsIllegal

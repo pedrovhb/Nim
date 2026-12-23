@@ -297,6 +297,9 @@ block: # raises, noSideEffect, func, gcsafe, tags, forbids
     doAssert PureProc is PureFunc
     doAssert NoRaise is RaisesValOnly
     doAssert RaisesValOnly isnot NoRaise
+    doAssert ForbidsTagB is AnyAct
+    doAssert AnyAct isnot ForbidsTagB
+    doAssert NoRaise isnot ForbidsTagB
 
   proc pick(x: AnyAct): string = "any"
   proc pick(x: NoRaise): string = "noraise"
