@@ -415,6 +415,19 @@ runtime and compile-time `VmMemLimitError` -> `tsMemoryLimit`, host `Defect` ->
 validated cleanly on `--os:wasi` using `-d:wasiStackSize:4194304` with zero raw
 `--passL` flags. The `.forbids` unknown-tags fix (`69f7f1e01`) was verified with a fresh 2-stage rebuild (`bin/nim-local`) across Testament `effects` (58/58 C) and `concepts` (60/60 C/C++, 1 declared skip).
 
+Cooperative VM step budgets, session symbol introspection, and embedded
+interpreter cleanup (`abcd31feb`, `b115d8026`, and `41500881d`) added per-turn
+cooperative instruction limits (`maxSteps` / `VmStepLimitError` /
+`TurnStatus.tsStepLimit` / `stepsExecuted` with honest non-poisoning unwind),
+built-in session introspection (`ReplSymbolInfo`, `listSymbols`,
+`inspectSymbol` with bounded formatting and effect summaries), and suppression
+of CLI `hintProcessing` progress dots inside `nimeval.createInterpreter`.
+Verified via a fresh 2-stage self-hosted release rebuild (`bin/nim-local`) and
+Testament across `tnimrepl.nim` (2/2: `--mm:orc`, `--mm:refc`),
+`tvm_step_limit.nim` (2/2: `--mm:orc`, `--mm:refc`),
+`tvmmem_wasm32_and_limits.nim` (4/4), `tcompilerapi.nim` (1/1), and
+`twasi_target.nim` (1/1).
+
 ## Runtime lab
 
 The maintained-fork workflow is:
