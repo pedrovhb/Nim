@@ -33,12 +33,13 @@ export
   lineinfos.Severity,
   vmdef.VmArgs,
   vm.getString, vm.getInt, vm.getFloat, vm.getBool, vm.getNode,
-  vm.setResult
+  vm.setResult,
+  vmmem.VmMemLimitError, vmmem.VmStepLimitError
 
 type
   TurnStatus* = enum
     tsOk, tsCompileError, tsPolicyBlocked, tsRuntimeError,
-    tsMemoryLimit, tsInternalError
+    tsMemoryLimit, tsStepLimit, tsInternalError
 
   ReplDiagnostic* = object
     severity*: Severity
@@ -61,6 +62,7 @@ type
     diagnostics*: seq[ReplDiagnostic]
     effects*: TurnEffects
     vmHeapBytes*: int
+    stepsExecuted*: int64
 
   EffectPolicy* = proc (effects: TurnEffects; checkedAst: PNode): bool {.closure, gcsafe.}
 
@@ -86,6 +88,7 @@ type
     registerOps: bool
     sourceProvider: SourceProvider
     maxHeapBytes: int
+    maxStepsVal: int64
     pureOpsRegistered: bool
     routines: seq[RegisteredRoutine]
     destroyed: bool
@@ -515,6 +518,8 @@ proc initReplState(s: ReplSession) =
       registerPureVmOps(ctx)
     if s.maxHeapBytes > 0:
       ctx.mem.maxBytesInUse = s.maxHeapBytes
+    if s.maxStepsVal > 0:
+      ctx.maxSteps = s.maxStepsVal
   for r in s.routines:
     nimeval.implementRoutine(interp, r.pkg, r.module, r.name, r.impl)
 
@@ -524,7 +529,8 @@ proc createReplSession*(scriptName: string;
                         defines = @[("nimscript", "true")];
                         registerOps = true;
                         sourceProvider: SourceProvider = nil;
-                        effectPolicy: EffectPolicy = nil): ReplSession =
+                        effectPolicy: EffectPolicy = nil;
+                        maxSteps: int64 = 0): ReplSession =
   result = ReplSession(
     effectPolicy: effectPolicy,
     scriptName: scriptName,
@@ -534,6 +540,7 @@ proc createReplSession*(scriptName: string;
     registerOps: registerOps,
     sourceProvider: sourceProvider,
     maxHeapBytes: 0,
+    maxStepsVal: maxSteps,
     pureOpsRegistered: false,
     routines: @[],
     destroyed: false
@@ -592,6 +599,19 @@ proc setMaxHeapBytes*(s: ReplSession; maxBytes: int) =
   let ctx = PCtx(s.interp.getGraph().vm)
   if ctx != nil:
     ctx.mem.maxBytesInUse = maxBytes
+
+proc setMaxSteps*(s: ReplSession; maxSteps: int64) =
+  ## Sets the per-turn VM instruction step budget (`<= 0` disables the limit).
+  requireSession(s)
+  s.maxStepsVal = maxSteps
+  let ctx = PCtx(s.interp.getGraph().vm)
+  if ctx != nil:
+    ctx.maxSteps = maxSteps
+
+proc maxSteps*(s: ReplSession): int64 =
+  ## Returns the configured per-turn VM instruction step budget.
+  requireSession(s)
+  s.maxStepsVal
 
 proc registerPureOps*(s: ReplSession) =
   ## Registers only host-FS-free, process-free VM ops (for browser WASM hosts
@@ -921,7 +941,12 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
       vmCtx.exceptionInstr = 0
       vmCtx.loopIterations = conf.maxLoopIterationsVM
       vmCtx.callDepth = conf.maxCallDepthVM
+      vmCtx.maxSteps = s.maxStepsVal
       vmCtx.oldErrorCount = conf.errorCounter
+
+  if vmCtx != nil:
+    vmCtx.maxSteps = s.maxStepsVal
+    vmCtx.stepCount = 0
 
   # 1. Parse source chunk (pre-execution: rollback semantic checkpoint on error).
   var parsed: PNode = nil
@@ -933,6 +958,9 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
     parseStatus = tsCompileError
   except VmMemLimitError as e:
     parseStatus = tsMemoryLimit
+    parseErrMsg = e.msg
+  except VmStepLimitError as e:
+    parseStatus = tsStepLimit
     parseErrMsg = e.msg
   except CatchableError as e:
     parseStatus = tsCompileError
@@ -949,7 +977,8 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
     return TurnResult(
       status: st,
       diagnostics: cap.diags,
-      vmHeapBytes: vmCtx.mem.bytesInUse
+      vmHeapBytes: vmCtx.mem.bytesInUse,
+      stepsExecuted: vmCtx.stepCount
     )
 
   let (prefix, tailExpr) = splitPrefixAndTail(parsed)
@@ -957,7 +986,8 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
     return TurnResult(
       status: tsOk,
       diagnostics: cap.diags,
-      vmHeapBytes: vmCtx.mem.bytesInUse
+      vmHeapBytes: vmCtx.mem.bytesInUse,
+      stepsExecuted: vmCtx.stepCount
     )
 
   # 2. Open tentative turn scope at depthLevel 2 (child of committed topLevelScope).
@@ -988,6 +1018,9 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
   except VmMemLimitError as e:
     semStatus = tsMemoryLimit
     semErrMsg = e.msg
+  except VmStepLimitError as e:
+    semStatus = tsStepLimit
+    semErrMsg = e.msg
   except CatchableError as e:
     semStatus = tsCompileError
     semErrMsg = e.msg
@@ -1003,7 +1036,8 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
     return TurnResult(
       status: st,
       diagnostics: cap.diags,
-      vmHeapBytes: vmCtx.mem.bytesInUse
+      vmHeapBytes: vmCtx.mem.bytesInUse,
+      stepsExecuted: vmCtx.stepCount
     )
 
   # 4. Static effect analysis & policy gate BEFORE committing or running VM code.
@@ -1018,6 +1052,9 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
       policyAllowed = s.effectPolicy(effects, checkedAst)
   except VmMemLimitError as e:
     policyStatus = tsMemoryLimit
+    policyErrMsg = e.msg
+  except VmStepLimitError as e:
+    policyStatus = tsStepLimit
     policyErrMsg = e.msg
   except CatchableError as e:
     policyStatus = tsInternalError
@@ -1034,7 +1071,8 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
       status: policyStatus,
       diagnostics: cap.diags,
       effects: effects,
-      vmHeapBytes: vmCtx.mem.bytesInUse
+      vmHeapBytes: vmCtx.mem.bytesInUse,
+      stepsExecuted: vmCtx.stepCount
     )
 
   if not policyAllowed:
@@ -1044,7 +1082,8 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
       status: tsPolicyBlocked,
       diagnostics: cap.diags,
       effects: effects,
-      vmHeapBytes: vmCtx.mem.bytesInUse
+      vmHeapBytes: vmCtx.mem.bytesInUse,
+      stepsExecuted: vmCtx.stepCount
     )
 
   # 5. Commit turn scope into topLevelScope (with shadowing).
@@ -1081,6 +1120,9 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
       valNode = evalExpr(vmCtx, checkedTail)
   except VmMemLimitError as e:
     runtimeStatus = tsMemoryLimit
+    runtimeErrMsg = e.msg
+  except VmStepLimitError as e:
+    runtimeStatus = tsStepLimit
     runtimeErrMsg = e.msg
   except CatchableError as e:
     runtimeStatus = tsRuntimeError
@@ -1125,7 +1167,8 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
       stdoutBuf: outBuf,
       diagnostics: cap.diags,
       effects: effects,
-      vmHeapBytes: vmCtx.mem.bytesInUse
+      vmHeapBytes: vmCtx.mem.bytesInUse,
+      stepsExecuted: vmCtx.stepCount
     )
 
   var outBuf = ""
@@ -1138,7 +1181,8 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
     stdoutBuf: outBuf,
     diagnostics: cap.diags,
     effects: effects,
-    vmHeapBytes: vmCtx.mem.bytesInUse
+    vmHeapBytes: vmCtx.mem.bytesInUse,
+    stepsExecuted: vmCtx.stepCount
   )
 
   if checkedTail != nil and checkedTail.typ != nil and

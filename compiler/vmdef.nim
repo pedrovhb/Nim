@@ -408,6 +408,7 @@ type
     features*: TSandboxFlags
     traceActive*: bool
     loopIterations*, callDepth*: int
+    maxSteps*, stepCount*: int64
     comesFromHeuristic*: TLineInfo # Heuristic for better macro stack traces
     callbacks*: seq[VmCallback]
     callbackIndex*: Table[string, int]

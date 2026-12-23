@@ -50,6 +50,7 @@ type
     rgProcs
 
   VmMemLimitError* = object of CatchableError
+  VmStepLimitError* = object of CatchableError
 
   Region* = object
     start*, size*: Address

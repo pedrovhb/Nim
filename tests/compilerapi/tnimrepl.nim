@@ -861,4 +861,65 @@ import mid
   doAssert r.hasValue
   doAssert formatValueBudgeted(r.valueNode, r.valueType) == "(205, 42)"
 
+# --- 10. Cooperative soft VM step budget (honest non-poisoning tsStepLimit) ---
+block:
+  let sess = createReplSession("repl_steps.nim", [stdLib], maxSteps = 50_000)
+  defer: destroyReplSession(sess)
+
+  doAssert sess.maxSteps == 50_000
+
+  # 10a. Normal turn succeeds and reports positive stepsExecuted
+  var r = sess.evalChunk("""
+var ticks = 0
+ticks = 10
+ticks
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue and r.valueNode.intVal == 10
+  doAssert r.stepsExecuted > 0 and r.stepsExecuted <= 50_000
+
+  # 10b. Infinite loop hits tsStepLimit without poisoning or rolling back `ticks`
+  r = sess.evalChunk("""
+while true:
+  inc ticks
+""")
+  doAssert r.status == tsStepLimit, "expected tsStepLimit, got: " & $r.status
+  doAssert r.stepsExecuted > 50_000
+  doAssert r.diagnostics.len > 0
+
+  # 10c. Next turn inspects live mutated `ticks` (> 10) and continues normally
+  r = sess.evalChunk("ticks")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue and r.valueNode.intVal > 10,
+    "expected ticks > 10 after partial execution, got: " & $r.valueNode.intVal
+  let afterLimit = r.valueNode.intVal
+
+  # 10d. Compile-time infinite loop (`static:`) hits tsStepLimit with pre-exec rollback
+  r = sess.evalChunk("""
+let shouldRollback = 999
+static:
+  while true:
+    discard
+""")
+  doAssert r.status == tsStepLimit, "expected compile-time tsStepLimit, got: " & $r.status
+  r = sess.evalChunk("shouldRollback")
+  doAssert r.status == tsCompileError, "shouldRollback must not leak after compile-time step limit"
+  r = sess.evalChunk("ticks")
+  doAssert r.status == tsOk and r.valueNode.intVal == afterLimit
+
+  # 10e. setMaxSteps updates dynamically and reset() preserves maxSteps
+  sess.setMaxSteps(20_000)
+  doAssert sess.maxSteps == 20_000
+  sess.reset()
+  doAssert sess.maxSteps == 20_000
+  r = sess.evalChunk("while true: discard")
+  doAssert r.status == tsStepLimit
+  doAssert r.stepsExecuted > 20_000
+
+  # 10f. Disabling step limit (`maxSteps = 0`) leaves stepsExecuted == 0
+  sess.setMaxSteps(0)
+  r = sess.evalChunk("1 + 2")
+  doAssert r.status == tsOk and r.valueNode.intVal == 3
+  doAssert r.stepsExecuted == 0
+
 echo "nimrepl passed"

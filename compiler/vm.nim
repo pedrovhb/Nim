@@ -819,6 +819,11 @@ proc rawExecute(c: PCtx, start: int, tos: PStackFrame): Address =
     pc = procInfo.pc-1
 
   while true:
+    if c.maxSteps > 0:
+      inc c.stepCount
+      if c.stepCount > c.maxSteps:
+        raise newException(VmStepLimitError,
+          "VM step limit exceeded (" & $c.maxSteps & " steps)")
     let instr = c.code[pc]
     let ra = instr.regA
 
@@ -2378,6 +2383,7 @@ proc runRefDestructor(c: PCtx; p: Address; t: PType; align: int) =
   let savedRetB = c.mem.retainedExcB
   let savedExcInstr = c.exceptionInstr
   let savedCallDepth = c.callDepth
+  let savedStepCount = c.stepCount
   c.currentExceptionA = 0
   c.currentExceptionB = 0
   c.mem.retainedExcA = 0
@@ -2385,6 +2391,10 @@ proc runRefDestructor(c: PCtx; p: Address; t: PType; align: int) =
   try:
     if c.callDepth <= 0:
       c.callDepth = c.config.maxCallDepthVM
+    if c.maxSteps > 0 and c.stepCount > c.maxSteps:
+      # Allow ref destructors during unwind teardown a fresh step allowance
+      # while still bounding runaway destructors.
+      c.stepCount = 0
     let procInfo = compile(c, op)
     let nf = newFrame(c, op, procInfo.frameSlots, 0, nil)
     defer: c.mem.popFrames(nf.mark)
@@ -2411,6 +2421,7 @@ proc runRefDestructor(c: PCtx; p: Address; t: PType; align: int) =
     c.mem.retainedExcB = savedRetB
     c.exceptionInstr = savedExcInstr
     c.callDepth = savedCallDepth
+    c.stepCount = savedStepCount
     discard disposeRef(c.mem, p, align)
 
 proc releaseVmRef(c: PCtx; p: Address) =
