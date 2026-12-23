@@ -15,7 +15,7 @@
 import ropes, platform, condsyms, options, msgs, lineinfos, pathutils, modulepaths
 
 import std/[os, streams, sequtils, times, strtabs, json, jsonutils, sugar, parseutils, algorithm]
-when not (defined(emscripten) or defined(nimNoVmProcesses)):
+when not (defined(emscripten) or defined(wasi) or defined(nimNoVmProcesses)):
   import std/osproc
 
 import std / strutils except addf
@@ -441,7 +441,7 @@ proc addExternalFileToLink*(conf: ConfigRef; filename: AbsoluteFile) =
 
 proc execWithEcho(conf: ConfigRef; cmd: string, msg = hintExecuting): int =
   rawMessage(conf, msg, if msg == hintLinking and not(optListCmd in conf.globalOptions or conf.verbosity > 1): "" else: cmd)
-  when defined(emscripten) or defined(nimNoVmProcesses):
+  when defined(emscripten) or defined(wasi) or defined(nimNoVmProcesses):
     raise newException(OSError, "external process execution is disabled in this build: " & cmd)
   else:
     result = execCmd(cmd)
@@ -486,6 +486,41 @@ proc noAbsolutePaths(conf: ConfigRef): bool {.inline.} =
       {optGenScript, optGenMapping}
   result = conf.globalOptions * options != {}
 
+proc wasiTargetTriple(conf: ConfigRef): string =
+  let custom = conf.symbols.getOrDefault("wasiTarget")
+  if custom.len > 0 and custom != "true":
+    return custom
+  let arch = if conf.target.targetCPU == cpuWasm64: "wasm64" else: "wasm32"
+  let abi =
+    if conf.isDefined("wasiPreview1"):
+      if optThreads in conf.globalOptions or conf.isDefined("wasiThreads"):
+        "wasip1-threads"
+      else:
+        "wasip1"
+    elif conf.isDefined("wasiPreview3"):
+      "wasip3"
+    else:
+      "wasip2"
+  result = arch & "-" & abi
+
+proc wasiReactorMode(conf: ConfigRef): bool {.inline.} =
+  conf.target.targetOS == osWasi and
+    optGenStaticLib notin conf.globalOptions and
+    (optNoMain in conf.globalOptions or
+     optGenDynLib in conf.globalOptions or
+     conf.isDefined("wasiReactor"))
+
+proc resolveCompilerPath(conf: ConfigRef): string =
+  if conf.cCompilerPath.len > 0:
+    return conf.cCompilerPath
+  if conf.target.targetOS == osWasi and conf.cCompiler == ccCLang:
+    let sdkPath = getEnv("WASI_SDK_PATH")
+    if sdkPath.len > 0:
+      let binDir = sdkPath / "bin"
+      if dirExists(binDir):
+        return binDir
+  result = ""
+
 proc targetOptions(conf: ConfigRef): string =
   # Solaris/illumos toolchains can default to 32-bit output on amd64/sparc64.
   # These are target ABI flags, not a temporary bootstrap workaround: keep them
@@ -495,6 +530,18 @@ proc targetOptions(conf: ConfigRef): string =
       conf.target.targetCPU in {cpuAmd64, cpuSparc64} and
       conf.cCompiler in {ccGcc, ccCLang}:
     result = "-m64"
+  elif conf.target.targetOS == osWasi and
+      conf.cCompiler in {ccCLang, ccGcc}:
+    result = "--target=" & wasiTargetTriple(conf)
+    let sysroot = getEnv("WASI_SYSROOT")
+    if sysroot.len > 0:
+      addOpt(result, "--sysroot=" & quoteShell(sysroot))
+    elif conf.cCompilerPath.len == 0:
+      let sdkPath = getEnv("WASI_SDK_PATH")
+      if sdkPath.len > 0 and not dirExists(sdkPath / "bin"):
+        let sdkSysroot = sdkPath / "share" / "wasi-sysroot"
+        if dirExists(sdkSysroot):
+          addOpt(result, "--sysroot=" & quoteShell(sdkSysroot))
   else:
     result = ""
 
@@ -550,6 +597,11 @@ proc vccplatform(conf: ConfigRef): string =
 
 proc getLinkOptions(conf: ConfigRef): string =
   result = targetOptions(conf)
+  if wasiReactorMode(conf) and conf.cCompiler in {ccCLang, ccGcc}:
+    addOpt(result, "-mexec-model=reactor")
+  if conf.target.targetOS == osWasi and conf.cCompiler in {ccCLang, ccGcc} and
+      conf.isDefined("wasiCoreModule"):
+    addOpt(result, "-Wl,--skip-wit-component")
   addOpt(result, conf.linkOptions & " " & conf.linkOptionsCmd & " ")
   for linkedLib in items(conf.cLinkedLibs):
     result.add(CC[conf.cCompiler].linkLibCmd % linkedLib.quoteShell)
@@ -593,7 +645,7 @@ proc ccHasSaneOverflow*(conf: ConfigRef): bool =
     result = false # assume an old or crappy GCC
     var exe = getConfigVar(conf, conf.cCompiler, ".exe")
     if exe.len == 0: exe = CC[conf.cCompiler].compilerExe
-    when defined(emscripten) or defined(nimNoVmProcesses):
+    when defined(emscripten) or defined(wasi) or defined(nimNoVmProcesses):
       discard exe
       result = false
     else:
@@ -644,7 +696,7 @@ proc getCompileCFileCmd*(conf: ConfigRef; cfile: Cfile,
     for includeDir in items(conf.cIncludes):
       includeCmd.add(join([CC[c].includeCmd, includeDir.quoteShell]))
 
-    compilePattern = joinPath(conf.cCompilerPath, exe)
+    compilePattern = joinPath(resolveCompilerPath(conf), exe)
   else:
     compilePattern = exe
 
@@ -760,21 +812,27 @@ proc getLinkCmd(conf: ConfigRef; output: AbsoluteFile,
   if optGenStaticLib in conf.globalOptions:
     if removeStaticFile:
       removeFile output # fixes: bug #16947
-    result = CC[conf.cCompiler].buildLib % ["libfile", quoteShell(output),
-                                            "objfiles", objfiles,
-                                            "vccplatform", vccplatform(conf)]
+    var buildLib = CC[conf.cCompiler].buildLib
+    if not noAbsolutePaths(conf) and conf.target.targetOS == osWasi and
+        buildLib.startsWith("llvm-ar "):
+      let ccPath = resolveCompilerPath(conf)
+      if ccPath.len > 0 and fileExists(ccPath / "llvm-ar"):
+        buildLib = quoteShell(ccPath / "llvm-ar") & buildLib[7..^1]
+    result = buildLib % ["libfile", quoteShell(output),
+                         "objfiles", objfiles,
+                         "vccplatform", vccplatform(conf)]
   else:
     var linkerExe = getConfigVar(conf, conf.cCompiler, ".linkerexe")
     if linkerExe.len == 0: linkerExe = getLinkerExe(conf, conf.cCompiler)
     # bug #6452: We must not use ``quoteShell`` here for ``linkerExe``
     if needsExeExt(conf): linkerExe = addFileExt(linkerExe, "exe")
     if noAbsolutePaths(conf): result = linkerExe
-    else: result = joinPath(conf.cCompilerPath, linkerExe)
+    else: result = joinPath(resolveCompilerPath(conf), linkerExe)
     let buildgui = if optGenGuiApp in conf.globalOptions and conf.target.targetOS == osWindows:
                      CC[conf.cCompiler].buildGui
                    else:
                      ""
-    let builddll = if isDllBuild: CC[conf.cCompiler].buildDll else: ""
+    let builddll = if isDllBuild and conf.target.targetOS != osWasi: CC[conf.cCompiler].buildDll else: ""
     let exefile = quoteShell(output)
 
     when false:
@@ -924,7 +982,7 @@ proc execLinkCmd(conf: ConfigRef; linkCmd: string) =
     execExternalProgram(conf, linkCmd, hintLinking)
 
 proc execCmdsInParallel(conf: ConfigRef; cmds: seq[string]; prettyCb: proc (idx: int)) =
-  when defined(emscripten) or defined(nimNoVmProcesses):
+  when defined(emscripten) or defined(wasi) or defined(nimNoVmProcesses):
     if cmds.len > 0:
       rawMessage(conf, errGenerated, "external process execution is disabled in this build: '$1'" % cmds[0])
       raise newException(OSError, "external process execution is disabled in this build")
@@ -1351,7 +1409,7 @@ proc spawnCodegenSubprocess*(conf: ConfigRef) =
 
   doAssert projectFileAdded, "Could not find project file in command line, bug?"
 
-  when defined(emscripten) or defined(nimNoVmProcesses):
+  when defined(emscripten) or defined(wasi) or defined(nimNoVmProcesses):
     discard subArgs
     raise newException(OSError, "external process execution is disabled in this build")
   else:

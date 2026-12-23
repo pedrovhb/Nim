@@ -217,7 +217,7 @@ __unix__
 #    define N_FASTCALL_PTR(rettype, name) rettype (*name)
 #    define N_SAFECALL_PTR(rettype, name) rettype (*name)
 #  endif
-#  ifdef __EMSCRIPTEN__
+#  if defined(__EMSCRIPTEN__) || defined(__wasi__) || defined(__wasm__)
 #    define N_LIB_EXPORT NIM_EXTERNC __attribute__((visibility("default"), used))
 #    define N_LIB_EXPORT_VAR  __attribute__((visibility("default"), used))
 #  else

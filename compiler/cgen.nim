@@ -2483,12 +2483,19 @@ proc hcrGetProcLoadCode(builder: var Builder, m: BModule, sym, prefix, handle, g
 proc isInnerMainVolatile(m: BModule): bool =
   m.config.selectedGC notin {gcNone, gcArc, gcAtomicArc, gcOrc, gcYrc}
 
+proc isWasiReactor(conf: ConfigRef): bool {.inline.} =
+  conf.target.targetOS == osWasi and
+    optGenStaticLib notin conf.globalOptions and
+    (optNoMain in conf.globalOptions or
+     optGenDynLib in conf.globalOptions or
+     conf.isDefined("wasiReactor"))
+
 proc genPreMain(m: BModule) =
   m.s[cfsProcs].addDeclWithVisibility(Private):
     m.s[cfsProcs].addProcHeader(m.config.nimMainPrefix & "PreMainInner", CVoid, cProcParams())
     m.s[cfsProcs].finishProcHeaderWithBody():
       m.s[cfsProcs].add(extract(m.g.otherModsInit))
-  if optNoMain notin m.config.globalOptions:
+  if optNoMain notin m.config.globalOptions and not isWasiReactor(m.config):
     m.s[cfsProcs].addDeclWithVisibility(Private):
       m.s[cfsProcs].addVar(name = "cmdCount", typ = CInt)
     m.s[cfsProcs].addDeclWithVisibility(Private):
@@ -2535,10 +2542,21 @@ proc initStackBottom(m: BModule): bool =
   not (m.config.target.targetOS == osStandalone or m.config.selectedGC in {gcNone, gcArc, gcAtomicArc, gcOrc, gcYrc})
 
 proc genNimMainProc(m: BModule, preMainCode: Snippet) =
+  let idempotentInit = m.config.target.targetOS == osWasi and
+    (optNoMain in m.config.globalOptions or
+     optGenDynLib in m.config.globalOptions or
+     optGenStaticLib in m.config.globalOptions or
+     m.config.isDefined("wasiReactor"))
   m.s[cfsProcs].addProcHeader(ccCDecl, m.config.nimMainPrefix & "NimMain", CVoid, cProcParams())
   m.s[cfsProcs].finishProcHeaderWithBody():
+    if idempotentInit:
+      m.s[cfsProcs].addVar(kind = Global, name = "nimMainInitialized", typ = NimBool, initializer = NimFalse)
     if isInnerMainVolatile(m):
       m.s[cfsProcs].addProcVar(name = "inner", rettype = CVoid, params = cProcParams(), isVolatile = true)
+      if idempotentInit:
+        m.s[cfsProcs].addSingleIfStmt("nimMainInitialized"):
+          m.s[cfsProcs].addReturn()
+        m.s[cfsProcs].addAssignment("nimMainInitialized", NimTrue)
       m.s[cfsProcs].add(preMainCode)
       m.s[cfsProcs].addAssignment("inner", m.config.nimMainPrefix & "NimMainInner")
       if initStackBottom(m):
@@ -2546,6 +2564,10 @@ proc genNimMainProc(m: BModule, preMainCode: Snippet) =
       m.s[cfsProcs].addCallStmt(cDeref("inner"))
     else:
       # not volatile
+      if idempotentInit:
+        m.s[cfsProcs].addSingleIfStmt("nimMainInitialized"):
+          m.s[cfsProcs].addReturn()
+        m.s[cfsProcs].addAssignment("nimMainInitialized", NimTrue)
       m.s[cfsProcs].add(preMainCode)
       if initStackBottom(m):
         m.s[cfsProcs].addCallStmt("initStackBottomWith", cCast(CPointer, cAddr("inner")))
@@ -2693,17 +2715,22 @@ proc genMainProc(m: BModule) =
       genWinNimDllMain(m, preMainCode)
   elif m.config.target.targetOS == osGenode:
     genGenodeNimMain(m, preMainCode)
-  elif optGenDynLib in m.config.globalOptions:
+  elif optGenDynLib in m.config.globalOptions or isWasiReactor(m.config):
     genPosixNimDllMain(m, preMainCode)
   else:
     genNimMainBody(m, preMainCode)
 
-  if optNoMain notin m.config.globalOptions:
+  let emitWasiReactorCtor = isWasiReactor(m.config) and
+    not m.config.isDefined("nimWasiNoAutoInit")
+  if emitWasiReactorCtor or
+      (optNoMain notin m.config.globalOptions and not isWasiReactor(m.config)):
     if m.config.cppCustomNamespace.len > 0:
       closeNamespaceNim(m.s[cfsProcs])
       m.s[cfsProcs].add "using namespace " & m.config.cppCustomNamespace & ";\L"
 
-    if m.config.target.targetOS == osWindows and
+    if emitWasiReactorCtor:
+      genPosixCDllMain(m)
+    elif m.config.target.targetOS == osWindows and
         m.config.globalOptions * {optGenGuiApp, optGenDynLib} != {}:
       if optGenGuiApp in m.config.globalOptions:
         genWinCMain(m)
@@ -3547,7 +3574,8 @@ proc finalCodegenActions*(graph: ModuleGraph; m: BModule; n: PNode) =
       # make its code depend on what the other modules declare, so with hot
       # code reloading the globals are not destroyed when the program ends.
       discard
-    elif {optGenStaticLib, optGenDynLib, optNoMain} * m.config.globalOptions == {}:
+    elif {optGenStaticLib, optGenDynLib, optNoMain} * m.config.globalOptions == {} and
+        not isWasiReactor(m.config):
       for i in countdown(high(graph.globalDestructors), 0):
         n.add graph.globalDestructors[i]
     else:

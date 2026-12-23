@@ -851,7 +851,7 @@ proc isDefined*(conf: ConfigRef; symbol: string): bool =
                             osQnx, osAtari, osAix,
                             osHaiku, osVxWorks, osSolaris, osIllumos, osNetbsd,
                             osFreebsd, osOpenbsd, osDragonfly, osMacosx, osIos,
-                            osAndroid, osNintendoSwitch, osFreeRTOS, osCrossos, osZephyr, osNuttX}
+                            osAndroid, osNintendoSwitch, osFreeRTOS, osCrossos, osZephyr, osNuttX, osWasi}
     of "linux":
       result = conf.target.targetOS in {osLinux, osAndroid}
     of "bsd":
@@ -875,6 +875,8 @@ proc isDefined*(conf: ConfigRef; symbol: string): bool =
       result = conf.target.targetOS == osZephyr
     of "nuttx":
       result = conf.target.targetOS == osNuttX
+    of "wasi":
+      result = conf.target.targetOS == osWasi
     of "littleendian": result = CPU[conf.target.targetCPU].endian == littleEndian
     of "bigendian": result = CPU[conf.target.targetCPU].endian == bigEndian
     of "cpu8": result = CPU[conf.target.targetCPU].bit == 8
@@ -973,7 +975,7 @@ proc getPrefixDir*(conf: ConfigRef): AbsoluteDir =
   ## and `result/lib/system.nim`
   if not conf.prefixDir.isEmpty: result = conf.prefixDir
   else:
-    if conf.sourceProvider != nil or defined(emscripten):
+    if conf.sourceProvider != nil or defined(emscripten) or defined(wasi):
       result = derivePrefixDirFromLibpath(conf)
     else:
       var appDir = ""

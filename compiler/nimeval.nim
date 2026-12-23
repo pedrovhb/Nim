@@ -17,7 +17,7 @@ import
 when defined(nimPreviewSlimSystem):
   import std/[assertions, syncio]
 
-when defined(emscripten) or defined(nimNoVmProcesses):
+when defined(emscripten) or defined(wasi) or defined(nimNoVmProcesses):
   import sem, semdata, parser, syntaxes, reorder, pragmas, msgs, packages,
     pipelineutils, lookups, wordrecg, std/[strutils, strtabs, objectdollar],
     ../dist/checksums/src/checksums/sha1
