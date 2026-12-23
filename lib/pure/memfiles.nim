@@ -16,7 +16,7 @@
 ## other "line-like", variable length, delimited records).
 
 const
-  nimUseFallBack = defined(nintendoswitch) or defined(nimMemfileFallback)
+  nimUseFallBack = defined(nintendoswitch) or defined(wasi) or defined(nimMemfileFallback)
 
 when defined(windows):
   import std/winlean

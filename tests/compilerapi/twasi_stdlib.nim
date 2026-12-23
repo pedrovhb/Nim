@@ -8,7 +8,7 @@ import std/[os, osproc, strutils]
 const nimExe = getCurrentCompilerExe()
 
 const sampleSrc = """
-import std/[os, posix, times, monotimes, sysrand, random, envvars, cmdline, streams]
+import std/[os, posix, times, monotimes, sysrand, random, envvars, cmdline, streams, memfiles]
 
 static:
   doAssert hostOS == "wasi"
@@ -40,6 +40,9 @@ proc main() =
   for k, p in walkDir("."):
     discard (k, p)
   setLastModificationTime("x", fromUnix(1_750_000_000'i64))
+  var mf = memfiles.open("x", mode = fmRead)
+  for line in lines(mf): discard line
+  close(mf)
   let st = newStringStream("ok")
   echo st.readAll()
 
