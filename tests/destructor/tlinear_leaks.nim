@@ -36,9 +36,9 @@ proc take(t: sink LinearTicket, arg: int) =
   wasMoved(t)
 
 proc laterArgument(cond: bool) =
-  var l = LinearTicket() #[tt.Error
-      ^ '=destroy' is not available for type <LinearTicket>; may remain live if 'risky' raises ValueError at tlinear_leaks.nim(41, 16); routine: laterArgument; LinearTicket must be redeemed]#
-  take(l, risky(cond))
+  var l = LinearTicket()
+  take(l, risky(cond)) #[tt.Error
+       ^ '=destroy' is not available for type <LinearTicket>; may remain live if 'risky' raises ValueError at tlinear_leaks.nim(40, 16); routine: laterArgument; LinearTicket must be redeemed]#
 
 proc partialSink(t: sink LinearTicket, cond: bool) = #[tt.Error
                  ^ '=destroy' is not available for type <LinearTicket>; routine: partialSink; LinearTicket must be redeemed]#

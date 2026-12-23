@@ -15,20 +15,9 @@ Linear discharge is now explicitly defined **modulo `Defect`**, matching Nim's `
 - `findLeak` now attaches an exit-site witness (`LeakWitness`) to non-fallthrough `=destroy` diagnostics so early `return`, `break`, and unhandled-exception leaks report the offending statement or callee directly.
 - Retiring `builtinDefects` also resolved a `nim js` compiler crash (`invalid kind for lastOrd(tyString)`) when mutating a `var seq[string]` alongside a live linear `sink` parameter.
 
-## Temporaries have no slot
+## Temporaries have no slot (resolved by sink argument staging)
 
-The analysis tracks named locals.
-A ticket held by an argument temporary is invisible to it.
-
-[Wrapped sink arguments](linear-wrapped-sink.md) works around this by letting the moved local stand in for the temporary whenever the sink parameter's type stores the ticket type by value.
-Two consequences:
-
-- `take(makeWrap(redeem(t)), 10 div d)` is rejected with a diagnostic that names `t`, although `t` was redeemed. The wrapper returned by `makeWrap` is what would be dropped.
-- `take(hold(1), 10 div d)`, where no local is involved, is probably still accepted while the division can drop the wrapper. This was not tested.
-
-A fix in the injector would cover both: evaluate a pending sink argument into a temporary when a later argument can raise, as `stageFields` does for constructor fields, and give that temporary the deferred check from [staged fields](linear-staged-field.md).
-The type test in `owns` would then be unnecessary.
-The `take(hold(1), 10 div d)` probe decides whether this is needed or only tidier.
+Resolved in [pending sink argument unwind staging](sink-arg-exception-unwind.md): `compiler/injectdestructors.nim` now stages pending `sink` arguments (and sink-passed constructors) before later raising arguments via `addLocalDestroy`, and `pendingSink` / `owns` have been removed from `compiler/optimizer.nim`. Both temporary and composite `sink` arguments before catchable raises are now tracked on their staged temporary directly (while `10 div d` is permitted under the modulo-`Defect` policy).
 
 ## Generated sinks of case objects
 

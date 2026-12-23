@@ -115,7 +115,7 @@ proc nestedScope(parent: var Scope; body: PNode): Scope =
   Scope(vars: @[], locals: @[], wasMoved: @[], final: @[], body: body, needsTry: false, parent: addr(parent))
 
 proc p(n: PNode; c: var Con; s: var Scope; mode: ProcessMode; tmpFlags = {sfSingleUsedTemp}; inReturn = false;
-       inConstr = ConstrField()): PNode
+       inConstr = ConstrField(); directSink = false): PNode
 
 type
   MoveOrCopyFlag = enum
@@ -539,6 +539,103 @@ proc stageFields(c: var Con; s: var Scope; fields, body: PNode;
       result.add field
     else:
       result.add tmp
+
+proc stageConstr(c: var Con; s: var Scope; constr: PNode; after: seq[PNode] = @[]): PNode =
+  var body = newNodeI(nkStmtList, constr.info)
+  var owners: seq[PNode] = @[]
+  let staged = stageFields(c, s, constr, body, owners)
+  result = newNodeIT(nkStmtListExpr, constr.info, constr.typ)
+  for it in body: result.add it
+  let r = newSym(skLet, getIdent(c.graph.cache, "constrTmp"), c.idgen, c.owner, constr.info)
+  r.typ = constr.typ
+  result.add newTree(nkLetSection,
+    newTree(nkIdentDefs, newSymNode(r), newNodeI(nkEmpty, constr.info), staged))
+  for it in after: result.add it
+  for tmp in owners: result.add c.genWasMoved(tmp)
+  result.add newSymNode(r)
+
+proc stageValue(c: var Con; s: var Scope; arg, body: PNode): PNode =
+  let tmp = c.getTemp(s, arg.typ, arg.info, needsInit = false)
+  body.add newTree(nkFastAsgn, tmp, arg)
+  result = tmp
+
+proc stageNonValueArg(c: var Con; s: var Scope; arg, body: PNode): PNode =
+  case arg.kind
+  of nkStmtListExpr:
+    for i in 0..<arg.len-1:
+      body.add arg[i]
+    result = stageNonValueArg(c, s, arg[^1], body)
+  of nkHiddenAddr:
+    result = copyNode(arg)
+    result.add stageNonValueArg(c, s, arg[0], body)
+  of nkBracketExpr:
+    result = copyNode(arg)
+    if arg[0].typ != nil and
+        arg[0].typ.skipTypes(abstractInst).kind notin {tyOpenArray, tyVarargs, tyVar, tyLent} and
+        canInterruptConstructor(arg[0]):
+      result.add stageValue(c, s, arg[0], body)
+    else:
+      result.add arg[0]
+    for i in 1..<arg.len:
+      if canInterruptConstructor(arg[i]) or not isInertValue(arg[i]):
+        result.add stageValue(c, s, arg[i], body)
+      else:
+        result.add arg[i]
+  of nkDotExpr, nkCheckedFieldExpr:
+    result = copyNode(arg)
+    result.add stageNonValueArg(c, s, arg[0], body)
+    for i in 1..<arg.len: result.add arg[i]
+  of nkDerefExpr, nkHiddenDeref:
+    result = copyNode(arg)
+    if arg[0].typ != nil and arg[0].typ.skipTypes(abstractInst).kind notin {tyVar, tyLent}:
+      result.add stageValue(c, s, arg[0], body)
+    else:
+      result.add stageNonValueArg(c, s, arg[0], body)
+  of nkBracket:
+    result = copyNode(arg)
+    for i in 0..<arg.len:
+      if canInterruptConstructor(arg[i]) or not isInertValue(arg[i]):
+        result.add stageValue(c, s, arg[i], body)
+      else:
+        result.add arg[i]
+  of nkHiddenStdConv, nkHiddenSubConv, nkConv:
+    result = copyNode(arg)
+    result.add arg[0]
+    if arg[1].typ != nil and
+        arg[1].typ.skipTypes(abstractInst).kind notin {tyOpenArray, tyVarargs, tyVar, tyLent}:
+      result.add stageValue(c, s, arg[1], body)
+    else:
+      result.add stageNonValueArg(c, s, arg[1], body)
+  of nkCallKinds:
+    if arg[0].kind == nkSym and arg[0].sym.magic == mSlice:
+      result = copyNode(arg)
+      result.add arg[0]
+      if arg.len > 1:
+        if arg[1].typ != nil and
+            arg[1].typ.skipTypes(abstractInst).kind notin {tyOpenArray, tyVarargs, tyVar, tyLent} and
+            canInterruptConstructor(arg[1]):
+          result.add stageValue(c, s, arg[1], body)
+        else:
+          result.add arg[1]
+      for i in 2..<arg.len:
+        result.add stageValue(c, s, arg[i], body)
+    elif arg.typ != nil and arg.typ.skipTypes(abstractInst).kind == tyVar:
+      let baseTyp = arg.typ.skipTypes(abstractInst).elementType
+      let ptrTyp = makePtrType(c, baseTyp)
+      let tmpPtr = c.getTemp(s, ptrTyp, arg.info, needsInit = false)
+      let derefArg = newNodeIT(nkHiddenDeref, arg.info, baseTyp)
+      derefArg.add arg
+      let addrNode = newNodeIT(nkAddr, arg.info, ptrTyp)
+      addrNode.add derefArg
+      body.add newTree(nkFastAsgn, tmpPtr, addrNode)
+      let derefNode = newNodeIT(nkDerefExpr, arg.info, baseTyp)
+      derefNode.add tmpPtr
+      result = newNodeIT(nkHiddenAddr, arg.info, arg.typ)
+      result.add derefNode
+    else:
+      result = arg
+  else:
+    result = arg
 
 proc genSink(c: var Con; s: var Scope; dest, ri: PNode; flags: set[MoveOrCopyFlag] = {}): PNode =
   let firstWrite = (c.inLoopCond == 0 and (isFullyUnpackedTuple(dest) or IsDecl in flags or
@@ -1324,7 +1421,7 @@ proc checkOwnedClosure(c: var Con; n: PNode): bool =
     (if culprit.len > 0: " via the captured '" & culprit & "'" else: ""))
 
 proc p(n: PNode; c: var Con; s: var Scope; mode: ProcessMode; tmpFlags = {sfSingleUsedTemp}; inReturn = false;
-       inConstr = ConstrField()): PNode =
+       inConstr = ConstrField(); directSink = false): PNode =
   # only a statement directly in a statement list has a previous statement:
   let prevStmt = c.prevStmt
   c.prevStmt = nil
@@ -1417,6 +1514,11 @@ proc p(n: PNode; c: var Con; s: var Scope; mode: ProcessMode; tmpFlags = {sfSing
           result[i][1] = p(n[i][1], c, s, m)
         else:
           result[i] = p(n[i], c, s, m)
+      if mode != normal and not directSink and
+          n.kind in {nkBracket, nkTupleConstr} and
+          n.typ != nil and n.typ.skipTypes(abstractInst).kind notin {tyOpenArray, tyVarargs} and
+          needsFieldCleanup(c, result):
+        result = stageConstr(c, s, result)
     of nkObjConstr:
       # see also the remark about `nkTupleConstr`.
       let t = n.typ.skipTypes(abstractInst)
@@ -1425,10 +1527,24 @@ proc p(n: PNode; c: var Con; s: var Scope; mode: ProcessMode; tmpFlags = {sfSing
               elif mode == normal: normal
               else: sinkArg
 
+      var mayInterrupt = false
+      if isRefConstr and mode != normal:
+        for i in 2..<n.len:
+          let v = constructorValue(n[i])
+          if canInterruptConstructor(v):
+            mayInterrupt = true
+            break
+          if v.typ != nil:
+            let op = findOp(c, v.typ.skipTypes({tyGenericInst, tyAlias, tySink}), attachedDup)
+            if op != nil and sfGeneratedOp notin op.flags and canRaise(newSymNode(op)):
+              mayInterrupt = true
+              break
+
       result = copyTree(n)
       var afterConstr: seq[PNode] = @[]
       let constrField =
-        if isRefConstr and mode != normal: ConstrField(kind: refField, after: addr afterConstr)
+        if isRefConstr and mode != normal and not mayInterrupt:
+          ConstrField(kind: refField, after: addr afterConstr)
         else: ConstrField(kind: valueField)
       for i in 1..<n.len:
         if n[i].kind == nkExprColonExpr:
@@ -1440,7 +1556,9 @@ proc p(n: PNode; c: var Con; s: var Scope; mode: ProcessMode; tmpFlags = {sfSing
             result[i][1] = p(n[i][1], c, s, m, inConstr = constrField)
         else:
           result[i] = p(n[i], c, s, m)
-      if afterConstr.len > 0:
+      if (isRefConstr or (mode != normal and not directSink)) and needsFieldCleanup(c, result):
+        result = stageConstr(c, s, result, afterConstr)
+      elif afterConstr.len > 0:
         # `(let r = (ref T)(f: x); wasMoved(x); r)`: only a pointer is
         # copied, not the moved value (bug #26867)
         let constr = result
@@ -1472,6 +1590,10 @@ proc p(n: PNode; c: var Con; s: var Scope; mode: ProcessMode; tmpFlags = {sfSing
 
       result = shallowCopy(n)
 
+      let isArrToSeq = n[0].kind == nkSym and n[0].sym.magic == mArrToSeq and n.len == 2
+      let args = if n[0].kind == nkSym and n[0].sym.magic == mNBindSym and n.len > 2: n.len-2
+                 else: n.len
+
       if n[0].kind == nkSym and n[0].sym.magic == mEnsureMove:
         inc c.inEnsureMove
         result[1] = p(n[1], c, s, sinkArg)
@@ -1479,13 +1601,12 @@ proc p(n: PNode; c: var Con; s: var Scope; mode: ProcessMode; tmpFlags = {sfSing
       else:
         # dynamic bindSym: (ident, rule, ..., info node, callback index);
         # the info node is the call's AST, not code (see `transf`):
-        let args = if n[0].kind == nkSym and n[0].sym.magic == mNBindSym and n.len > 2: n.len-2
-                   else: n.len
         for i in 1..<n.len:
           if i >= args or (i < L and isCompileTimeOnly(parameters[i])):
             result[i] = n[i]
           elif i < L and (isSinkTypeForParam(parameters[i]) or inSpawn > 0):
-            result[i] = p(ownedToUnowned(c, n[i], parameters[i]), c, s, sinkArg)
+            result[i] = p(ownedToUnowned(c, n[i], parameters[i]), c, s, sinkArg,
+                          directSink = directSink and isArrToSeq and i == 1)
           else:
             result[i] = p(n[i], c, s, normal)
 
@@ -1500,6 +1621,78 @@ proc p(n: PNode; c: var Con; s: var Scope; mode: ProcessMode; tmpFlags = {sfSing
           result = newTree(nkStmtList, destroyOld, result)
       else:
         result[0] = p(n[0], c, s, normal)
+
+      if inSpawn == 0 and
+          not (n[0].kind == nkSym and n[0].sym.magic in {mEnsureMove, mNew, mNewFinalize, mAnd, mOr}):
+        var lastRaising = 0
+        var ownsSink = false
+        for i in 1..<args:
+          if i < L and isCompileTimeOnly(parameters[i]): continue
+          let arg = result[i]
+          if ownsSink and canInterruptConstructor(arg):
+            lastRaising = i
+          if i < L and isSinkTypeForParam(parameters[i]) and
+              arg.typ != nil and hasDestructor(c, arg.typ) and
+              arg.typ.skipTypes(abstractInst).kind notin {tyOpenArray, tyVarargs} and
+              skipConv(arg).kind != nkNilLit:
+            ownsSink = true
+        if lastRaising > 0:
+          var body = newNodeI(nkStmtList, n.info)
+          if result[0].kind notin {nkSym, nkClosedSymChoice, nkOpenSymChoice, nkOpenSym} and
+              result[0].typ != nil and not isEmptyType(result[0].typ):
+            let fnTmp = c.getTemp(s, result[0].typ, result[0].info, needsInit = false)
+            body.add newTree(nkFastAsgn, fnTmp, result[0])
+            result[0] = fnTmp
+          let delayable = delayableReads(result, c.owner)
+          for i in 1..lastRaising:
+            if i < L and isCompileTimeOnly(parameters[i]): continue
+            let arg = result[i]
+            let isSinkArg = i < L and isSinkTypeForParam(parameters[i]) and
+              arg.typ != nil and hasDestructor(c, arg.typ) and
+              arg.typ.skipTypes(abstractInst).kind notin {tyOpenArray, tyVarargs} and
+              skipConv(arg).kind != nkNilLit
+            if isSinkArg:
+              let tmpTyp = arg.typ.skipTypes({tySink})
+              let tmp = c.getTemp(s, tmpTyp, n[i].info, needsInit = true)
+              if c.graph.config.exc == excSetjmp: tmp.sym.incl sfVolatile
+              let cleanups = s.final.len
+              c.addLocalDestroy(s, tmp)
+              if s.final.len > cleanups: s.needsTry = true
+              body.add newTree(nkFastAsgn, tmp, arg)
+              result[i] = destructiveMoveVar(tmp, c, s)
+            elif not canInterruptConstructor(arg) and (isInertValue(arg) or delayable[i]):
+              discard
+            else:
+              let formalKind = if i < L: parameters[i].skipTypes(abstractInst).kind else: tyNone
+              if arg.typ != nil and not isEmptyType(arg.typ) and
+                  formalKind notin {tyVar, tyLent, tyOpenArray, tyVarargs} and
+                  arg.typ.skipTypes(abstractInst).kind notin {tyOpenArray, tyVarargs, tyVar, tyLent}:
+                if hasDestructor(c, arg.typ):
+                  if arg.kind == nkStmtListExpr and arg.len >= 2 and
+                      arg[^1].kind == nkSym and arg[^1].sym.kind == skTemp:
+                    for j in 0..<arg.len-1: body.add arg[j]
+                    result[i] = arg[^1]
+                  else:
+                    let tmp = c.getTemp(s, arg.typ, n[i].info, needsInit = true)
+                    if c.graph.config.exc == excSetjmp: tmp.sym.incl sfVolatile
+                    let cleanups = s.final.len
+                    c.addLocalDestroy(s, tmp)
+                    if s.final.len > cleanups: s.needsTry = true
+                    var cp = c.genCopy(tmp, arg, {IsDecl})
+                    cp.add arg
+                    c.finishCopy(cp, tmp, {IsDecl}, isFromSink = false)
+                    body.add cp
+                    result[i] = tmp
+                else:
+                  result[i] = stageValue(c, s, arg, body)
+              else:
+                result[i] = stageNonValueArg(c, s, arg, body)
+          if body.len > 0:
+            let call = result
+            result = newNodeIT(nkStmtListExpr, n.info, n.typ)
+            for it in body: result.add it
+            result.add call
+
       if canRaise(n[0]): s.needsTry = true
       # A raising call needs owned storage even when its value is consumed: the
       # callee can partially initialize the result before control unwinds.
@@ -1871,7 +2064,7 @@ proc moveOrCopy(dest, ri: PNode; c: var Con; s: var Scope, flags: set[MoveOrCopy
         let src = if ri2[1].kind in {nkHiddenAddr, nkAddr}: ri2[1][0] else: ri2[1]
         result = genMoveOutOf(c, s, dest, src, flags)
         if result != nil: return
-      result = c.genSink(s, dest, p(ri, c, s, consumed), flags)
+      result = c.genSink(s, dest, p(ri, c, s, consumed, directSink = true), flags)
     of nkBracketExpr:
       if isFullyUnpackedTuple(ri[0]):
         # unpacking of tuple: take over the elements
@@ -1901,9 +2094,9 @@ proc moveOrCopy(dest, ri: PNode; c: var Con; s: var Scope, flags: set[MoveOrCopy
         result.add p(ri, c, s, consumed)
         c.finishCopy(result, dest, flags, isFromSink = false)
       else:
-        result = c.genSink(s, dest, p(ri, c, s, consumed), flags)
+        result = c.genSink(s, dest, p(ri, c, s, consumed, directSink = true), flags)
     of nkObjConstr, nkTupleConstr, nkClosure, nkCharLit..nkNilLit:
-      result = c.genSink(s, dest, p(ri, c, s, consumed), flags)
+      result = c.genSink(s, dest, p(ri, c, s, consumed, directSink = true), flags)
     of nkSym:
       if isSinkParam(ri.sym) and isLastRead(ri, c, s):
         # Rule 3: `=sink`(x, z); wasMoved(z)
