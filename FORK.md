@@ -428,6 +428,19 @@ Testament across `tnimrepl.nim` (2/2: `--mm:orc`, `--mm:refc`),
 `tvmmem_wasm32_and_limits.nim` (4/4), `tcompilerapi.nim` (1/1), and
 `twasi_target.nim` (1/1).
 
+REPL stdlib pre-warming, runtime reconfiguration, and fast sound `reset()`
+(`8d66dec4f`) added `clearDepsFrom` and `resetMainModule` in
+`compiler/modulegraphs.nim`, plus `preloadModules` / `warmModules` /
+`preloadedModules`, runtime `setSourceProvider` / `addSearchPath` /
+`clearRoutines`, fast `reset()` (reusing compiled `system` and preloaded stdlib
+modules while fully resetting user bindings, non-preloaded VFS modules,
+macrocache, and VM heap to `bytesInUse == 0`), and explicit `fullReset()` in
+`compiler/nimrepl.nim`. Verified via a fresh 2-stage self-hosted release
+rebuild (`bin/nim-local`) and focused regressions across `tnimrepl.nim`
+(`--mm:orc`, `--mm:orc -d:nimNoVmProcesses`, and `--mm:refc`),
+`tvm_step_limit.nim`, `tvmmem_wasm32_and_limits.nim`, `twasi_target.nim`, and
+`tcompilerapi.nim`.
+
 ## Runtime lab
 
 The maintained-fork workflow is:
