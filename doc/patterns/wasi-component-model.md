@@ -137,8 +137,12 @@ Two build modes are supported out of the box when `WASI_SDK_PATH` is set (or
   `wit-bindgen` frees returned buffers with libc `free()`, whereas Nim's default
   ORC allocator uses page-aligned chunks (not raw `malloc` pointers).
 - **Size the shadow stack for recursive code.** Pass
-  `--passL:-Wl,-z,stack-size=4194304` (or appropriate budget) for parsers,
-  evaluators, or compilers (including `compiler/nimrepl.nim`).
+  `-d:wasiStackSize:4194304` (which emits `-Wl,-z,stack-size=4194304`) for
+  parsers, evaluators, or compilers (including `compiler/nimrepl.nim`). When
+  linking code that transitively imports POSIX `getpid` (such as compiler/VM
+  embeddings pulling `dist/nimony/src/lib/vfs.nim`), pass
+  `-d:wasiEmulatedGetpid` (which emits `-lwasi-emulated-getpid`; enabled
+  automatically inside `compiler/nim.cfg`).
 - **Component identifier naming.** Tools such as `wasm-tools compose` derive
   instance names from component filenames and require kebab-case stems (e.g.
   `my-service.wasm`, not `my_service.wasm`).

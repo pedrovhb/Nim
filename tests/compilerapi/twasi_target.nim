@@ -141,12 +141,18 @@ proc ping(): int32 {.exportc.} = int32(gState.len)
     doAssert "__attribute__((constructor)) NimMainInit(void)" in reactorRes.ccode
     doAssert "NimDestroyGlobals" in reactorRes.ccode
 
+    doAssert "-Wl,-z,stack-size=" notin cmdRes.script
+    doAssert "-lwasi-emulated-getpid" notin cmdRes.script
+
     let reactorDefineRes = runGenScript(workDir, "reactor_def", """
 var gState = "alive"
 proc ping(): int32 {.exportc.} = int32(gState.len)
-""", ["-d:wasiReactor", "-d:wasiCoreModule"])
+""", ["-d:wasiReactor", "-d:wasiCoreModule",
+       "-d:wasiStackSize:4194304", "-d:wasiEmulatedGetpid"])
     doAssert "-mexec-model=reactor" in reactorDefineRes.script
     doAssert "-Wl,--skip-wit-component" in reactorDefineRes.script
+    doAssert "-Wl,-z,stack-size=4194304" in reactorDefineRes.script
+    doAssert "-lwasi-emulated-getpid" in reactorDefineRes.script
     doAssert "int main(" notin reactorDefineRes.ccode
     doAssert "NimDestroyGlobals" in reactorDefineRes.ccode
     doAssert "__attribute__((constructor)) NimMainInit(void)" in reactorDefineRes.ccode

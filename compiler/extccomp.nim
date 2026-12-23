@@ -599,9 +599,14 @@ proc getLinkOptions(conf: ConfigRef): string =
   result = targetOptions(conf)
   if wasiReactorMode(conf) and conf.cCompiler in {ccCLang, ccGcc}:
     addOpt(result, "-mexec-model=reactor")
-  if conf.target.targetOS == osWasi and conf.cCompiler in {ccCLang, ccGcc} and
-      conf.isDefined("wasiCoreModule"):
-    addOpt(result, "-Wl,--skip-wit-component")
+  if conf.target.targetOS == osWasi and conf.cCompiler in {ccCLang, ccGcc}:
+    if conf.isDefined("wasiCoreModule"):
+      addOpt(result, "-Wl,--skip-wit-component")
+    let stackSize = conf.symbols.getOrDefault("wasiStackSize")
+    if stackSize.len > 0 and stackSize != "true":
+      addOpt(result, "-Wl,-z,stack-size=" & quoteShell(stackSize))
+    if conf.isDefined("wasiEmulatedGetpid"):
+      addOpt(result, "-lwasi-emulated-getpid")
   addOpt(result, conf.linkOptions & " " & conf.linkOptionsCmd & " ")
   for linkedLib in items(conf.cLinkedLibs):
     result.add(CC[conf.cCompiler].linkLibCmd % linkedLib.quoteShell)
