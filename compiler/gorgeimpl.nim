@@ -24,6 +24,7 @@ const vmProcessUnavailable* = "VM process execution is unavailable in this build
 
 when defined(nimNoVmProcesses):
   proc opGorge*(cmd, input, cache: string, info: TLineInfo; conf: ConfigRef): (string, int) =
+    result = ("", -1)
     globalError(conf, info, vmProcessUnavailable)
 else:
   proc readOutput(p: Process): (string, int) =

@@ -38,7 +38,7 @@ when defined(windows):
                     overlapped: ptr OVERLAPPED): WINBOOL {.
       stdcall, dynlib: "kernel32", importc: "UnlockFileEx".}
   const LockfileExclusiveLock = 2'i32
-else:
+elif not defined(wasi) and not defined(emscripten):
   proc flock(fd: cint; op: cint): cint {.importc, header: "<sys/file.h>".}
   var LockEx {.importc: "LOCK_EX", header: "<sys/file.h>".}: cint
   var LockUn {.importc: "LOCK_UN", header: "<sys/file.h>".}: cint
@@ -50,6 +50,8 @@ proc lockExclusive(f: File) =
     if lockFileEx(Handle(getOsFileHandle(f)), LockfileExclusiveLock, 0, 1, 0,
                   addr ov) == 0:
       raiseOSError(osLastError())
+  elif defined(wasi) or defined(emscripten):
+    discard # Single-process Wasm targets do not provide flock(2).
   else:
     while flock(getOsFileHandle(f), LockEx) != 0:
       let err = osLastError()
@@ -59,6 +61,8 @@ proc unlock(f: File) =
   when defined(windows):
     var ov = default(OVERLAPPED)
     discard unlockFileEx(Handle(getOsFileHandle(f)), 0, 1, 0, addr ov)
+  elif defined(wasi) or defined(emscripten):
+    discard
   else:
     discard flock(getOsFileHandle(f), LockUn)
 
