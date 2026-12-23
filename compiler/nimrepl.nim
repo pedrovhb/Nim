@@ -22,7 +22,7 @@ import
   nimeval, options, parser, pathutils, pipelines, renderer, scriptconfig, sem,
   semdata, sempass2, types, vm, vmdef, vmlayout, vmmem
 
-import std/[algorithm, importutils, intsets, os, sets, strutils, tables]
+import std/[algorithm, importutils, intsets, os, sets, strtabs, strutils, tables]
 
 when defined(nimPreviewSlimSystem):
   import std/[assertions, formatfloat]
