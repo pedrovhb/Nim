@@ -844,6 +844,8 @@ proc replaceTypeVarsTAux(cl: var TReplTypeVars, t: PType, isInstValue = false): 
     result = skipIntLit(t, cl.c.idgen)
 
   of tyTypeDesc:
+    if t.isSelf:
+      return t
     let lookup = cl.typeMap.lookup(t)
     if lookup != nil:
       result = lookup

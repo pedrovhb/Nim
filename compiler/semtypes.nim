@@ -2192,7 +2192,19 @@ proc semTypeClass(c: PContext, n: PNode, prev: PType): PType =
   if isNewStyleConcept(n):
     result = newOrPrevType(tyConcept, prev, c)
     result.incl tfCheckedForDestructor
-    result.n = semConceptDeclaration(c, n)
+    var parentTypes: seq[PType] = @[]
+    var parentNodes: seq[PNode] = @[]
+    if n[2].kind != nkEmpty:
+      for pnode in n[2]:
+        let ptyp =
+          if pnode.typ != nil: pnode.typ
+          else: semTypeNode(c, pnode, nil)
+        parentTypes.add ptyp
+        parentNodes.add pnode
+    var needsForwardUpdate = false
+    result.n = semConceptDeclaration(c, n, result, parentTypes, parentNodes, needsForwardUpdate)
+    if needsForwardUpdate:
+      c.forwardTypeUpdates.add (getCurrOwner(c), result, result.n)
     return result
 
   let

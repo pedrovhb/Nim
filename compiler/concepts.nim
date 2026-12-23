@@ -12,7 +12,7 @@
 ## section has been implemented.
 
 import ast, semdata, lookups, lineinfos, idents, msgs, renderer, types,
-  layeredtable, semtypinst, options
+  layeredtable, semtypinst, options, trees
 
 import std/[sets, intsets]
 
@@ -34,38 +34,202 @@ proc declareSelf(c: PContext; info: TLineInfo) =
   s.typ.add newType(tyEmpty, c.idgen, ow)
   addDecl(c, s, info)
 
-proc semConceptDecl(c: PContext; n: PNode): PNode =
-  ## Recursive helper for semantic checking for the concept declaration.
-  ## Currently we only support (possibly empty) lists of statements
-  ## containing 'proc' declarations and the like.
+proc conceptBody*(n: PType): PNode = n.n.lastSon
+
+proc sameConceptDef(a, b: PNode): bool =
+  if a.kind != b.kind: return false
+  if a.len <= namePos or b.len <= namePos: return false
+  if a[namePos].kind != nkSym or b[namePos].kind != nkSym: return false
+  if a[namePos].sym.name.id != b[namePos].sym.name.id: return false
+  let at = a[namePos].sym.typ
+  let bt = b[namePos].sym.typ
+  if at == nil or bt == nil: return at == bt
+  if at.flags != bt.flags: return false
+  if not sameType(at, bt, {ExactTypeDescValues}): return false
+  if at.n != nil and bt.n != nil and at.n.len > 0 and bt.n.len > 0:
+    if not exprStructuralEquivalent(at.n[0], bt.n[0]):
+      return false
+  result = true
+
+proc addConceptDef(body: PNode; defNode: PNode) =
+  for existing in body:
+    if sameConceptDef(existing, defNode):
+      return
+  body.add defNode
+
+proc substConceptDef(c: PContext; fdef: PNode; invocation: PType; info: TLineInfo): PNode =
+  if invocation == nil or invocation.kind notin {tyGenericInvocation, tyGenericInst}:
+    return fdef
+  let genBody = invocation.base
+  if genBody.kind != tyGenericBody:
+    return fdef
+  var typeMap = initLayeredTypeMap()
+  let lastIdx = invocation.kidsLen - ord(invocation.kind == tyGenericInst)
+  var mappedAny = false
+  for i in FirstGenericParamAt ..< lastIdx:
+    let paramIdx = i - FirstGenericParamAt
+    if paramIdx < genBody.kidsLen - 1 and invocation[i] != nil and invocation[i].kind != tyVoid:
+      typeMap.put(genBody[paramIdx], invocation[i])
+      mappedAny = true
+  if not mappedAny:
+    return fdef
+
+  var cl = initTypeVars(c, typeMap, info, nil)
+  cl.allowMetaTypes = true
+  let origSym = fdef[namePos].sym
+  let origType = origSym.typ
+  var newType = instCopyType(cl, origType)
+  if origType.n != nil:
+    let origParams = origType.n
+    newType.n = origParams.shallowCopy
+    if origParams.len > 0:
+      newType.n[0] = origParams[0].copyTree
+    for i in 1 ..< origParams.len:
+      if origParams[i].kind == nkSym:
+        let oldParam = origParams[i].sym
+        let newParamType = replaceTypeVarsT(cl, oldParam.typ)
+        let newParam = copySym(oldParam, c.idgen)
+        newParam.typ = newParamType
+        newType.n[i] = newSymNode(newParam, origParams[i].info)
+        newType.n[i].typ = newParamType
+        if i < newType.len:
+          newType[i] = newParamType
+        propagateToOwner(newType, newParamType)
+      else:
+        newType.n[i] = origParams[i]
+        if i < newType.len:
+          newType[i] = replaceTypeVarsT(cl, newType[i])
+          propagateToOwner(newType, newType[i])
+  if newType.returnType != nil:
+    let ret = replaceTypeVarsT(cl, newType.returnType)
+    newType.setReturnType ret
+    propagateToOwner(newType, ret)
+
+  let newSym = copySym(origSym, c.idgen)
+  newSym.typ = newType
+  result = shallowCopy(fdef)
+  for i in 0 ..< fdef.len:
+    result[i] = fdef[i]
+  result[namePos] = newSymNode(newSym, fdef[namePos].info)
+
+proc collectParentDefs(c: PContext; concpt, ptyp: PType; pinfo: TLineInfo;
+                       body: PNode; visited: var IntSet;
+                       needsForwardUpdate: var bool;
+                       outerInvocation: PType = nil) =
+  if ptyp.isNil: return
+  let t = ptyp.skipTypes({tyAlias})
+  case t.kind
+  of tyError:
+    return
+  of tyForward:
+    needsForwardUpdate = true
+    return
+  of tyGenericBody:
+    localError(c.config, pinfo,
+      "cannot instantiate: '" & typeToString(t, preferDesc) & "'; Maybe generic arguments are missing?")
+    return
+  else:
+    discard
+
+  var invocation: PType = nil
+  var baseConcept = t
+  if t.kind in {tyGenericInvocation, tyGenericInst}:
+    if t[0].kind == tyForward:
+      needsForwardUpdate = true
+      return
+    invocation = t
+    baseConcept = t.reduceToBase
+
+  if baseConcept.kind == tyForward:
+    needsForwardUpdate = true
+    return
+  if baseConcept.kind != tyConcept:
+    localError(c.config, pinfo,
+      "new-styled concept can only inherit from new-styled concepts, got: '" & typeToString(ptyp) & "'")
+    return
+
+  if baseConcept == concpt or baseConcept.id in visited or baseConcept.n.isNil:
+    let name = if concpt != nil and concpt.sym != nil: concpt.sym.name.s else: typeToString(concpt)
+    localError(c.config, pinfo, "illegal recursion in concept '" & name & "'")
+    return
+
+  visited.incl baseConcept.id
+  if baseConcept.n.len >= 3 and baseConcept.n[2].kind == nkOfInherit:
+    for grandNode in baseConcept.n[2]:
+      collectParentDefs(c, concpt, grandNode.typ, pinfo, body, visited,
+                        needsForwardUpdate, invocation)
+
+  let pbody = baseConcept.conceptBody
+  for fdef in pbody:
+    var d = substConceptDef(c, fdef, invocation, pinfo)
+    d = substConceptDef(c, d, outerInvocation, pinfo)
+    addConceptDef(body, d)
+  visited.excl baseConcept.id
+
+proc collectOwnConceptDefs(c: PContext; n: PNode; body: PNode) =
   case n.kind
   of nkStmtList, nkStmtListExpr:
-    result = shallowCopy(n)
     for i in 0..<n.len:
-      result[i] = semConceptDecl(c, n[i])
+      collectOwnConceptDefs(c, n[i], body)
   of nkProcDef..nkIteratorDef, nkFuncDef:
-    result = c.semExpr(c, n, {efWantStmt})
-  of nkTypeClassTy:
-    result = shallowCopy(n)
-    for i in 0..<n.len-1:
-      result[i] = n[i]
-    result[^1] = semConceptDecl(c, n[^1])
-  of nkCommentStmt:
-    result = n
+    let semmed =
+      if n.len > namePos and n[namePos].kind == nkSym: n
+      else: c.semExpr(c, n, {efWantStmt})
+    addConceptDef(body, semmed)
+  of nkCommentStmt, nkEmpty:
+    discard
   else:
     localError(c.config, n.info, "unexpected construct in the new-styled concept: " & renderTree(n))
-    result = n
 
-proc semConceptDeclaration*(c: PContext; n: PNode): PNode =
+proc semConceptDeclaration*(c: PContext; n: PNode; concpt: PType;
+                            parentTypes: openArray[PType];
+                            parentNodes: openArray[PNode];
+                            needsForwardUpdate: var bool): PNode =
   ## Semantic checking for the concept declaration. Runs
   ## when we process the concept itself, not its matching process.
   assert n.kind == nkTypeClassTy
+  result = shallowCopy(n)
+  result[0] = n[0]
+  result[1] = n[1]
+  result[2] = c.graph.emptyNode
+
+  let body = newNodeI(nkStmtList, n.info)
+  incl body.flags, nfSem
+
+  var visited = initIntSet()
+  var parentNeedsForward = false
+  if parentTypes.len > 0:
+    for i in 0..<parentTypes.len:
+      let pinfo = if i < parentNodes.len: parentNodes[i].info else: n.info
+      var itemForward = false
+      collectParentDefs(c, concpt, parentTypes[i], pinfo, body, visited, itemForward)
+      if itemForward:
+        parentNeedsForward = true
+  needsForwardUpdate = parentNeedsForward
+
+  let ownBody = newNodeI(nkStmtList, n[^1].info)
+  incl ownBody.flags, nfSem
   inc c.inConceptDecl
   openScope(c)
   declareSelf(c, n.info)
-  result = semConceptDecl(c, n)
+  collectOwnConceptDefs(c, n[^1], ownBody)
   rawCloseScope(c)
   dec c.inConceptDecl
+
+  if parentNeedsForward:
+    var inheritNode = newNodeI(nkOfInherit, n[2].info)
+    for i in 0..<parentTypes.len:
+      let pnode = if i < parentNodes.len: shallowCopy(parentNodes[i]) else: newNodeI(nkEmpty, n.info)
+      pnode.typ = parentTypes[i]
+      inheritNode.add pnode
+    result[2] = inheritNode
+    result[^1] = ownBody
+  else:
+    for d in ownBody:
+      addConceptDef(body, d)
+    result[^1] = body
+    if n[2].kind == nkEmpty and body.len == 0:
+      localError(c.config, n.info, "routine expected (empty new-styled concepts are not allowed)")
 
 ## Concept matching
 ## ----------------
@@ -155,7 +319,6 @@ proc bindParam(c: PContext, m: var MatchCon; key, v: PType): bool {. discardable
 
 proc defSignatureType(n: PNode): PType = n[0].sym.typ
 
-proc conceptBody*(n: PType): PNode = n.n.lastSon
 
 proc acceptsAllTypes(t: PType): bool=
   result = false
@@ -309,8 +472,8 @@ proc conceptsMatch(c: PContext, fc, ac: PType; m: var MatchCon): MatchKind =
   let
     fn = fc.conceptBody
     an = ac.conceptBody
-  var match = false
   for fdef in fn:
+    var match = false
     for ia, ndef in an:
       match = cmpConceptDefs(c, fdef, ndef, m)
       if match:
