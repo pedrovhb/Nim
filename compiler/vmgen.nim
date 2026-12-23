@@ -1782,6 +1782,19 @@ type
     paramTypes: seq[PType]
     paramSlots: int
     isClosure: bool
+    firstParamByAddr: bool
+
+proc passParamByAddr(fnType: PType; idx: int; pt: PType; isMacro: bool): bool =
+  ## Parameter 0 of a `lent`-returning routine is borrowed from the caller
+  ## (matching `ccgutils.isPassByRef`), so it must be passed by address rather
+  ## than copied into the callee's frame; otherwise the returned `lent` pointer
+  ## dangles into the callee's popped stack frame.
+  if isMacro or idx != 0: return false
+  let ret = fnType.returnType
+  if ret == nil or ret.skipTypes(abstractInst).kind != tyLent: return false
+  let ptk = pt.skipTypes(abstractInst+{tyOwned})
+  result = ptk.kind notin {tyVar, tyLent, tySink, tyOpenArray, tyVarargs,
+                           tyTypeDesc, tyStatic, tyVoid, tyEmpty}
 
 proc callLayout(c: PCtx; fnType: PType; isMacro: bool; info: TLineInfo;
                 isTemplate = false): CallLayout =
@@ -1797,9 +1810,11 @@ proc callLayout(c: PCtx; fnType: PType; isMacro: bool; info: TLineInfo;
   for i in FirstParamAt..<t.signatureLen:
     var pt = t[i]
     if isMacro: pt = macroParamType(c, pt, info)
+    let byAddr = passParamByAddr(t, i - FirstParamAt, pt, isMacro or isTemplate)
+    if byAddr: result.firstParamByAddr = true
     result.paramOffsets.add off
     result.paramTypes.add pt
-    off += slotsOf(c, pt)
+    off += (if byAddr: 1 else: slotsOf(c, pt))
   result.paramSlots = off
 
 proc genCallShape(c: PCtx; L: CallLayout; resultType: PType): CallShape =
@@ -1856,8 +1871,18 @@ proc builtinOf(c: PCtx; s: PSym): VmBuiltin =
 
 proc genVarOpenArrayArg(c: PCtx; n, x: PNode; dest: var TDest)
 
-proc genArgInto(c: PCtx; arg: PNode; pt: PType; slot: TRegister; isMacro: bool) =
+proc genArgInto(c: PCtx; arg: PNode; pt: PType; slot: TRegister; isMacro: bool;
+                byAddr = false) =
   let ptk = pt.skipTypes(abstractInst+{tySink})
+  if byAddr:
+    var a = arg
+    if a.kind == nkCurly and a.len == 0 and ptk.kind == tySet:
+      a = copyNode(a)
+      a.typ = ptk
+    var loc = genValueAddr(c, a)
+    c.gABC(arg, opcMov, slot, loc.reg)
+    c.freeLoc(loc)
+    return
   if ptk.kind in {tyOpenArray, tyVarargs} and arg.typ != nil and
       arg.typ.skipTypes(abstractInst+{tySink}).kind notin {tyOpenArray, tyVarargs}:
     # an implicit conversion to openArray
@@ -2087,7 +2112,8 @@ proc genCall(c: PCtx; n: PNode; dest: var TDest) =
   for i in 1..<n.len:
     if i-1 < L.paramOffsets.len:
       let slot = TRegister(firstParam + L.paramOffsets[i-1])
-      genArgInto(c, n[i], L.paramTypes[i-1], slot, isMacro or isTemplate)
+      genArgInto(c, n[i], L.paramTypes[i-1], slot, isMacro or isTemplate,
+                 byAddr = i == 1 and L.firstParamByAddr)
       if (isMacro or isTemplate) and mk(c, L.paramTypes[i-1]) == mkNode and
           L.paramTypes[i-1].kind != tyTypeDesc and n[i].skipConv.kind in nkCallKinds and
           i < fntyp.signatureLen and isCompileTimeOnly(fntyp[i]):
@@ -4125,10 +4151,10 @@ proc genProc(c: PCtx; s: PSym): VmProcInfo =
       if params[i].kind != nkSym: continue
       let ps = params[i].sym
       let slot = TRegister(firstParam + L.paramOffsets[i-1])
-      let inMem = isScalar(c, L.paramTypes[i-1]) and
+      let boxed = isBig(c, L.paramTypes[i-1]) or (i == 1 and L.firstParamByAddr)
+      let inMem = not boxed and isScalar(c, L.paramTypes[i-1]) and
                   (ps.id in p.addrTaken or ps.position in p.paramAddrTaken)
-      let info = LocalInfo(slot: slot, inMemory: inMem,
-                           boxed: isBig(c, L.paramTypes[i-1]))
+      let info = LocalInfo(slot: slot, inMemory: inMem, boxed: boxed)
       p.locals[ps.itemId] = info
       if p.paramSlots.len <= ps.position: p.paramSlots.setLen(ps.position+1)
       p.paramSlots[ps.position] = info
