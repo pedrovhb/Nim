@@ -57,8 +57,9 @@ Two subtle traps break open dispatch in Nim if you reach for the obvious shapes:
 
 Enable `{.experimental: "typeBoundOps".}`, make the structural fallback
 **dual-generic** (`[C: CtxBase; T](ctx: C; x: T)`), use **declaration
-concepts** for traits that must span both open hierarchies, and have the
-fallback recurse through the public entry point `encode(ctx, v)`:
+concepts** (including `concept of A, B` inheritance) for traits that must span
+both open hierarchies, and have the fallback recurse through the public entry
+point `encode(ctx, v)`:
 
 ```nim
 # core_codec.nim
@@ -69,9 +70,10 @@ type
   Node* = object of RootObj
     id*: string
   Labeled* = concept
+    ## Minimum trait for named items.
     proc label(x: Self): string
-  Tagged* = concept
-    proc label(x: Self): string
+  Tagged* = concept of Labeled
+    ## Refined trait extending Labeled with numeric priority.
     proc priority(x: Self): int
 
 # Tier 4 (lowest): dual-generic structural fallback re-entering public dispatch.
@@ -87,7 +89,7 @@ proc encode*[C: CtxBase; T](ctx: C; x: T): string =
   else:
     $x
 
-# Tier 3: declaration-concept tiers (narrower concept beats broader concept).
+# Tier 3: declaration-concept tiers (narrower derived concept beats base concept).
 proc encode*[C: CtxBase; T: Labeled](ctx: C; x: T): string =
   "labeled:" & label(x)
 
@@ -175,7 +177,8 @@ doAssert rtOut == "{leaf=json-node:n1,tag=labeled:ok,ptag=tagged:hot#1,count=3}"
      `genericMatches (1 > 0)`.
   3. Declaration concepts `[C: CtxBase; T: Tagged]` > `[C: CtxBase; T: Labeled]`:
      `exact=0, generic=2`, beating unconstrained `[C: CtxBase; T]` via
-     `checkGeneric` and ordered against each other by concept subsetting.
+     `checkGeneric` and ordered against each other by flattened concept
+     subsetting.
   4. Dual-generic structural fallback `[C: CtxBase; T]`: catches remaining types
      and recurses into `encode(ctx, v)` so nested fields re-enter tiers 1–4.
 - **Entry-point seeding invariant.** Outside a declaration concept constraint or
@@ -209,21 +212,22 @@ doAssert rtOut == "{leaf=json-node:n1,tag=labeled:ok,ptag=tagged:hot#1,count=3}"
   express the domain capability as a **declaration `concept`**
   (`[C: CtxBase; T: NodeLike]`), which scores `generic=2` and wins via
   `checkGeneric`.
-- **Keep `##` doc comments outside `concept` blocks.** Placing a `##` doc
-  comment (`nkCommentStmt`) inside a new-style `concept` body triggers an
-  upstream `IndexDefect` during concept subset comparison (`cmpConcepts`). Put
-  documentation comments immediately *above* the `concept` declaration.
-- **Express concept refinement by repeating the union of signatures.** New-style
-  declaration concepts do not support `concept of A, B` inheritance syntax;
-  repeat the parent signatures explicitly as in `Tagged` above (see
-  [`../../pedro_notes/defects/concept-subset-specificity.md`](../../pedro_notes/defects/concept-subset-specificity.md)
+- **Declare base generic concepts before derived generic concepts.** On this
+  fork (see
+  [`../../pedro_notes/defects/concept-decl-inherit-doc.md`](../../pedro_notes/defects/concept-decl-inherit-doc.md),
+  [`../../pedro_notes/defects/concept-subset-specificity.md`](../../pedro_notes/defects/concept-subset-specificity.md),
   and
-  [`../../pedro_notes/defects/concept-decl-contracts.md`](../../pedro_notes/defects/concept-decl-contracts.md)).
+  [`../../pedro_notes/defects/concept-decl-contracts.md`](../../pedro_notes/defects/concept-decl-contracts.md)),
+  `concept of A, B` inheritance flattens parent signatures cleanly (including
+  diamonds) and strips `##` doc comments inside declaration `concept` blocks
+  while preserving them for `nim doc`. However, forward-ordered generic-on-generic
+  inheritance (`Derived[T] = concept of Base[T]` written above `Base[T]`) still
+  depends on forward generic scoping; define base generic concepts first.
 - **Beware accidental local shadow imports.** On an otherwise tied overload
   match, local or directly imported symbols outrank type-bound symbols
   (`calleeScope`). Prefer selective `from m import MyType` imports when testing
   that type-bound resolution actually works.
 - **When not to use it:** For a small, closed union of variants known upfront,
   use a `case` object. For types loaded dynamically at runtime behind an opaque
-  base pointer, use `method`s or explicit vtable structs (`typeBoundOps` is
-  strictly static compile-time dispatch).
+  base pointer or stored in heterogeneous containers, pair it with
+  [VTable Erasure over `typeBoundOps`](vtable-erasure-over-typeboundops.md).
