@@ -63,6 +63,7 @@ and focused regression. Original November 10 investigation records remain under
 | Pending `sink` arguments and constructors leak on later exceptions | [Sink argument exception unwind](sink-arg-exception-unwind.md) (`d1619d2`) | Linear ownership & exception-unwind audit |
 | Speculative `compiles(...)` and `probing` instantiations poison `typeInstCache` | [`compiles` type cache](compiles-type-cache.md) (`6b9ed8d`) | Speculative-cache audit (`tryExpr` rollback) |
 | Declaration concepts ignore `of A, B` inheritance and crash on doc comments | [Declaration concept inheritance & docs](concept-decl-inherit-doc.md) (`262ba67`) | Concept composition & `doc` comment audit |
+| Compiler/VM embedding builds fail on `--os:wasi` and `-d:nimNoVmProcesses` (`ProveInit`, `flock`, `threads:on`) | [WASI compiler builds](wasi-compiler-builds.md) (`67761ffb3`) | Native WASI / `nimrepl.nim` WASI build verification |
 
 Use `git log --oneline -- pedro_notes/defects/<name>.md` to find the exact local
 fix and subsequent validation updates. Changes that only record validation or

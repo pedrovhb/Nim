@@ -273,6 +273,10 @@ lists the stage hashes and the category and focused test results.
 | `d1619d2` | Stage pending `sink` arguments and constructors on exception unwind | [Sink argument exception unwind](pedro_notes/defects/sink-arg-exception-unwind.md) |
 | `6b9ed8d` | Roll back speculative `typeInstCache` entries on `compiles` exit and `probing` failure | [`compiles` type cache](pedro_notes/defects/compiles-type-cache.md) |
 | `262ba67` | Flatten `of A, B` inheritance and strip comments/empty nodes in declaration concepts | [Declaration concept inheritance & docs](pedro_notes/defects/concept-decl-inherit-doc.md) |
+| `bf22589ce` | Add native WASI / `wasi-sdk` target support (`--os:wasi`, WASI P2 default, reactor auto-init) | Commit + `tests/compilerapi/twasi_target.nim` + [WASI pattern guide](doc/patterns/wasi-component-model.md) |
+| `dbbbe83f6` | Add WASI stdlib, malloc-backed page allocator, and `wasi-libc` POSIX ABI compatibility | Commit + `tests/compilerapi/twasi_stdlib.nim` |
+| `b8263a57f` | Enable non-`mmap` `std/memfiles` fallback on WASI | Commit + `tests/compilerapi/twasi_stdlib.nim` |
+| `67761ffb3` | Fix compiler WASI and `-d:nimNoVmProcesses` builds (`gorgeimpl` `ProveInit`, `sharedcounters` `flock`, `compiler/nim.cfg` `threads:on`) | [WASI compiler builds](pedro_notes/defects/wasi-compiler-builds.md) |
 
 The first six commits preserve the earlier prepared changes, each with a focused
 defect note. `047bd0a72` separately preserves the original research and establishes
@@ -376,6 +380,27 @@ Testament across `compiles` (8 passed, 0 failed), `vm` (165 passed, 0 failed),
 On `arc` (`--valgrind:off`), 211 passed with the only 2 failures both being
 `tasyncorc.nim` failing to bind hardcoded port 8080 (`Address already in use`)
 in the container environment.
+
+Later on 23 December 2026, after adding native WASI / `wasi-sdk` Component Model
+support and WASI stdlib/compiler fixes (`bf22589ce` through `5e1cf2359`), a
+2-stage self-hosted release rebuild (`tools/pedro_build.nims` -> `bin/nim-local`)
+passed the native smoke check and Testament on the C target across
+`twasi_target.nim` (1/1), `twasi_stdlib.nim` (1/1), `twasi_compiler_build.nim`
+(1/1), `tvmmem_wasm32_and_limits.nim` (4/4), `tos.nim` (2/2), `ttimes.nim`
+(3/3 C), `tmonotimes.nim` (2/2 C), `tsysrand.nim` (4/4 C), `tmemfiles1.nim`
+(1/1), `tmemfiles2.nim` (2/2), `tposixscalars.nim` (4/4), `compiles` (8/8),
+`vm` (157/157 C), and `destructor` (`--valgrind:off`: 157/157 C), plus direct
+execution of `tnimrepl.nim` (`--mm:orc`) and `tnimeval_processes.nim` (both
+default and `-d:nimNoVmProcesses`). Note: `js` matrix entries were skipped/unavailable
+(`node` absent in the test container) and `tposix.nim` hit gVisor's unimplemented
+POSIX `mq_send`. End-to-end WASI verification with `wasi-sdk-35`, `wit-bindgen`
+0.64.1, `wasm-tools` 1.264.0 (`validate --features all`), and `wasmtime` 52.0.1
+passed across WASI CLI stdlib builds (default ORC P2, `-d:useMalloc` P2,
+`-d:wasiPreview1`, and `std/memfiles`), a composed Nim WIT reactor + command
+component (records, lists, strings, `result`, linear `resource` with ORC
+destructor verified via both direct `wasm-component-ld` and `-d:wasiCoreModule` +
+`wasm-tools component new`), and a live multi-turn `compiler/nimrepl.nim`
+`ReplSession` running inside `wasmtime`.
 
 ## Runtime lab
 
