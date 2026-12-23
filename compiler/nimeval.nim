@@ -325,6 +325,9 @@ proc createInterpreter*(scriptName: string;
   ## sourceProvider supplies source storage, including the matching standard
   ## library. It does not replace interpreted program I/O or native tool output.
   var conf = newConfigRef()
+  conf.hintProcessingDots = false
+  excl(conf.notes, hintProcessing)
+  excl(conf.mainPackageNotes, hintProcessing)
   conf.sourceProvider = sourceProvider
   if sourceProvider != nil:
     if sourceProvider.exists == nil or sourceProvider.read == nil or
