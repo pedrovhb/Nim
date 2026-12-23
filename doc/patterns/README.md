@@ -31,6 +31,7 @@ Nim, not only when modifying the compiler.
 | Custom-pragma domain schemas with compile-time validation and zero runtime AST/reflection overhead | [Staged `const` Reflection and Pragma Schemas](staged-const-and-pragma-schemas.md) | Isolated pragma submodules, grouped pragma extraction, `compiles(...)` probes, staged `const` descriptors |
 | Composable lazy pipelines (`map`, `filter`, `zip`) with zero heap allocations and deterministic early-`break` cleanup | [Cross-Target Pull Streams](cross-target-pull-streams.md) | Value-state `next(c, dst): bool` cursors, generic combinators, thin `items` adapter across C, VM, and JS |
 | Pure or linear-typed libraries targeting C (ARC/ORC), Nim VM, and JS with zero silent backend drift | [Cross-Target Verification](cross-target-verification.md) | `const vmDigest == runSuite()` 3-engine oracle and diagnostic-pinned negative compile-time tests |
+| WebAssembly Component Model (WASI Preview 2) reactors exporting WIT interfaces and linear resources with ARC/ORC | [WASI and WebAssembly Component Model Reactors](wasi-component-model.md) | `--os:wasi --noMain:on`, `wit-bindgen c`, `GC_ref`/`GC_unref` resource destructors, Canonical ABI boundary copies |
 
 ## Editorial Bar for New Entries
 
