@@ -76,21 +76,34 @@ const
   STDIN_FILENO* = 0  ## File number of stdin;
   STDOUT_FILENO* = 1 ## File number of stdout;
 
-  DT_UNKNOWN* = 0 ## Unknown file type.
-  DT_FIFO* = 1    ## Named pipe, or FIFO.
-  DT_CHR* = 2     ## Character device.
-  DT_DIR* = 4     ## Directory.
-  DT_BLK* = 6     ## Block device.
-  DT_REG* = 8     ## Regular file.
-  DT_LNK* = 10    ## Symbolic link.
-  DT_SOCK* = 12   ## UNIX domain socket.
-  DT_WHT* = 14
+when defined(wasi):
+  const
+    DT_UNKNOWN* = 0 ## Unknown file type.
+    DT_BLK* = 1     ## Block device.
+    DT_CHR* = 2     ## Character device.
+    DT_DIR* = 3     ## Directory.
+    DT_REG* = 4     ## Regular file.
+    DT_FIFO* = 6    ## Named pipe, or FIFO.
+    DT_LNK* = 7     ## Symbolic link.
+    DT_SOCK* = 20   ## UNIX domain socket.
+else:
+  const
+    DT_UNKNOWN* = 0 ## Unknown file type.
+    DT_FIFO* = 1    ## Named pipe, or FIFO.
+    DT_CHR* = 2     ## Character device.
+    DT_DIR* = 4     ## Directory.
+    DT_BLK* = 6     ## Block device.
+    DT_REG* = 8     ## Regular file.
+    DT_LNK* = 10    ## Symbolic link.
+    DT_SOCK* = 12   ## UNIX domain socket.
+    DT_WHT* = 14
 
 # Special types
 type Sighandler = proc (a: cint) {.noconv.}
 
 const StatHasNanoseconds* = defined(linux) or defined(freebsd) or
-    defined(osx) or defined(openbsd) or defined(dragonfly) or defined(haiku) ## \
+    defined(osx) or defined(openbsd) or defined(dragonfly) or defined(haiku) or
+    defined(wasi) ## \
   ## Boolean flag that indicates if the system supports nanosecond time
   ## resolution in the fields of `Stat`. Note that the nanosecond based fields
   ## (`Stat.st_atim`, `Stat.st_mtim` and `Stat.st_ctim`) can be accessed

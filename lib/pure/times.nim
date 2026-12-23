@@ -2855,7 +2855,12 @@ when not defined(js):
       echo "Fib is [s] ", fib
     ## When the flag `--benchmarkVM` is passed to the compiler, this proc is
     ## also available at compile time
-    when defined(posix) and not defined(osx) and declared(CLOCK_THREAD_CPUTIME_ID):
+    when defined(wasi):
+      var ts: Timespec = default(Timespec)
+      discard clock_gettime(CLOCK_MONOTONIC, ts)
+      result = float(ts.tv_sec.int64) +
+        float(ts.tv_nsec.int) / 1_000_000_000
+    elif defined(posix) and not defined(osx) and declared(CLOCK_THREAD_CPUTIME_ID):
       # 'clocksPerSec' is a compile-time constant, possibly a
       # rather awful one, so use clock_gettime instead
       var ts: Timespec = default(Timespec)

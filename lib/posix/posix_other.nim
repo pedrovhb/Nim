@@ -10,7 +10,7 @@
 when defined(nimHasStyleChecks):
   {.push styleChecks: off.}
 
-when defined(freertos) or defined(zephyr):
+when defined(freertos) or defined(zephyr) or defined(wasi):
   const
     hasSpawnH = false # should exist for every Posix system nowadays
     hasAioH = false
@@ -58,7 +58,7 @@ type
 
 type
   Time* {.importc: "time_t", header: "<time.h>".} = distinct (
-    when defined(nimUse64BitCTime):
+    when defined(nimUse64BitCTime) or defined(wasi):
       int64
     else:
       clong
@@ -75,7 +75,7 @@ type
       d_dev*: Dev ## Device (not POSIX)
       d_pdev*: Dev ## Parent device (only for queries) (not POSIX)
     d_ino*: Ino  ## File serial number.
-    when defined(dragonfly):
+    when defined(dragonfly) or defined(wasi):
       # DragonflyBSD doesn't have `d_reclen` field.
       d_type*: uint8
     elif defined(linux) or defined(macosx) or defined(freebsd) or
@@ -155,18 +155,28 @@ type
     pw_dir*: cstring    ## Initial working directory.
     pw_shell*: cstring  ## Program to use as shell.
 
-  Blkcnt* {.importc: "blkcnt_t", header: "<sys/types.h>".} = int
+  Blkcnt* {.importc: "blkcnt_t", header: "<sys/types.h>".} = (
+    when defined(wasi): int64 else: int
+  )
     ## used for file block counts
   Blksize* {.importc: "blksize_t", header: "<sys/types.h>".} = int
     ## used for block sizes
-  Clock* {.importc: "clock_t", header: "<sys/types.h>".} = int
-  ClockId* {.importc: "clockid_t", header: "<sys/types.h>".} = PosixInt
-  Dev* {.importc: "dev_t", header: "<sys/types.h>".} = int
+  Clock* {.importc: "clock_t", header: "<sys/types.h>".} = (
+    when defined(wasi): int64 else: int
+  )
+  ClockId* {.importc: "clockid_t", header: "<sys/types.h>".} = (
+    when defined(wasi): pointer else: PosixInt
+  )
+  Dev* {.importc: "dev_t", header: "<sys/types.h>".} = (
+    when defined(wasi): uint64 else: int
+  )
   Fsblkcnt* {.importc: "fsblkcnt_t", header: "<sys/types.h>".} = int
   Fsfilcnt* {.importc: "fsfilcnt_t", header: "<sys/types.h>".} = int
   Gid* {.importc: "gid_t", header: "<sys/types.h>".} = PosixUInt
   Id* {.importc: "id_t", header: "<sys/types.h>".} = PosixUInt
-  Ino* {.importc: "ino_t", header: "<sys/types.h>".} = int
+  Ino* {.importc: "ino_t", header: "<sys/types.h>".} = (
+    when defined(wasi): uint64 else: int
+  )
   Key* {.importc: "key_t", header: "<sys/types.h>".} = PosixInt
   Mode* {.importc: "mode_t", header: "<sys/types.h>".} = (
     when defined(android) or defined(macos) or defined(macosx) or
@@ -175,7 +185,9 @@ type
     else:
       uint32
   )
-  Nlink* {.importc: "nlink_t", header: "<sys/types.h>".} = PosixUInt
+  Nlink* {.importc: "nlink_t", header: "<sys/types.h>".} = (
+    when defined(wasi): uint64 else: PosixUInt
+  )
   Off* {.importc: "off_t", header: "<sys/types.h>".} = int64
   Pid* {.importc: "pid_t", header: "<sys/types.h>".} = int32
   # The headers supply the native pthread layouts, so these opaque objects
@@ -203,7 +215,9 @@ type
   Pthread_spinlock* {.importc: "pthread_spinlock_t",
                        header: "<sys/types.h>".} = PosixInt
   Pthread* {.importc: "pthread_t", header: "<sys/types.h>".} = int
-  Suseconds* {.importc: "suseconds_t", header: "<sys/types.h>".} = int
+  Suseconds* {.importc: "suseconds_t", header: "<sys/types.h>".} = (
+    when defined(wasi): int64 else: int
+  )
   #Ttime* {.importc: "time_t", header: "<sys/types.h>".} = int
   Timer* {.importc: "timer_t", header: "<sys/types.h>".} = int
   Trace_attr* {.importc: "trace_attr_t", header: "<sys/types.h>".} = int

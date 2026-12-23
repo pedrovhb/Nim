@@ -53,6 +53,24 @@ when defined(nimAllocPagesViaMalloc):
     let offset = cast[ptr uint32](p -! sizeof(uint32))[]
     c_free(p -! offset)
 
+elif defined(wasi) and not defined(StandaloneHeapSize):
+  proc osTryAllocPages(size: int): pointer {.inline.} =
+    let base = c_malloc(csize_t(size + PageSize + sizeof(uint32)))
+    if base == nil: return nil
+    var offset = PageSize - (cast[int](base) and (PageSize - 1))
+    if offset < sizeof(uint32):
+      offset += PageSize
+    cast[ptr uint32](base +! (offset - sizeof(uint32)))[] = uint32(offset)
+    result = base +! offset
+
+  proc osAllocPages(size: int): pointer {.inline.} =
+    result = osTryAllocPages(size)
+    if result == nil: raiseOutOfMem()
+
+  proc osDeallocPages(p: pointer, size: int) {.inline.} =
+    let offset = cast[ptr uint32](p -! sizeof(uint32))[]
+    c_free(p -! offset)
+
 elif defined(emscripten) and not defined(StandaloneHeapSize):
   const
     PROT_READ  = 1             # page can be read

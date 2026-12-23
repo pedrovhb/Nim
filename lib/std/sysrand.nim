@@ -66,7 +66,7 @@ when defined(nimPreviewSlimSystem):
   import std/assertions
 
 const
-  batchImplOS = defined(freebsd) or defined(openbsd) or defined(zephyr)
+  batchImplOS = defined(freebsd) or defined(openbsd) or defined(zephyr) or defined(wasi)
   batchSize {.used.} = 256
 
 when batchImplOS:
@@ -200,6 +200,13 @@ elif defined(linux) and not defined(nimNoGetRandom) and not defined(emscripten):
         else:
           result = -1
           break
+
+elif defined(wasi):
+  proc getentropy(p: pointer, size: csize_t): cint {.importc: "getentropy", header: "<sys/random.h>".}
+    # WASI provides `getentropy` (maximum 256 bytes per call).
+
+  proc getRandomImpl(p: pointer, size: int): int {.inline.} =
+    result = getentropy(p, csize_t(size)).int
 
 elif defined(openbsd):
   proc getentropy(p: pointer, size: cint): cint {.importc: "getentropy", header: "<unistd.h>".}

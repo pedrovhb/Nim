@@ -687,7 +687,7 @@ when cppExceptions and appType != "lib" and
 
     rawQuit 1
 
-when not defined(noSignalHandler) and not defined(useNimRtl):
+when not defined(noSignalHandler) and not defined(useNimRtl) and not defined(wasi):
   type Sighandler = proc (a: cint) {.noconv, gcsafe.}
     # xxx factor with ansi_c.CSighandlerT, posix.Sighandler
 
@@ -788,7 +788,7 @@ proc setControlCHook(hook: proc () {.noconv.}) =
   when declared(Sighandler):
     c_signal(SIGINT, cast[Sighandler](hook))
 
-when not defined(noSignalHandler) and not defined(useNimRtl):
+when not defined(noSignalHandler) and not defined(useNimRtl) and not defined(wasi):
   proc unsetControlCHook() =
     # proc to unset a hook set by setControlCHook
     {.gcsafe.}: # Work around -d:laxEffects bugs

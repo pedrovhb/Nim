@@ -1994,7 +1994,7 @@ when notJSnotNims:
     ##     sleep(1000)
     ##   ```
 
-  when not defined(noSignalHandler) and not defined(useNimRtl):
+  when not defined(noSignalHandler) and not defined(useNimRtl) and not defined(wasi):
     proc unsetControlCHook*()
       ## Reverts a call to setControlCHook.
 
@@ -3214,6 +3214,7 @@ when notJSnotNims:
                     not defined(freertos) and
                     not defined(zephyr) and
                     not defined(nuttx) and
+                    not defined(wasi) and
                     hostOS != "any"
 
   proc echoBinSafe(args: openArray[string]) {.compilerproc, raises: [].} =

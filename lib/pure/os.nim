@@ -708,7 +708,7 @@ when supportedSystem:
         result = getApplHaiku()
       elif defined(openbsd):
         result = try: getApplOpenBsd() except OSError: ""
-      elif defined(nintendoswitch):
+      elif defined(nintendoswitch) or defined(wasi):
         result = ""
 
       # little heuristic that may work on other POSIX-like systems:
@@ -960,6 +960,8 @@ when weirdTarget or defined(windows) or defined(posix) or defined(nintendoswitch
       proc GetCurrentProcessId(): DWORD {.stdcall, dynlib: "kernel32",
                                           importc: "GetCurrentProcessId".}
       result = GetCurrentProcessId().int
+    elif defined(wasi):
+      result = 0
     else:
       result = getpid()
 
