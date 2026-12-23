@@ -594,6 +594,7 @@ proc handleGenericInvocation(cl: var TReplTypeVars, t: PType): PType =
       else:
         header[i])
     if cl.probing and x.kind == tyError:
+      if cached: cl.c.graph.removeTypeInst(result[0].sym, result)
       return x
     assert x.kind != tyGenericInvocation
     header[i] = x
@@ -614,6 +615,7 @@ proc handleGenericInvocation(cl: var TReplTypeVars, t: PType): PType =
   let bbody = last body
   var newbody = replaceTypeVarsT(cl, bbody, isInstValue = true)
   if cl.probing and newbody.kind == tyError:
+    if cached: cl.c.graph.removeTypeInst(result[0].sym, result)
     return errorType(cl.c)
   cl.skipTypedesc = oldSkipTypedesc
   let newbodyFlags = newbody.flags + (t.flags + body.flags - tfInstClearedFlags)

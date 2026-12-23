@@ -2806,6 +2806,9 @@ proc clearCompilesInstantiationCache(c: PContext) =
     let pair = c.generics[i]
     assert pair.inst.compilesId == c.compilesContextId
     c.graph.removeProcInst(pair.genericSym, pair.inst)
+  for i in countdown(c.typeInsts.high, 0):
+    let entry = c.typeInsts[i]
+    c.graph.removeTypeInst(entry.genericSym, entry.inst)
 
 proc tryExpr(c: PContext, n: PNode, flags: TExprFlags = {};
              checkDestructors = false): PNode =
@@ -2830,6 +2833,7 @@ proc tryExpr(c: PContext, n: PNode, flags: TExprFlags = {};
   openScope(c)
   let oldOwnerLen = c.graph.owners.len
   let oldGenerics = c.generics
+  let oldTypeInsts = c.typeInsts
   let oldErrorOutputs = c.config.m.errorOutputs
   if efExplain notin flags: c.config.m.errorOutputs = {}
   let oldContextLen = msgs.getInfoContextLen(c.config)
@@ -2840,6 +2844,7 @@ proc tryExpr(c: PContext, n: PNode, flags: TExprFlags = {};
   let oldInStaticContext = c.inStaticContext
   let oldProcCon = c.p
   c.generics = @[]
+  c.typeInsts = @[]
   try:
     result = semExpr(c, n, flags)
     if result != nil and efNoSem2Check notin flags:
@@ -2857,6 +2862,7 @@ proc tryExpr(c: PContext, n: PNode, flags: TExprFlags = {};
   clearCompilesInstantiationCache(c)
   c.compilesContextId = oldCompilesId
   c.generics = oldGenerics
+  c.typeInsts = oldTypeInsts
   c.inGenericContext = oldInGenericContext
   c.inUnrolledContext = oldInUnrolledContext
   c.inGenericInst = oldInGenericInst

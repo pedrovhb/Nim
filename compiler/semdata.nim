@@ -200,6 +200,7 @@ type
     unknownIdents*: IntSet     # ids of all unknown identifiers to prevent
                                # naming it multiple times
     generics*: seq[TInstantiationPair] # pending list of instantiated generics to compile
+    typeInsts*: seq[tuple[genericSym: PSym, inst: PType]] # speculative type insts in `compiles`
     topStmts*: int # counts the number of encountered top level statements
     lastGenericIdx*: int      # used for the generics stack
     inParallelStmt*: int
@@ -743,6 +744,8 @@ proc addToGenericProcCache*(c: PContext; s: PSym; inst: PInstantiation) =
 
 proc addToGenericCache*(c: PContext; s: PSym; inst: PType) =
   c.graph.addTypeInst(s, inst)
+  if c.compilesContextId > 0:
+    c.typeInsts.add((s, inst))
 
 proc sealRodFile*(c: PContext) =
   if c.config.symbolFiles != disabledSf:

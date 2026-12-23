@@ -539,23 +539,35 @@ proc addProcInst*(g: ModuleGraph; generic: PSym; inst: PInstantiation) =
     # an empty snapshot never matches, see `sameBindingSnapshot`
     g.procBindingIndex.mgetOrPut((generic.itemId, bindingsHash(inst)), @[]).add inst
 
-proc removeFromBucket[K](tab: var Table[K, seq[PInstantiation]]; key: K;
-                         inst: PInstantiation) =
-  let bucket = addr tab[key]
-  for i in countdown(bucket[].high, 0):
-    if bucket[][i] == inst:
-      bucket[].delete(i)
-      if bucket[].len == 0: tab.del(key)
-      return
-  doAssert false, "missing generic proc instantiation"
+proc removeFromBucket[K, V](tab: var Table[K, seq[V]]; key: K;
+                            val: V): bool =
+  if tab.contains(key):
+    let bucket = addr tab[key]
+    for i in countdown(bucket[].high, 0):
+      if bucket[][i] == val:
+        bucket[].delete(i)
+        if bucket[].len == 0: tab.del(key)
+        return true
+  result = false
 
 proc removeProcInst*(g: ModuleGraph; generic: PSym; inst: PInstantiation) =
   ## Undo `addProcInst` for exactly one speculative instance. Other instances
   ## in the same bucket can still be in use by an enclosing `compiles`.
-  removeFromBucket(g.procInstCache, generic.itemId, inst)
-  removeFromBucket(g.procInstIndex, (generic.itemId, concreteTypesHash(inst[])), inst)
+  doAssert removeFromBucket(g.procInstCache, generic.itemId, inst),
+    "missing generic proc instantiation"
+  doAssert removeFromBucket(g.procInstIndex, (generic.itemId, concreteTypesHash(inst[])), inst),
+    "missing generic proc instantiation"
   if inst.bindings.len > 0:
-    removeFromBucket(g.procBindingIndex, (generic.itemId, bindingsHash(inst)), inst)
+    doAssert removeFromBucket(g.procBindingIndex, (generic.itemId, bindingsHash(inst)), inst),
+      "missing generic proc instantiation"
+
+proc removeTypeInst*(g: ModuleGraph; generic: PSym; inst: PType) =
+  ## Undo `addTypeInst` (and `indexTypeInst`, if reached) for one speculative
+  ## instance. Idempotent so an aborted probing instance removed early does
+  ## not fail on outer rollback.
+  discard removeFromBucket(g.typeInstCache, generic.itemId, inst)
+  if inst.kidsLen > FirstGenericParamAt:
+    discard removeFromBucket(g.typeInstIndex, (generic.itemId, typeInstHash(inst)), inst)
 
 iterator typeInstCandidates*(g: ModuleGraph; s: PSym; key: PType): PType =
   ## Yields the instances of the generic type `s` that may match `key`.
