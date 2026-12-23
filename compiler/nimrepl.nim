@@ -19,7 +19,7 @@
 
 import
   ast, astalgo, idents, lineinfos, modulegraphs, msgs,
-  nimeval, options, parser, pathutils, pipelines, renderer, sem,
+  nimeval, options, parser, pathutils, pipelines, renderer, scriptconfig, sem,
   semdata, sempass2, types, vm, vmdef, vmlayout, vmmem
 
 import std/[algorithm, importutils, intsets, os, sets, strutils, tables]
@@ -99,6 +99,8 @@ type
     maxStepsVal: int64
     pureOpsRegistered: bool
     routines: seq[RegisteredRoutine]
+    preloadedFileIdxs: IntSet
+    preloadedModuleNames: seq[string]
     destroyed: bool
     capture: CaptureState
 
@@ -528,6 +530,10 @@ proc initReplState(s: ReplSession) =
       ctx.mem.maxBytesInUse = s.maxHeapBytes
     if s.maxStepsVal > 0:
       ctx.maxSteps = s.maxStepsVal
+  s.preloadedFileIdxs = initIntSet()
+  for i in 0 ..< graph.ifaces.len:
+    if i != mainMod.fileIdx.int and graph.ifaces[i].module != nil:
+      s.preloadedFileIdxs.incl(i)
   for r in s.routines:
     nimeval.implementRoutine(interp, r.pkg, r.module, r.name, r.impl)
 
@@ -555,18 +561,226 @@ proc createReplSession*(scriptName: string;
   )
   initReplState(result)
 
-proc reset*(s: ReplSession) =
-  ## Discards all live REPL bindings and VM state and reinitializes a clean
-  ## session with the original configuration, `sourceProvider`, `effectPolicy`,
-  ## heap ceiling, pure ops, and registered host routines.
+proc fullReset*(s: ReplSession) =
+  ## Destroys the underlying `Interpreter` and `ModuleGraph` completely and
+  ## rebuilds a fresh session from scratch (dropping all preloaded modules).
   requireSession(s)
   let oldInterp = s.interp
   s.semantic = nil
   s.capture = nil
   s.interp = nil
+  s.preloadedFileIdxs = initIntSet()
+  s.preloadedModuleNames.setLen(0)
   if oldInterp != nil:
     destroyInterpreter(oldInterp)
   initReplState(s)
+
+proc reset*(s: ReplSession) =
+  ## Discards all live REPL bindings, non-preloaded user/VFS modules, and VM
+  ## memory/globals while reusing already-compiled `system` and `preloadModules`
+  ## modules in `ModuleGraph` for fast sub-millisecond resets.
+  requireSession(s)
+  let graph = s.interp.getGraph()
+  let conf = graph.config
+  let mainMod = s.interp.getMainModule()
+  let idgen = s.interp.getIdgen()
+  let mainIdx = mainMod.fileIdx
+  let sysIdx = conf.m.systemFileIdx
+
+  # 1. Evict all non-preloaded, non-system, non-main modules from ModuleGraph.
+  var toEvict: seq[FileIndex] = @[]
+  for i in 0'i32 ..< graph.ifaces.len.int32:
+    if i == mainIdx.int32 or i == sysIdx.int32: continue
+    if i.int in s.preloadedFileIdxs: continue
+    if graph.ifaces[i].module != nil:
+      toEvict.add FileIndex(i)
+  for ev in toEvict:
+    discard modulegraphs.invalidateModule(graph, ev, keepMainModule = true)
+
+  # 2. Reset mainMod's interfaces, deps, and macrocache tables.
+  modulegraphs.resetMainModule(graph, mainIdx)
+
+  # 3. Dispose old VM memory/context completely and allocate a fresh PCtx.
+  let oldVm = PCtx(graph.vm)
+  graph.vm = nil
+  if oldVm != nil:
+    disposeMemory(oldVm.mem)
+    reset(oldVm[])
+
+  var newVm = newCtx(mainMod, graph.cache, graph, idgen)
+  newVm.mode = emRepl
+  newVm.features = s.flags
+  if s.registerOps:
+    newVm.registerAdditionalOps()
+    if isDefined(conf, "nimscript"):
+      newVm.registerNimScriptOps(s.scriptName)
+  if s.pureOpsRegistered:
+    registerPureVmOps(newVm)
+  if s.maxHeapBytes > 0:
+    newVm.mem.maxBytesInUse = s.maxHeapBytes
+  if s.maxStepsVal > 0:
+    newVm.maxSteps = s.maxStepsVal
+  graph.vm = newVm
+
+  for r in s.routines:
+    nimeval.implementRoutine(s.interp, r.pkg, r.module, r.name, r.impl)
+
+  # 4. Reset diagnostics/error state and create a clean PContext for mainMod.
+  conf.errorCounter = 0
+  conf.warnCounter = 0
+  conf.hintCounter = 0
+  conf.exitcode = 0'i8
+  s.capture.diags.setLen(0)
+  s.capture.stdoutLines.setLen(0)
+  s.capture.capturingDiags = false
+  s.capture.capturingStdout = false
+
+  let semantic = preparePContext(graph, mainMod, idgen)
+  let warmupName =
+    if s.scriptName.len > 0: s.scriptName
+    else: "repl_init.nim"
+  let warmupAst = parseString("discard", graph.cache, conf, warmupName)
+  discard semWithPContext(semantic, warmupAst)
+
+  semantic.moduleScope.depthLevel = 0
+  semantic.topLevelScope.depthLevel = 1
+  semantic.currentScope = semantic.topLevelScope
+  s.semantic = semantic
+  s.turnIndex = 0
+  newVm.oldErrorCount = conf.errorCounter
+
+proc preloadModules*(s: ReplSession; modules: openArray[string]): seq[string] =
+  ## Pre-compiles `modules` (and their transitive dependencies) into the
+  ## session's `ModuleGraph` without importing any symbols into the user's REPL
+  ## namespace (`listSymbols` and `listBindings` remain untouched).
+  ## Returns the subset of `modules` that resolved and compiled cleanly.
+  requireSession(s)
+  result = @[]
+  if modules.len == 0:
+    return
+  let graph = s.interp.getGraph()
+  let conf = graph.config
+  let mainMod = s.interp.getMainModule()
+  let idgen = s.interp.getIdgen()
+  let vmCtx = PCtx(graph.vm)
+  let mainIdx = mainMod.fileIdx
+  let mainPath = toFullPath(conf, mainIdx)
+
+  let savedHook = conf.structuredErrorHook
+  let savedOutputs = conf.m.errorOutputs
+  let savedNotes = conf.notes
+  let savedErr = conf.errorCounter
+  let savedWarn = conf.warnCounter
+  let savedHint = conf.hintCounter
+  let savedExit = conf.exitcode
+  let savedImportDeps =
+    if graph.importDeps.hasKey(mainIdx): graph.importDeps[mainIdx]
+    else: @[]
+  let hadImportDeps = graph.importDeps.hasKey(mainIdx)
+  let savedMaxSteps = if vmCtx != nil: vmCtx.maxSteps else: 0'i64
+  let savedMaxHeap = if vmCtx != nil: vmCtx.mem.maxBytesInUse else: 0
+
+  conf.structuredErrorHook = nil
+  conf.m.errorOutputs = {}
+  if vmCtx != nil:
+    vmCtx.maxSteps = 0
+    vmCtx.stepCount = 0
+    vmCtx.mem.maxBytesInUse = 0
+
+  defer:
+    conf.structuredErrorHook = savedHook
+    conf.m.errorOutputs = savedOutputs
+    conf.notes = savedNotes
+    conf.errorCounter = savedErr
+    conf.warnCounter = savedWarn
+    conf.hintCounter = savedHint
+    conf.exitcode = savedExit
+    if hadImportDeps:
+      graph.importDeps[mainIdx] = savedImportDeps
+    else:
+      graph.importDeps.del(mainIdx)
+    graph.clearDepsFrom(mainIdx, keepTarget = conf.m.systemFileIdx)
+    setupGlobalCtx(mainMod, graph, idgen)
+    if vmCtx != nil:
+      vmCtx.maxSteps = savedMaxSteps
+      vmCtx.stepCount = 0
+      vmCtx.mem.maxBytesInUse = savedMaxHeap
+      vmCtx.oldErrorCount = conf.errorCounter
+      vmCtx.currentExceptionA = 0
+      vmCtx.currentExceptionB = 0
+      vmCtx.exceptionInstr = 0
+
+  for modSpec in modules:
+    let trimmed = modSpec.strip()
+    if trimmed.len == 0:
+      continue
+    let modPath = findModule(conf, trimmed, mainPath)
+    if modPath.isEmpty:
+      continue
+    let fIdx = fileInfoIdx(conf, modPath)
+    if fIdx == InvalidFileIdx or fIdx == mainIdx:
+      continue
+
+    let errBefore = conf.errorCounter
+    var ok = true
+    if graph.getModule(fIdx) == nil:
+      try:
+        discard graph.importModuleCallback(graph, mainMod, fIdx)
+      except ERecoverableError, CatchableError:
+        ok = false
+    if ok and conf.errorCounter == errBefore and graph.getModule(fIdx) != nil:
+      result.add trimmed
+      if trimmed notin s.preloadedModuleNames:
+        s.preloadedModuleNames.add trimmed
+    else:
+      conf.errorCounter = errBefore
+      conf.exitcode = savedExit
+      if vmCtx != nil:
+        vmCtx.oldErrorCount = errBefore
+
+  for i in 0 ..< graph.ifaces.len:
+    if i != mainIdx.int and graph.ifaces[i].module != nil:
+      s.preloadedFileIdxs.incl(i)
+
+proc warmModules*(s: ReplSession; modules: openArray[string]): seq[string] {.inline.} =
+  ## Convenience alias for `preloadModules`.
+  preloadModules(s, modules)
+
+proc preloadedModules*(s: ReplSession): seq[string] =
+  ## Returns the module specs successfully pre-warmed into this session.
+  requireSession(s)
+  result = s.preloadedModuleNames
+
+proc setSourceProvider*(s: ReplSession; provider: SourceProvider) =
+  ## Replaces the active `SourceProvider` on a live or pre-warmed session
+  ## (for example, attaching host VFS/filesystem bridges after Wizer pre-init).
+  requireSession(s)
+  if provider != nil:
+    if provider.exists == nil or provider.read == nil or provider.canonicalize == nil:
+      raise newException(ValueError, "source provider requires exists, read and canonicalize")
+  s.sourceProvider = provider
+  let conf = s.interp.getGraph().config
+  conf.sourceProvider = provider
+  if conf.packageNameCache != nil:
+    conf.packageNameCache.clear()
+
+proc addSearchPath*(s: ReplSession; path: string) =
+  ## Appends `path` to the session's module search paths if not already present.
+  requireSession(s)
+  if path.len == 0:
+    return
+  if path notin s.searchPaths:
+    s.searchPaths.add path
+  let conf = s.interp.getGraph().config
+  let absDir = AbsoluteDir(path)
+  if absDir notin conf.searchPaths:
+    conf.searchPaths.add absDir
+
+proc clearRoutines*(s: ReplSession) =
+  ## Clears stored host-routine registrations on `s` (for example when reusing
+  ## a pre-warmed session for a new host bridge).
+  requireSession(s)
+  s.routines.setLen(0)
 
 proc implementRoutine*(s: ReplSession; pkg, module, name: string;
                        impl: proc (a: VmArgs) {.closure, gcsafe.}) =

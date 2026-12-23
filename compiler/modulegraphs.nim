@@ -1366,6 +1366,98 @@ proc invalidateModule*(g: ModuleGraph; fileIdx: FileIndex;
       keptDeps.incl(edge)
   g.deps = keptDeps
 
+proc clearDepsFrom*(g: ModuleGraph; fromIdx: FileIndex;
+                    keepTarget = InvalidFileIdx) =
+  ## Removes dependency edges originating at `fromIdx` (optionally preserving
+  ## a single target such as `systemFileIdx`).
+  if g == nil or fromIdx == InvalidFileIdx:
+    return
+  let prefix = fromIdx.int shl 15
+  let hi = (fromIdx.int + 1) shl 15
+  let keepEdge =
+    if keepTarget != InvalidFileIdx: fromIdx.int.dependsOn(keepTarget.int)
+    else: -1
+  var toDrop: seq[int] = @[]
+  for edge in g.deps:
+    if edge >= prefix and edge < hi and edge != keepEdge:
+      toDrop.add edge
+  for edge in toDrop:
+    g.deps.excl(edge)
+
+proc resetMainModule*(g: ModuleGraph; mainIdx: FileIndex) =
+  ## Clears all per-module semantic/interface/macrocache state owned by `mainIdx`
+  ## while preserving `system` and any other preloaded modules in `g`.
+  if g == nil or mainIdx == InvalidFileIdx:
+    return
+  let idx = mainIdx.int32
+  let mainMod = g.getModule(mainIdx)
+  if mainMod != nil:
+    initStrTables(g, mainMod)
+    mainMod.ast = nil
+  g.cachedMods.excl(mainIdx.int)
+  g.hookClosure.excl(mainIdx.int)
+  g.clearInstCaches(mainIdx.int)
+
+  template delItemIdKeys(tab; targetMod: int32) =
+    var toDel: seq[ItemId] = @[]
+    for k in tab.keys:
+      if k.module == targetMod:
+        toDel.add k
+    for k in toDel:
+      tab.del k
+
+  for op in TTypeAttachedOp:
+    delItemIdKeys(g.attachedOps[op], idx)
+  delItemIdKeys(g.methodsPerGenericType, idx)
+  delItemIdKeys(g.memberProcsPerType, idx)
+  delItemIdKeys(g.initializersPerType, idx)
+  delItemIdKeys(g.enumToStringProcs, idx)
+  delItemIdKeys(g.methodsPerType, idx)
+  delItemIdKeys(g.bucketTable, idx)
+  delItemIdKeys(g.objectTree, idx)
+
+  var staleDisambs: seq[(int, int32)] = @[]
+  for k, v in g.instDisambs.pairs:
+    if v.module == idx:
+      staleDisambs.add k
+  for k in staleDisambs:
+    g.instDisambs.del k
+
+  let loId = toId(itemId(idx, 0'i32))
+  let hiId = toId(itemId(idx + 1'i32, 0'i32))
+  let loBk = toId(backendItemId(idx, 0'i32))
+  let hiBk = toId(backendItemId(idx + 1'i32, 0'i32))
+  var staleBodyHashes: seq[int] = @[]
+  for k in g.symBodyHashes.keys:
+    if (k >= loId and k < hiId) or (k >= loBk and k < hiBk):
+      staleBodyHashes.add k
+  for k in staleBodyHashes:
+    g.symBodyHashes.del k
+
+  g.importDeps.del(mainIdx)
+  g.suggestSymbols.del(mainIdx)
+  g.suggestErrors.del(mainIdx)
+  g.nifReplayActions.del(idx)
+  g.nifExpansions.del(idx)
+
+  let sysIdx = if g.config != nil: g.config.m.systemFileIdx else: InvalidFileIdx
+  g.clearDepsFrom(mainIdx, keepTarget = sysIdx)
+
+  var staleIncl: seq[FileIndex] = @[]
+  for incFile, modFile in g.inclToMod.pairs:
+    if incFile == mainIdx or modFile == mainIdx:
+      staleIncl.add incFile
+  for incFile in staleIncl:
+    g.inclToMod.del incFile
+
+  g.cacheSeqs.clear()
+  g.cacheCounters.clear()
+  g.cacheTables.clear()
+  g.globalDestructors.setLen(0)
+  g.owners.setLen(0)
+  g.importStack.setLen(0)
+  g.cycleGroups.clear()
+
 proc getBody*(g: ModuleGraph; s: PSym): PNode {.inline.} =
   if g.config.cmd == cmdNifC: g.icBodyDeps.incl s.itemId.module
   result = s.ast[bodyPos]

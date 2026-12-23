@@ -1029,4 +1029,121 @@ for i in 0 ..< 200: bigList.add i
   doAssert sess.listSymbols().len == 0
   doAssert not sess.inspectSymbol("counter").found
 
+# ---------------------------------------------------------------------------
+# 12. Stdlib pre-warming (`preloadModules`), runtime reconfiguration, and fast
+#     sound `reset()` reusing pre-compiled stdlib modules
+# ---------------------------------------------------------------------------
+block testPreloadAndFastReset:
+  let stdlib = findNimStdLibCompileTime()
+  var vfsFiles = newTable[string, string]()
+  vfsFiles["/vfs/dynmod.nim"] = "proc version*(): int = 1\n"
+
+  proc makeTestProvider(files: TableRef[string, string]): SourceProvider =
+    SourceProvider(
+      canonicalize: proc (p: AbsoluteFile): AbsoluteFile {.gcsafe.} = p,
+      exists: proc (p: AbsoluteFile): bool {.gcsafe.} =
+        let s = p.string
+        if files != nil and files.hasKey(s): return true
+        fileExists(s),
+      read: proc (p: AbsoluteFile): string {.gcsafe.} =
+        let s = p.string
+        if files != nil and files.hasKey(s): return files[s]
+        readFile(s)
+    )
+
+  # Start with pure stdlib-only provider (simulating Wizer build-time snapshot).
+  var sess = createReplSession(
+    "repl_preload.nim",
+    @[stdlib],
+    sourceProvider = makeTestProvider(nil)
+  )
+  let hotMods = @[
+    "std/macros", "std/strutils", "std/sequtils", "std/tables", "std/sets",
+    "std/options", "std/math", "std/algorithm", "std/hashes", "std/json",
+    "std/strformat", "std/parseutils", "std/unicode", "std/bitops", "std/sugar"
+  ]
+  let warmed = sess.preloadModules(hotMods)
+  doAssert warmed.len == hotMods.len,
+    "expected all " & $hotMods.len & " modules warmed, got " & $warmed.len & ": " & $warmed
+  doAssert sess.preloadedModules().len == hotMods.len
+
+  # Namespace MUST stay 100% clean after preloading.
+  doAssert sess.listSymbols().len == 0
+  doAssert sess.listBindings().len == 0
+
+  # Unimported stdlib symbols must NOT leak into REPL scope before `import`.
+  var r = sess.evalChunk("toUpperAscii(\"abc\")")
+  doAssert r.status == tsCompileError
+
+  # Now attach a live VFS sourceProvider + search path + limits (runtime attach).
+  sess.setSourceProvider(makeTestProvider(vfsFiles))
+  sess.addSearchPath("/vfs")
+  sess.setMaxSteps(200_000)
+
+  # Import all warmed modules and use them + VFS module + user bindings + macrocache.
+  r = sess.evalChunk("""
+import std/[macros, strutils, sequtils, tables, sets, options, math, algorithm,
+            hashes, json, strformat, parseutils, unicode, bitops, sugar, macrocache]
+import dynmod
+
+const mc = CacheCounter"preload_test_cnt"
+static: inc mc
+
+type UserBox = object
+  val: int
+
+var userVar = 100
+var bigBuf = newSeq[int](1000)
+let j = %*{"k": toUpperAscii("nim"), "v": version(), "pop": countSetBits(0b10110)}
+proc userFn(x: int): int = x + userVar
+macro userMac(): untyped = newLit(777)
+
+let jk = j["k"].getStr
+let jv = j["v"].getInt
+let jp = j["pop"].getInt
+fmt"{jk}:{jv}:{jp}:{userFn(23)}:{userMac()}:{mc.value}"
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue and r.valueNode.strVal == "NIM:1:3:123:777:1",
+    "unexpected preloaded eval result: " & (if r.hasValue: r.valueNode.strVal else: "<none>")
+  doAssert sess.vmCtx().mem.bytesInUse > 0
+
+  # Fast reset must wipe 100% of user state, VFS modules, macrocache, and VM heap
+  # while keeping preloaded stdlib modules compiled in ModuleGraph.
+  vfsFiles["/vfs/dynmod.nim"] = "proc version*(): int = 2\n"
+  sess.reset()
+
+  doAssert sess.listSymbols().len == 0
+  doAssert sess.listBindings().len == 0
+  doAssert sess.vmCtx().mem.bytesInUse == 0,
+    "expected 0 VM heap bytes after reset, got: " & $sess.vmCtx().mem.bytesInUse
+
+  # Prior user bindings, macros, types, and imports must be gone.
+  doAssert sess.evalChunk("userVar").status == tsCompileError
+  doAssert sess.evalChunk("userFn(1)").status == tsCompileError
+  doAssert sess.evalChunk("userMac()").status == tsCompileError
+  doAssert sess.evalChunk("var b: UserBox").status == tsCompileError
+  doAssert sess.evalChunk("toUpperAscii(\"x\")").status == tsCompileError
+
+  # Preloaded stdlib imports STILL work immediately after fast reset, VFS module
+  # re-reads v2 cleanly, and macrocache counter starts fresh from 0 -> 1.
+  r = sess.evalChunk("""
+import std/[strutils, tables, json, macrocache]
+import dynmod
+const mc2 = CacheCounter"preload_test_cnt"
+static: inc mc2
+let j2 = %*{"name": toUpperAscii("reset"), "ver": version(), "cnt": mc2.value}
+j2["name"].getStr & ":" & $j2["ver"].getInt & ":" & $j2["cnt"].getInt
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue and r.valueNode.strVal == "RESET:2:1",
+    "unexpected post-reset result: " & (if r.hasValue: r.valueNode.strVal else: "<none>")
+
+  # Explicit fullReset also works cleanly.
+  sess.fullReset()
+  doAssert sess.preloadedModules().len == 0
+  doAssert sess.listSymbols().len == 0
+  r = sess.evalChunk("1 + 2")
+  doAssert r.status == tsOk and r.hasValue and r.valueNode.intVal == 3
+
 echo "nimrepl passed"
