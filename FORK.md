@@ -269,6 +269,10 @@ lists the stage hashes and the category and focused test results.
 | `fc808ac0b` | Track tickets wrapped into pending sink arguments | [Wrapped sink argument](pedro_notes/defects/linear-wrapped-sink.md) |
 | `1917753f4` | Defer the destructor check of staged constructor fields | [Staged field](pedro_notes/defects/linear-staged-field.md) |
 | `f7987b5a0` | Defer the generated sink diagnostic for case objects | [Case object sink](pedro_notes/defects/linear-case-object-sink.md) |
+| `9931f8a` | Pass parameter 0 by address for VM `lent`-returning routines | [VM `lent` getter aliasing](pedro_notes/defects/vm-lent-getter-aliasing.md) |
+| `d1619d2` | Stage pending `sink` arguments and constructors on exception unwind | [Sink argument exception unwind](pedro_notes/defects/sink-arg-exception-unwind.md) |
+| `6b9ed8d` | Roll back speculative `typeInstCache` entries on `compiles` exit and `probing` failure | [`compiles` type cache](pedro_notes/defects/compiles-type-cache.md) |
+| `262ba67` | Flatten `of A, B` inheritance and strip comments/empty nodes in declaration concepts | [Declaration concept inheritance & docs](pedro_notes/defects/concept-decl-inherit-doc.md) |
 
 The first six commits preserve the earlier prepared changes, each with a focused
 defect note. `047bd0a72` separately preserves the original research and establishes
@@ -362,6 +366,16 @@ failed, 1 skipped), `statictypes` (24 passed, 0 failed, 3 skipped), `pragmas`
 `tmacros` (2 passed). On `arc` (`--valgrind:off`), 198 passed and 12 skipped,
 with the only 2 failures both being `tasyncorc.nim` failing to bind hardcoded
 port 8080 (`Address already in use`) in the container environment.
+
+On 23 December 2026, after integrating the four bounded compiler fixes
+(`9931f8a` through `262ba67`), a 2-stage self-hosted release rebuild
+(`tools/pedro_build.nims` -> `bin/nim-local`) passed the smoke check and
+Testament across `compiles` (8 passed, 0 failed), `vm` (165 passed, 0 failed),
+`lent` (15 passed, 0 failed), `concepts` (63 passed, 0 failed, 1 declared skip
+`tswizzle.nim`), and `destructor` (`--valgrind:off`: 167 passed, 0 failed).
+On `arc` (`--valgrind:off`), 211 passed with the only 2 failures both being
+`tasyncorc.nim` failing to bind hardcoded port 8080 (`Address already in use`)
+in the container environment.
 
 ## Runtime lab
 

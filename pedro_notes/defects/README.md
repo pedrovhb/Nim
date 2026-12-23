@@ -59,6 +59,10 @@ and focused regression. Original November 10 investigation records remain under
 | A runtime field value blocks reuse of a discharged wrapper | [Staged field](linear-staged-field.md) (`1917753f4`) | Review of the reassignment proof |
 | A case object's generated sink is rejected before the overwrite proof | [Case object sink](linear-case-object-sink.md) (`f7987b5a0`) | Review of the reassignment proof |
 | `nim doc` crashes on an inlined iterator's unchecked example | [Runnable examples in `compiles`](runnable-examples-compiles.md) (`7398449c8`) | Documentation CI while indexing `rst.nim` |
+| VM `lent`-returning routines alias dangling callee frames | [VM `lent` getter aliasing](vm-lent-getter-aliasing.md) (`9931f8a`) | Pattern-extraction compiler audit (`vmgen.isPassByRef` parity) |
+| Pending `sink` arguments and constructors leak on later exceptions | [Sink argument exception unwind](sink-arg-exception-unwind.md) (`d1619d2`) | Linear ownership & exception-unwind audit |
+| Speculative `compiles(...)` and `probing` instantiations poison `typeInstCache` | [`compiles` type cache](compiles-type-cache.md) (`6b9ed8d`) | Speculative-cache audit (`tryExpr` rollback) |
+| Declaration concepts ignore `of A, B` inheritance and crash on doc comments | [Declaration concept inheritance & docs](concept-decl-inherit-doc.md) (`262ba67`) | Concept composition & `doc` comment audit |
 
 Use `git log --oneline -- pedro_notes/defects/<name>.md` to find the exact local
 fix and subsequent validation updates. Changes that only record validation or
