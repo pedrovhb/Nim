@@ -279,6 +279,7 @@ lists the stage hashes and the category and focused test results.
 | `67761ffb3` | Fix compiler WASI and `-d:nimNoVmProcesses` builds (`gorgeimpl` `ProveInit`, `sharedcounters` `flock`, `compiler/nim.cfg` `threads:on`) | [WASI compiler builds](pedro_notes/defects/wasi-compiler-builds.md) |
 | `37a898f73` | Add `-d:wasiStackSize:<bytes>` and `-d:wasiEmulatedGetpid` WASI linker options (`compiler/nim.cfg` enables emulated `getpid` on WASI) | Commit + `tests/compilerapi/twasi_target.nim` + [WASI pattern guide](doc/patterns/wasi-component-model.md) |
 | `84bcbf4a8` | Harden `compiler/nimrepl.nim` error containment (`tsMemoryLimit`, `tsInternalError`), honest non-rollback/non-poisoning runtime errors, and `reset()` | Commit + `tests/compilerapi/tnimrepl.nim` |
+| `69f7f1e01` | Reject unknown/unconstrained `tagEffects` against `.forbids` when `raises` is specified (`compiler/types.nim`) | [Forbids unknown tags](pedro_notes/defects/forbids-unknown-tags.md) |
 
 The first six commits preserve the earlier prepared changes, each with a focused
 defect note. `047bd0a72` separately preserves the original research and establishes
@@ -412,7 +413,7 @@ both `--mm:orc` and `--mm:refc` (covering partial-mutation runtime errors,
 runtime and compile-time `VmMemLimitError` -> `tsMemoryLimit`, host `Defect` ->
 `tsInternalError`, and `reset()`); and `compiler/nimrepl.nim` built and
 validated cleanly on `--os:wasi` using `-d:wasiStackSize:4194304` with zero raw
-`--passL` flags.
+`--passL` flags. The `.forbids` unknown-tags fix (`69f7f1e01`) was verified with a fresh 2-stage rebuild (`bin/nim-local`) across Testament `effects` (58/58 C) and `concepts` (60/60 C/C++, 1 declared skip).
 
 ## Runtime lab
 

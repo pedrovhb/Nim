@@ -64,6 +64,7 @@ and focused regression. Original November 10 investigation records remain under
 | Speculative `compiles(...)` and `probing` instantiations poison `typeInstCache` | [`compiles` type cache](compiles-type-cache.md) (`6b9ed8d`) | Speculative-cache audit (`tryExpr` rollback) |
 | Declaration concepts ignore `of A, B` inheritance and crash on doc comments | [Declaration concept inheritance & docs](concept-decl-inherit-doc.md) (`262ba67`) | Concept composition & `doc` comment audit |
 | Compiler/VM embedding builds fail on `--os:wasi` and `-d:nimNoVmProcesses` (`ProveInit`, `flock`, `threads:on`) | [WASI compiler builds](wasi-compiler-builds.md) (`67761ffb3`) | Native WASI / `nimrepl.nim` WASI build verification |
+| `.forbids` effect check accepts unknown tags when `raises` is set | [Forbids unknown tags](forbids-unknown-tags.md) (`69f7f1e01`) | `nim-component` `SyncWitExport` vs `AsyncWitExport` concept contracts |
 
 Use `git log --oneline -- pedro_notes/defects/<name>.md` to find the exact local
 fix and subsequent validation updates. Changes that only record validation or
