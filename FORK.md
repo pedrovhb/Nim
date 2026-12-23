@@ -277,6 +277,8 @@ lists the stage hashes and the category and focused test results.
 | `dbbbe83f6` | Add WASI stdlib, malloc-backed page allocator, and `wasi-libc` POSIX ABI compatibility | Commit + `tests/compilerapi/twasi_stdlib.nim` |
 | `b8263a57f` | Enable non-`mmap` `std/memfiles` fallback on WASI | Commit + `tests/compilerapi/twasi_stdlib.nim` |
 | `67761ffb3` | Fix compiler WASI and `-d:nimNoVmProcesses` builds (`gorgeimpl` `ProveInit`, `sharedcounters` `flock`, `compiler/nim.cfg` `threads:on`) | [WASI compiler builds](pedro_notes/defects/wasi-compiler-builds.md) |
+| `37a898f73` | Add `-d:wasiStackSize:<bytes>` and `-d:wasiEmulatedGetpid` WASI linker options (`compiler/nim.cfg` enables emulated `getpid` on WASI) | Commit + `tests/compilerapi/twasi_target.nim` + [WASI pattern guide](doc/patterns/wasi-component-model.md) |
+| `84bcbf4a8` | Harden `compiler/nimrepl.nim` error containment (`tsMemoryLimit`, `tsInternalError`), honest non-rollback/non-poisoning runtime errors, and `reset()` | Commit + `tests/compilerapi/tnimrepl.nim` |
 
 The first six commits preserve the earlier prepared changes, each with a focused
 defect note. `047bd0a72` separately preserves the original research and establishes
@@ -401,6 +403,16 @@ component (records, lists, strings, `result`, linear `resource` with ORC
 destructor verified via both direct `wasm-component-ld` and `-d:wasiCoreModule` +
 `wasm-tools component new`), and a live multi-turn `compiler/nimrepl.nim`
 `ReplSession` running inside `wasmtime`.
+
+Follow-up WASI ergonomics and `nimrepl` hardening (`37a898f73` and `84bcbf4a8`)
+were verified with a fresh 2-stage self-hosted rebuild (`bin/nim-local`):
+Testament passed `twasi_target.nim` (1/1), `twasi_stdlib.nim` (1/1), and
+`twasi_compiler_build.nim` (1/1); direct runs of `tnimrepl.nim` passed under
+both `--mm:orc` and `--mm:refc` (covering partial-mutation runtime errors,
+runtime and compile-time `VmMemLimitError` -> `tsMemoryLimit`, host `Defect` ->
+`tsInternalError`, and `reset()`); and `compiler/nimrepl.nim` built and
+validated cleanly on `--os:wasi` using `-d:wasiStackSize:4194304` with zero raw
+`--passL` flags.
 
 ## Runtime lab
 
