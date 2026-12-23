@@ -10,9 +10,11 @@
 ## Stateful interactive REPL session over the Nim VM with:
 ## - persistent multi-turn semantic and VM state,
 ## - top-level shadowing across turns (preserving old closures/procs),
-## - atomic compile-error and static effect-policy rollback,
+## - atomic pre-execution rollback on compile, static-effect, and compile-time errors,
+## - honest non-poisoning runtime error reporting (`CatchableError`, `VmMemLimitError`,
+##   and host/interpreter `Defect` containment without fake runtime rollback),
+## - explicit session `reset()`,
 ## - structured diagnostic & stdout capture,
-## - runtime exception recovery,
 ## - binding introspection and budgeted value formatting.
 
 import
@@ -35,7 +37,8 @@ export
 
 type
   TurnStatus* = enum
-    tsOk, tsCompileError, tsPolicyBlocked, tsRuntimeError
+    tsOk, tsCompileError, tsPolicyBlocked, tsRuntimeError,
+    tsMemoryLimit, tsInternalError
 
   ReplDiagnostic* = object
     severity*: Severity
@@ -67,12 +70,24 @@ type
     capturingDiags: bool
     capturingStdout: bool
 
+  RegisteredRoutine = object
+    pkg, module, name: string
+    impl: proc (a: VmArgs) {.closure, gcsafe.}
+
   ReplSession* = ref object
     interp*: Interpreter
     semantic*: PContext
     turnIndex*: int
     effectPolicy*: EffectPolicy
     scriptName: string
+    searchPaths: seq[string]
+    flags: TSandboxFlags
+    defines: seq[(string, string)]
+    registerOps: bool
+    sourceProvider: SourceProvider
+    maxHeapBytes: int
+    pureOpsRegistered: bool
+    routines: seq[RegisteredRoutine]
     destroyed: bool
     capture: CaptureState
 
@@ -418,20 +433,14 @@ proc queryTurnEffects(c: PContext; module: PSym;
     let (eff, defect) = trackStmtEffects(c, module, checkedTail, isTopLevel = true)
     collectEffects(eff, defect, result)
 
-proc createReplSession*(scriptName: string;
-                        searchPaths: openArray[string];
-                        flags: TSandboxFlags = {};
-                        defines = @[("nimscript", "true")];
-                        registerOps = true;
-                        sourceProvider: SourceProvider = nil;
-                        effectPolicy: EffectPolicy = nil): ReplSession =
+proc initReplState(s: ReplSession) =
   let interp = createInterpreter(
-    scriptName = scriptName,
-    searchPaths = searchPaths,
-    flags = flags,
-    defines = defines,
-    registerOps = registerOps,
-    sourceProvider = sourceProvider
+    scriptName = s.scriptName,
+    searchPaths = s.searchPaths,
+    flags = s.flags,
+    defines = s.defines,
+    registerOps = s.registerOps,
+    sourceProvider = s.sourceProvider
   )
   let graph = interp.getGraph()
   let conf = graph.config
@@ -475,7 +484,7 @@ proc createReplSession*(scriptName: string;
   # fails and rolls back, `system` stays cleanly imported in `moduleScope` and
   # `c.imports`.
   let warmupName =
-    if scriptName.len > 0: scriptName
+    if s.scriptName.len > 0: s.scriptName
     else: "repl_init.nim"
   let warmupAst = parseString("discard", graph.cache, conf, warmupName)
   discard semWithPContext(semantic, warmupAst)
@@ -495,19 +504,67 @@ proc createReplSession*(scriptName: string;
   semantic.topLevelScope.depthLevel = 1
   semantic.currentScope = semantic.topLevelScope
 
+  s.interp = interp
+  s.semantic = semantic
+  s.capture = cap
+  s.turnIndex = 0
+
+  let ctx = PCtx(graph.vm)
+  if ctx != nil:
+    if s.pureOpsRegistered:
+      registerPureVmOps(ctx)
+    if s.maxHeapBytes > 0:
+      ctx.mem.maxBytesInUse = s.maxHeapBytes
+  for r in s.routines:
+    nimeval.implementRoutine(interp, r.pkg, r.module, r.name, r.impl)
+
+proc createReplSession*(scriptName: string;
+                        searchPaths: openArray[string];
+                        flags: TSandboxFlags = {};
+                        defines = @[("nimscript", "true")];
+                        registerOps = true;
+                        sourceProvider: SourceProvider = nil;
+                        effectPolicy: EffectPolicy = nil): ReplSession =
   result = ReplSession(
-    interp: interp,
-    semantic: semantic,
-    turnIndex: 0,
     effectPolicy: effectPolicy,
     scriptName: scriptName,
-    destroyed: false,
-    capture: cap
+    searchPaths: @searchPaths,
+    flags: flags,
+    defines: @defines,
+    registerOps: registerOps,
+    sourceProvider: sourceProvider,
+    maxHeapBytes: 0,
+    pureOpsRegistered: false,
+    routines: @[],
+    destroyed: false
   )
+  initReplState(result)
+
+proc reset*(s: ReplSession) =
+  ## Discards all live REPL bindings and VM state and reinitializes a clean
+  ## session with the original configuration, `sourceProvider`, `effectPolicy`,
+  ## heap ceiling, pure ops, and registered host routines.
+  requireSession(s)
+  let oldInterp = s.interp
+  s.semantic = nil
+  s.capture = nil
+  s.interp = nil
+  if oldInterp != nil:
+    destroyInterpreter(oldInterp)
+  initReplState(s)
 
 proc implementRoutine*(s: ReplSession; pkg, module, name: string;
                        impl: proc (a: VmArgs) {.closure, gcsafe.}) =
   requireSession(s)
+  var updated = false
+  for i in 0 ..< s.routines.len:
+    if s.routines[i].pkg == pkg and s.routines[i].module == module and
+        s.routines[i].name == name:
+      s.routines[i].impl = impl
+      updated = true
+      break
+  if not updated:
+    s.routines.add RegisteredRoutine(pkg: pkg, module: module, name: name, impl: impl)
   nimeval.implementRoutine(s.interp, pkg, module, name, impl)
 
 proc setEffectPolicy*(s: ReplSession; policy: EffectPolicy) =
@@ -531,6 +588,7 @@ proc vmCtx*(s: ReplSession): PCtx =
 proc setMaxHeapBytes*(s: ReplSession; maxBytes: int) =
   ## Sets the VM heap allocation ceiling (`0` disables the limit).
   requireSession(s)
+  s.maxHeapBytes = maxBytes
   let ctx = PCtx(s.interp.getGraph().vm)
   if ctx != nil:
     ctx.mem.maxBytesInUse = maxBytes
@@ -539,6 +597,7 @@ proc registerPureOps*(s: ReplSession) =
   ## Registers only host-FS-free, process-free VM ops (for browser WASM hosts
   ## initialized with `registerOps = false`).
   requireSession(s)
+  s.pureOpsRegistered = true
   let ctx = PCtx(s.interp.getGraph().vm)
   if ctx != nil:
     registerPureVmOps(ctx)
@@ -840,18 +899,55 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
 
   let cp = takeCheckpoint(c)
 
-  # 1. Parse source chunk.
+  proc ensureErrorDiag(fallbackMsg: string) =
+    var hasErrDiag = false
+    for d in cap.diags:
+      if d.severity == Severity.Error:
+        hasErrDiag = true
+        break
+    if not hasErrDiag and fallbackMsg.len > 0:
+      cap.diags.add ReplDiagnostic(
+        severity: Severity.Error,
+        file: fname,
+        line: 0,
+        col: 0,
+        msg: fallbackMsg
+      )
+
+  proc resetVmTransientState() =
+    if vmCtx != nil:
+      vmCtx.currentExceptionA = 0
+      vmCtx.currentExceptionB = 0
+      vmCtx.exceptionInstr = 0
+      vmCtx.loopIterations = conf.maxLoopIterationsVM
+      vmCtx.callDepth = conf.maxCallDepthVM
+      vmCtx.oldErrorCount = conf.errorCounter
+
+  # 1. Parse source chunk (pre-execution: rollback semantic checkpoint on error).
   var parsed: PNode = nil
-  var parseFailed = false
+  var parseStatus = tsOk
+  var parseErrMsg = ""
   try:
     parsed = parseString(code, graph.cache, conf, fname)
   except ERecoverableError:
-    parseFailed = true
+    parseStatus = tsCompileError
+  except VmMemLimitError as e:
+    parseStatus = tsMemoryLimit
+    parseErrMsg = e.msg
+  except CatchableError as e:
+    parseStatus = tsCompileError
+    parseErrMsg = e.msg
+  except Defect as e:
+    parseStatus = tsInternalError
+    parseErrMsg = $e.name & ": " & e.msg
 
-  if parseFailed or conf.errorCounter > cp.errorCounter:
+  if parseStatus != tsOk or conf.errorCounter > cp.errorCounter:
+    let st = if parseStatus != tsOk: parseStatus else: tsCompileError
+    ensureErrorDiag(parseErrMsg)
     restoreCheckpoint(c, vmCtx, cp)
+    resetVmTransientState()
     return TurnResult(
-      status: tsCompileError,
+      status: st,
       diagnostics: cap.diags,
       vmHeapBytes: vmCtx.mem.bytesInUse
     )
@@ -873,10 +969,13 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
   )
   c.currentScope = turnScope
 
-  # 3. Semcheck prefix statements and optional trailing expression.
+  # 3. Semcheck prefix statements and optional trailing expression (pre-execution:
+  #    syntax, type, semantic, and compile-time VM errors roll back cleanly
+  #    without mutating live session bindings).
   var checkedPrefix: PNode = nil
   var checkedTail: PNode = nil
-  var semFailed = false
+  var semStatus = tsOk
+  var semErrMsg = ""
 
   try:
     if prefix != nil:
@@ -885,22 +984,62 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
     if conf.errorCounter == cp.errorCounter and tailExpr != nil:
       checkedTail = semExprWithPContext(c, tailExpr)
   except ERecoverableError:
-    semFailed = true
+    semStatus = tsCompileError
+  except VmMemLimitError as e:
+    semStatus = tsMemoryLimit
+    semErrMsg = e.msg
+  except CatchableError as e:
+    semStatus = tsCompileError
+    semErrMsg = e.msg
+  except Defect as e:
+    semStatus = tsInternalError
+    semErrMsg = $e.name & ": " & e.msg
 
-  if semFailed or conf.errorCounter > cp.errorCounter:
+  if semStatus != tsOk or conf.errorCounter > cp.errorCounter:
+    let st = if semStatus != tsOk: semStatus else: tsCompileError
+    ensureErrorDiag(semErrMsg)
     restoreCheckpoint(c, vmCtx, cp)
+    resetVmTransientState()
     return TurnResult(
-      status: tsCompileError,
+      status: st,
       diagnostics: cap.diags,
       vmHeapBytes: vmCtx.mem.bytesInUse
     )
 
   # 4. Static effect analysis & policy gate BEFORE committing or running VM code.
-  let effects = queryTurnEffects(c, mainMod, checkedPrefix, checkedTail)
-  let checkedAst = combineCheckedAst(checkedPrefix, checkedTail)
+  var effects = TurnEffects()
+  var policyAllowed = true
+  var policyStatus = tsOk
+  var policyErrMsg = ""
+  try:
+    effects = queryTurnEffects(c, mainMod, checkedPrefix, checkedTail)
+    let checkedAst = combineCheckedAst(checkedPrefix, checkedTail)
+    if s.effectPolicy != nil:
+      policyAllowed = s.effectPolicy(effects, checkedAst)
+  except VmMemLimitError as e:
+    policyStatus = tsMemoryLimit
+    policyErrMsg = e.msg
+  except CatchableError as e:
+    policyStatus = tsInternalError
+    policyErrMsg = e.msg
+  except Defect as e:
+    policyStatus = tsInternalError
+    policyErrMsg = $e.name & ": " & e.msg
 
-  if s.effectPolicy != nil and not s.effectPolicy(effects, checkedAst):
+  if policyStatus != tsOk:
+    ensureErrorDiag(policyErrMsg)
     restoreCheckpoint(c, vmCtx, cp)
+    resetVmTransientState()
+    return TurnResult(
+      status: policyStatus,
+      diagnostics: cap.diags,
+      effects: effects,
+      vmHeapBytes: vmCtx.mem.bytesInUse
+    )
+
+  if not policyAllowed:
+    restoreCheckpoint(c, vmCtx, cp)
+    resetVmTransientState()
     return TurnResult(
       status: tsPolicyBlocked,
       diagnostics: cap.diags,
@@ -909,9 +1048,12 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
     )
 
   # 5. Commit turn scope into topLevelScope (with shadowing).
+  #    From this point on, turn execution begins: any runtime mutations performed
+  #    before an exception/limit/defect stay live and inspectable (no fake runtime
+  #    rollback and no session poisoning).
   commitTurnScope(c, turnScope)
 
-  # 6. Execute in VM with stdout capture and exception recovery.
+  # 6. Execute in VM with stdout capture and honest, non-poisoning error containment.
   let prevWritelnHook = conf.writelnHook
   cap.stdoutLines.setLen(0)
   cap.capturingStdout = true
@@ -924,15 +1066,10 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
     conf.writelnHook = prevWritelnHook
 
   setupGlobalCtx(mainMod, graph, idgen)
-  vmCtx.oldErrorCount = conf.errorCounter
-  vmCtx.loopIterations = conf.maxLoopIterationsVM
-  vmCtx.callDepth = conf.maxCallDepthVM
-  vmCtx.currentExceptionA = 0
-  vmCtx.currentExceptionB = 0
-  vmCtx.exceptionInstr = 0
+  resetVmTransientState()
 
   let errCountBeforeExec = conf.errorCounter
-  var runtimeErr = false
+  var runtimeStatus = tsOk
   var runtimeErrMsg = ""
   var valNode: PNode = nil
 
@@ -942,19 +1079,23 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
     if conf.errorCounter == errCountBeforeExec and
         checkedTail != nil and checkedTail.kind != nkEmpty:
       valNode = evalExpr(vmCtx, checkedTail)
-  except CatchableError as e:
-    runtimeErr = true
+  except VmMemLimitError as e:
+    runtimeStatus = tsMemoryLimit
     runtimeErrMsg = e.msg
+  except CatchableError as e:
+    runtimeStatus = tsRuntimeError
+    runtimeErrMsg = e.msg
+  except Defect as e:
+    runtimeStatus = tsInternalError
+    runtimeErrMsg = $e.name & ": " & e.msg
   finally:
     # Always reset transient VM exception/budget/error-sync state so turn N+1
-    # executes cleanly even after an unhandled exception or loop/call limit.
-    vmCtx.currentExceptionA = 0
-    vmCtx.currentExceptionB = 0
-    vmCtx.exceptionInstr = 0
-    vmCtx.loopIterations = conf.maxLoopIterationsVM
-    vmCtx.callDepth = conf.maxCallDepthVM
+    # executes cleanly without poisoning the session, even after an unhandled
+    # exception, memory ceiling, loop/call limit, or host defect.
+    resetVmTransientState()
 
-  if runtimeErr or conf.errorCounter > errCountBeforeExec:
+  if runtimeStatus != tsOk or conf.errorCounter > errCountBeforeExec:
+    let st = if runtimeStatus != tsOk: runtimeStatus else: tsRuntimeError
     # Strip VM stack-trace lines appended right before bailout from stdoutBuf.
     var cutAt = -1
     for i in countdown(cap.stdoutLines.len - 1, 0):
@@ -964,21 +1105,9 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
     if cutAt >= 0:
       cap.stdoutLines.setLen(cutAt)
 
-    # Ensure at least one Error diagnostic is present if an exception escaped
-    # without firing structuredErrorHook.
-    var hasErrDiag = false
-    for d in cap.diags:
-      if d.severity == Severity.Error:
-        hasErrDiag = true
-        break
-    if not hasErrDiag and runtimeErrMsg.len > 0:
-      cap.diags.add ReplDiagnostic(
-        severity: Severity.Error,
-        file: fname,
-        line: 0,
-        col: 0,
-        msg: runtimeErrMsg
-      )
+    # Ensure at least one Error diagnostic is present if an exception/defect
+    # escaped without firing structuredErrorHook.
+    ensureErrorDiag(runtimeErrMsg)
 
     # Restore error counters so subsequent turns are not skipped by interpreterCode
     # or aborted by errorMax.
@@ -992,7 +1121,7 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
       outBuf.add '\n'
 
     return TurnResult(
-      status: tsRuntimeError,
+      status: st,
       stdoutBuf: outBuf,
       diagnostics: cap.diags,
       effects: effects,
@@ -1293,6 +1422,8 @@ proc destroyReplSession*(s: ReplSession) =
   let interp = s.interp
   s.semantic = nil
   s.effectPolicy = nil
+  s.sourceProvider = nil
+  s.routines.setLen(0)
   s.capture = nil
   s.interp = nil
   if interp != nil:

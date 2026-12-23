@@ -395,14 +395,65 @@ preserved
   doAssert r.status == tsOk, $r.diagnostics
   doAssert r.hasValue and r.valueNode.intVal == 50
 
-  # Also test runtime exception inside prefix statement
+  # Partial state mutation BEFORE a runtime exception stays live and inspectable
+  # (honest reporting: no fake runtime rollback and no session poisoning).
   r = s.evalChunk("""
+preserved = 51
 raise newException(ValueError, "prefix boom")
 preserved = 999
 """)
   doAssert r.status == tsRuntimeError
   r = s.evalChunk("preserved")
-  doAssert r.status == tsOk and r.hasValue and r.valueNode.intVal == 50
+  doAssert r.status == tsOk and r.hasValue and r.valueNode.intVal == 51
+
+  # VmMemLimitError at runtime: partial mutation before hitting limit stays live,
+  # returns tsMemoryLimit cleanly without poisoning, and subsequent turns succeed.
+  s.setMaxHeapBytes(r.vmHeapBytes + 64 * 1024)
+  r = s.evalChunk("""
+preserved = 52
+var huge = newString(256 * 1024)
+""")
+  doAssert r.status == tsMemoryLimit, "expected tsMemoryLimit, got: " & $r.status
+  doAssert r.diagnostics.len > 0 and "limit" in r.diagnostics[0].msg.toLowerAscii
+  r = s.evalChunk("preserved + 1")
+  doAssert r.status == tsOk and r.hasValue and r.valueNode.intVal == 53
+
+  # Pre-execution compile-time VmMemLimitError rolls back tentative bindings cleanly.
+  r = s.evalChunk("""
+var shouldRollback = 123
+static:
+  var bigStatic = newString(256 * 1024)
+""")
+  doAssert r.status == tsMemoryLimit, "expected compile-time tsMemoryLimit, got: " & $r.status
+  r = s.evalChunk("shouldRollback")
+  doAssert r.status == tsCompileError
+  s.setMaxHeapBytes(0)
+
+  # Host callback Defect is contained as tsInternalError (never traps/poisons session).
+  let mainMod = s.interp.getMainModule()
+  s.implementRoutine(mainMod.owner.name.s, mainMod.name.s, "hostDefect", proc (a: VmArgs) {.gcsafe.} =
+    raise newException(AssertionDefect, "simulated host defect")
+  )
+  r = s.evalChunk("""
+proc hostDefect() = discard
+preserved = 54
+hostDefect()
+""")
+  doAssert r.status == tsInternalError, "expected tsInternalError, got: " & $r.status
+  doAssert r.diagnostics.len > 0 and "simulated host defect" in r.diagnostics[0].msg
+  r = s.evalChunk("preserved")
+  doAssert r.status == tsOk and r.hasValue and r.valueNode.intVal == 54
+
+  # Explicit reset() clears live bindings while preserving config, callbacks, and limits.
+  s.reset()
+  doAssert s.turnIndex == 0
+  r = s.evalChunk("preserved")
+  doAssert r.status == tsCompileError
+  r = s.evalChunk("""
+proc hostDefect() = discard
+hostDefect()
+""")
+  doAssert r.status == tsInternalError
 
 # =============================================================================
 # 7. stdoutBuf capture, listBindings, formatValueBudgeted, destroyReplSession
