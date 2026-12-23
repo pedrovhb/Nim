@@ -922,4 +922,111 @@ static:
   doAssert r.status == tsOk and r.valueNode.intVal == 3
   doAssert r.stepsExecuted == 0
 
+# 11. Session introspection (`listSymbols`, `inspectSymbol`)
+block:
+  let sess = createReplSession("repl_introspect.nim", [stdLib])
+  defer: sess.destroyReplSession()
+
+  # Empty session has zero user-defined symbols (no system/internal clutter)
+  doAssert sess.listSymbols().len == 0
+  doAssert not sess.inspectSymbol("nonexistent").found
+
+  var r = sess.evalChunk("""
+import std/macros
+
+type
+  Point = object
+    x*, y*: int
+  CustomEffect = object of RootEffect
+
+const MagicConst = 1337
+const MagicArr = [10, 20, 30]
+var counter = 41
+let greeting = "hello world"
+var uninitSeq: seq[int]
+
+proc bump(delta: int): int {.tags: [CustomEffect].} =
+  counter += delta
+  counter
+
+func pureDouble(x: int): int = x * 2
+template twice(body: untyped): untyped = (body; body)
+macro makeTag(): untyped = newLit("macro_ok")
+
+discard bump(1)
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+
+  let syms = sess.listSymbols()
+  var names: seq[string] = @[]
+  for si in syms:
+    doAssert si.found
+    names.add si.name
+  for expected in ["MagicArr", "MagicConst", "Point", "bump", "counter",
+                   "greeting", "makeTag", "pureDouble", "twice", "uninitSeq"]:
+    doAssert expected in names, "missing symbol in listSymbols: " & expected & " got: " & $names
+
+  # Live mutated var shows updated value (42, not 41)
+  let cInfo = sess.inspectSymbol("counter")
+  doAssert cInfo.found
+  doAssert cInfo.kind == "var"
+  doAssert cInfo.typeRepr == "int"
+  doAssert cInfo.valueRepr == "42", "got: " & cInfo.valueRepr
+
+  # Let and const (scalar + aggregate) show formatted values
+  let gInfo = sess.inspectSymbol("greeting")
+  doAssert gInfo.found and gInfo.kind == "let"
+  doAssert gInfo.valueRepr == "\"hello world\""
+
+  let mInfo = sess.inspectSymbol("MagicConst")
+  doAssert mInfo.found and mInfo.kind == "const"
+  doAssert mInfo.valueRepr == "1337", "got: " & mInfo.valueRepr
+
+  let aInfo = sess.inspectSymbol("MagicArr")
+  doAssert aInfo.found and aInfo.kind == "const"
+  doAssert aInfo.valueRepr == "[10, 20, 30]", "got: " & aInfo.valueRepr
+
+  # Uninitialized seq never traps
+  let uInfo = sess.inspectSymbol("uninitSeq")
+  doAssert uInfo.found and uInfo.kind == "var"
+
+  # Proc reports tags/effects summary
+  let pInfo = sess.inspectSymbol("bump")
+  doAssert pInfo.found and pInfo.kind == "proc"
+  doAssert "CustomEffect" in pInfo.effectsRepr,
+    "expected CustomEffect in effectsRepr, got: " & pInfo.effectsRepr
+
+  # Macro, template, type, and style-insensitive lookup
+  doAssert sess.inspectSymbol("makeTag").found and sess.inspectSymbol("makeTag").kind == "macro"
+  doAssert sess.inspectSymbol("make_tag").found and sess.inspectSymbol("make_tag").name == "makeTag"
+  doAssert sess.inspectSymbol("twice").found and sess.inspectSymbol("twice").kind == "template"
+  doAssert sess.inspectSymbol("Point").found and sess.inspectSymbol("Point").kind == "type"
+
+  # Shadowing updates live symbol metadata & value
+  r = sess.evalChunk("var counter = \"shadowed\"")
+  doAssert r.status == tsOk, $r.diagnostics
+  let c2 = sess.inspectSymbol("counter")
+  doAssert c2.found and c2.typeRepr == "string" and c2.valueRepr == "\"shadowed\""
+
+  # Budgeted formatting truncates large sequences safely
+  r = sess.evalChunk("""
+var bigList: seq[int] = @[]
+for i in 0 ..< 200: bigList.add i
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  let bInfo = sess.inspectSymbol("bigList", maxItems = 5, maxChars = 120)
+  doAssert bInfo.found and bInfo.kind == "var"
+  doAssert bInfo.valueRepr.len <= 120 and "more" in bInfo.valueRepr,
+    "expected budgeted truncation, got: " & bInfo.valueRepr
+
+  # Failed pre-execution turn does not pollute live symbol table
+  r = sess.evalChunk("var badGhost: int = \"nope\"")
+  doAssert r.status == tsCompileError
+  doAssert not sess.inspectSymbol("badGhost").found
+
+  # Reset clears all user symbols
+  sess.reset()
+  doAssert sess.listSymbols().len == 0
+  doAssert not sess.inspectSymbol("counter").found
+
 echo "nimrepl passed"

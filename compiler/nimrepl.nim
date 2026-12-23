@@ -52,6 +52,14 @@ type
     raises*: seq[string]
     canRaiseDefect*: bool
 
+  ReplSymbolInfo* = object
+    found*: bool
+    name*: string
+    kind*: string
+    typeRepr*: string
+    valueRepr*: string
+    effectsRepr*: string
+
   TurnResult* = object
     status*: TurnStatus
     hasValue*: bool
@@ -1457,6 +1465,141 @@ proc formatValueBudgeted*(n: PNode; t: PType; maxItems = 10; maxChars = 1500): s
         result = result[0 ..< (maxChars - suffix.len)] & suffix
       else:
         result = result[0 ..< (maxChars - 3)] & "..."
+
+proc formatSymEffects(sym: PSym): string =
+  if sym == nil or sym.kind notin {skProc, skFunc, skMethod, skIterator, skConverter}:
+    return ""
+  if sym.typ == nil or sym.typ.n == nil or sym.typ.n.len == 0:
+    return ""
+  let effNode = sym.typ.n[0]
+  if effNode == nil or effNode.kind != nkEffectList or effNode.len < effectListLen:
+    return ""
+  var te = TurnEffects()
+  collectEffects(effNode, false, te)
+  var parts: seq[string] = @[]
+  let excNode = effNode[exceptionEffects]
+  if te.raises.len > 0:
+    parts.add "raises: [" & te.raises.join(", ") & "]"
+  elif excNode != nil and excNode.kind != nkEmpty:
+    parts.add "raises: []"
+  let tagsNode = effNode[tagEffects]
+  if te.tags.len > 0:
+    parts.add "tags: [" & te.tags.join(", ") & "]"
+  elif tagsNode != nil and tagsNode.kind != nkEmpty:
+    parts.add "tags: []"
+  result = parts.join(", ")
+
+proc formatSymValue(vmCtx: PCtx; sym: PSym; maxItems, maxChars: int): string =
+  if sym == nil:
+    return ""
+  try:
+    case sym.kind
+    of skVar, skLet:
+      if sfGlobal in sym.flags and vmCtx != nil and vmCtx.globalAddrs.hasKey(sym.itemId):
+        let vnode = vm.getGlobalValue(vmCtx, sym)
+        if vnode != nil and vnode.kind != nkEmpty:
+          result = formatValueBudgeted(vnode, sym.typ, maxItems = maxItems, maxChars = maxChars)
+    of skConst:
+      let constVal =
+        if sym.astdef != nil and sym.astdef.kind != nkEmpty: sym.astdef
+        elif sym.typ != nil and sym.typ.n != nil and sym.typ.n.kind != nkEmpty: sym.typ.n
+        else: nil
+      if constVal != nil:
+        result = formatValueBudgeted(constVal, sym.typ, maxItems = maxItems, maxChars = maxChars)
+    else:
+      result = ""
+  except CatchableError, Defect:
+    result = "<unavailable>"
+
+proc buildSymbolInfo(vmCtx: PCtx; sym: PSym; maxItems, maxChars: int): ReplSymbolInfo =
+  let kindStr = symKindLabel(sym.kind)
+  let typStr =
+    try:
+      if sym.typ != nil: typeToString(sym.typ) else: ""
+    except CatchableError, Defect:
+      ""
+  let effStr =
+    try:
+      formatSymEffects(sym)
+    except CatchableError, Defect:
+      ""
+  result = ReplSymbolInfo(
+    found: true,
+    name: sym.name.s,
+    kind: kindStr,
+    typeRepr: typStr,
+    valueRepr: formatSymValue(vmCtx, sym, maxItems, maxChars),
+    effectsRepr: effStr
+  )
+
+proc listSymbols*(s: ReplSession; maxItems = 8; maxChars = 256): seq[ReplSymbolInfo] =
+  ## Introspects all live user-defined symbols in the REPL session (excluding
+  ## compiler/system internals), including bounded live value previews for
+  ## runtime globals/constants and effect summaries for routines.
+  requireSession(s)
+  result = @[]
+  const VisibleKinds = {
+    skVar, skLet, skConst,
+    skProc, skFunc, skMethod, skIterator, skConverter,
+    skType, skTemplate, skMacro
+  }
+  let vmCtx = PCtx(s.interp.getGraph().vm)
+  var seen = initTable[string, int]()
+  var scope = s.semantic.currentScope
+  while scope != nil and scope != s.semantic.moduleScope:
+    for sym in scope.symbols:
+      if sym.kind notin VisibleKinds: continue
+      if sfGenSym in sym.flags: continue
+      if sym.name.s.len == 0 or sym.name.s[0] == ':': continue
+      let kindStr = symKindLabel(sym.kind)
+      let typStr =
+        try:
+          if sym.typ != nil: typeToString(sym.typ) else: ""
+        except CatchableError, Defect:
+          ""
+      let key =
+        if sym.kind in OverloadableSyms: sym.name.s & "\0" & kindStr & "\0" & typStr
+        else: sym.name.s
+      if not seen.hasKey(key):
+        seen[key] = result.len
+        result.add buildSymbolInfo(vmCtx, sym, maxItems, maxChars)
+    scope = scope.parent
+
+  result.sort(proc (a, b: ReplSymbolInfo): int =
+    result = cmp(a.name, b.name)
+    if result == 0: result = cmp(a.kind, b.kind)
+    if result == 0: result = cmp(a.typeRepr, b.typeRepr)
+  )
+
+proc inspectSymbol*(s: ReplSession; name: string;
+                    maxItems = 12; maxChars = 1024): ReplSymbolInfo =
+  ## Inspects a single live user-defined symbol in the REPL session by exact
+  ## name (falling back to Nim style-insensitive match). Returns a
+  ## `ReplSymbolInfo` with `found == false` if not present.
+  requireSession(s)
+  if name.len == 0:
+    return ReplSymbolInfo(found: false)
+  const VisibleKinds = {
+    skVar, skLet, skConst,
+    skProc, skFunc, skMethod, skIterator, skConverter,
+    skType, skTemplate, skMacro
+  }
+  let vmCtx = PCtx(s.interp.getGraph().vm)
+  var styleMatch: PSym = nil
+  var scope = s.semantic.currentScope
+  while scope != nil and scope != s.semantic.moduleScope:
+    for sym in scope.symbols:
+      if sym.kind notin VisibleKinds: continue
+      if sfGenSym in sym.flags: continue
+      if sym.name.s.len == 0 or sym.name.s[0] == ':': continue
+      if sym.name.s == name:
+        return buildSymbolInfo(vmCtx, sym, maxItems, maxChars)
+      if styleMatch == nil and cmpIgnoreStyle(sym.name.s, name) == 0:
+        styleMatch = sym
+    scope = scope.parent
+  if styleMatch != nil:
+    return buildSymbolInfo(vmCtx, styleMatch, maxItems, maxChars)
+  ReplSymbolInfo(found: false)
 
 proc destroyReplSession*(s: ReplSession) =
   ## Releases the underlying VM interpreter, semantic context, and hooks.
