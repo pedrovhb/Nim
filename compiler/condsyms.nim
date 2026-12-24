@@ -179,4 +179,5 @@ proc initDefines*(symbols: StringTableRef) =
   defineSymbol("nimHasNonZeroDefaultTrait")
   defineSymbol("nimHasFieldCustomPragmas")
   defineSymbol("nimHasPreciseArrGet")
+  defineSymbol("nimHasDefinedHook")
 
