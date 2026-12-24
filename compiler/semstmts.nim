@@ -2412,6 +2412,18 @@ proc bindHookToType(c: PContext; s: PSym; n: PNode; op: TTypeAttachedOp;
   if obj.kind notin {tyObject, tyDistinct, tySequence, tyString}:
     return false
   obj = canonType(c, obj)
+  if op == attachedPreDestroy:
+    let prevDtor = getAttachedOp(c.graph, obj, attachedDestructor)
+    if prevDtor != nil and sfOverridden in prevDtor.flags:
+      localError(c.config, n.info, errGenerated,
+        "cannot bind '=preDestroy' to: " & typeToString(obj) &
+        "; '=destroy' was already defined here: " & (c.config $ prevDtor.info))
+  elif op == attachedDestructor:
+    let prevPre = getAttachedOp(c.graph, obj, attachedPreDestroy)
+    if prevPre != nil:
+      localError(c.config, n.info, errGenerated,
+        "cannot bind '=destroy' to: " & typeToString(obj) &
+        "; '=preDestroy' was already defined here: " & (c.config $ prevPre.info))
   let ao = getAttachedOp(c.graph, obj, op)
   if ao == s:
     discard "forward declared hook"
@@ -2451,7 +2463,7 @@ proc bindTypeHook(c: PContext; s: PSym; n: PNode; op: TTypeAttachedOp) =
                t.len == 2 and t.returnType == nil and t.firstParamType.kind == tyVar
              of attachedTrace:
                t.len == 3 and t.returnType == nil and t.firstParamType.kind == tyVar and t[2].kind == tyPointer
-             of attachedDestructor:
+             of attachedDestructor, attachedPreDestroy:
                t.len == 2 and t.returnType == nil
              else:
                t.len >= 2 and t.returnType == nil
@@ -2467,6 +2479,9 @@ proc bindTypeHook(c: PContext; s: PSym; n: PNode; op: TTypeAttachedOp) =
     of attachedDestructor:
       localError(c.config, n.info, errGenerated,
         "signature for '=destroy' must be proc[T: object](x: var T) or proc[T: object](x: T)")
+    of attachedPreDestroy:
+      localError(c.config, n.info, errGenerated,
+        "signature for '=preDestroy' must be proc[T: object](x: var T) or proc[T: object](x: T)")
     else:
       localError(c.config, n.info, errGenerated,
         "signature for '" & s.name.s & "' must be proc[T: object](x: var T)")
@@ -2478,6 +2493,13 @@ proc semOverride(c: PContext, s: PSym, n: PNode) =
   case name
   of "=destroy":
     bindTypeHook(c, s, n, attachedDestructor)
+    if s.ast != nil:
+      if s.ast[pragmasPos].kind == nkEmpty:
+        s.ast[pragmasPos] = newNodeI(nkPragma, s.info)
+      s.ast[pragmasPos].add newTree(nkExprColonExpr,
+          newIdentNode(c.cache.getIdent("raises"),  s.info), newNodeI(nkBracket, s.info))
+  of "=predestroy":
+    bindTypeHook(c, s, n, attachedPreDestroy)
     if s.ast != nil:
       if s.ast[pragmasPos].kind == nkEmpty:
         s.ast[pragmasPos] = newNodeI(nkPragma, s.info)

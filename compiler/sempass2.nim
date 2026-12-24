@@ -1170,6 +1170,8 @@ proc findHookKind(name: string): (bool, TTypeAttachedOp) =
     result = (true, attachedTrace)
   of "=deepcopy":
     result = (true, attachedDeepCopy)
+  of "=predestroy":
+    result = (true, attachedPreDestroy)
   else:
     result = (false, attachedWasMoved)
 

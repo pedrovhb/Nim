@@ -1384,6 +1384,7 @@ var repSinkTag = registerTag("repsink")
 var repDupTag = registerTag("repdup")
 var repTraceTag = registerTag("reptrace")
 var repDeepCopyTag = registerTag("repdeepcopy")
+var repPreDestroyTag = registerTag("reppredestroy")
 var repEnumToStrTag = registerTag("repenumtostr")
 var repMethodTag = registerTag("repmethod")
 var repPureEnumTag = registerTag("reppureenum")
@@ -1469,6 +1470,7 @@ proc registerNifAstTags*() =
   repDupTag = registerTag("repdup")
   repTraceTag = registerTag("reptrace")
   repDeepCopyTag = registerTag("repdeepcopy")
+  repPreDestroyTag = registerTag("reppredestroy")
   repEnumToStrTag = registerTag("repenumtostr")
   repMethodTag = registerTag("repmethod")
   repPureEnumTag = registerTag("reppureenum")
@@ -1780,6 +1782,8 @@ proc writeOp(w: var Writer; content: var IcBuilder; op: LogEntry) =
       content.addParLe repTraceTag, NoLineInfo
     of attachedDeepCopy:
       content.addParLe repDeepCopyTag, NoLineInfo
+    of attachedPreDestroy:
+      content.addParLe repPreDestroyTag, NoLineInfo
     content.add strToken(pool.strings.getOrIncl(op.key), NoLineInfo)
     content.add symToken(pool.syms.getOrIncl(w.toNifSymName(op.sym)), NoLineInfo)
     content.addParRi()
@@ -4293,7 +4297,7 @@ type
     ## instead, and the chain becomes a `case`.
     ttOther, ttReplay, ttUnusedId, ttModFlags,
     ttRepConverter, ttRepDestroy, ttRepWasMoved, ttRepCopy, ttRepSink, ttRepDup,
-    ttRepTrace, ttRepDeepCopy, ttRepEnumToStr, ttRepMethod, ttRepPureEnum,
+    ttRepTrace, ttRepDeepCopy, ttRepPreDestroy, ttRepEnumToStr, ttRepMethod, ttRepPureEnum,
     ttRepCppMember, ttExport, ttInclude, ttImport, ttOffer, ttTOffer,
     ttModuleSrc, ttExpansion, ttInterface, ttSig, ttImplementation,
     ttLetSection, ttVarSection, ttPragma, ttEagerProc
@@ -4317,6 +4321,7 @@ proc classifyTopTag(name: string): TopTag =
   of "repdup": ttRepDup
   of "reptrace": ttRepTrace
   of "repdeepcopy": ttRepDeepCopy
+  of "reppredestroy": ttRepPreDestroy
   of "repenumtostr": ttRepEnumToStr
   of "repmethod": ttRepMethod
   of "reppureenum": ttRepPureEnum
@@ -4425,6 +4430,9 @@ proc processTopLevel(c: var DecodeContext; cur: var Cursor; flags: set[LoadFlag]
       of ttRepDeepCopy:
         timed tTopLogOps:
           loadLogOp(c, result.logOps, cur, HookEntry, attachedDeepCopy, module)
+      of ttRepPreDestroy:
+        timed tTopLogOps:
+          loadLogOp(c, result.logOps, cur, HookEntry, attachedPreDestroy, module)
       of ttRepEnumToStr:
         timed tTopLogOps:
           loadLogOp(c, result.logOps, cur, EnumToStrEntry, attachedTrace, module)

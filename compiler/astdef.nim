@@ -851,7 +851,8 @@ type
     attachedDup,
     attachedSink,
     attachedTrace,
-    attachedDeepCopy
+    attachedDeepCopy,
+    attachedPreDestroy
 
   TType* {.compilerAcyclic.} = object # \
                               # types are identical iff they have the

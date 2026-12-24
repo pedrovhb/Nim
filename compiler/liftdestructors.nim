@@ -45,6 +45,8 @@ template asink*(t: PType): PSym = getAttachedOp(c.g, t, attachedSink)
 proc fillBody(c: var TLiftCtx; t: PType; body, x, y: PNode)
 proc produceSym(g: ModuleGraph; c: PContext; typ: PType; kind: TTypeAttachedOp;
               info: TLineInfo; idgen: IdGenerator): PSym
+proc instantiateGeneric(c: var TLiftCtx; op: PSym; t, typeInst: PType): PSym
+proc patchBody(g: ModuleGraph; c: PContext; n: PNode; info: TLineInfo; idgen: IdGenerator)
 
 proc createTypeBoundOps*(g: ModuleGraph; c: PContext; orig: PType; info: TLineInfo;
                          idgen: IdGenerator)
@@ -55,9 +57,23 @@ proc at(a, i: PNode, elemType: PType): PNode =
   result[1] = i
   result.typ = elemType
 
+proc getPreDestroyOp(g: ModuleGraph; t: PType): PSym =
+  result = getAttachedOp(g, t, attachedPreDestroy)
+  if result == nil:
+    let skipped = t.skipTypes({tyGenericInst, tyAlias, tySink})
+    if skipped != t:
+      result = getAttachedOp(g, skipped, attachedPreDestroy)
+
+proc hasPreDestroy(g: ModuleGraph; t: PType): bool {.inline.} =
+  getPreDestroyOp(g, t) != nil
+
+proc hasVarPreDestroy(g: ModuleGraph; t: PType): bool {.inline.} =
+  let pre = getPreDestroyOp(g, t)
+  pre != nil and pre.typ != nil and pre.typ.len >= 2 and pre.typ.firstParamType.kind == tyVar
+
 proc destructorOverridden(g: ModuleGraph; t: PType): bool =
   let op = getAttachedOp(g, t, attachedDestructor)
-  op != nil and sfOverridden in op.flags
+  (op != nil and sfOverridden in op.flags) or hasPreDestroy(g, t)
 
 proc fillBodyTup(c: var TLiftCtx; t: PType; body, x, y: PNode) =
   for i, a in t.ikids:
@@ -361,6 +377,16 @@ proc fillBodyObjT(c: var TLiftCtx; t: PType, body, x, y: PNode) =
       body.add destructorCall(c.g, t.destructor, blob)
     let prevKind = c.kind
     c.kind = attachedDestructor
+    var preOp = getPreDestroyOp(c.g, t)
+    if preOp != nil:
+      if preOp.ast != nil and preOp.ast.isGenericRoutine:
+        preOp = instantiateGeneric(c, preOp, t, t.typeInst)
+        if preOp != nil and preOp.ast != nil:
+          patchBody(c.g, c.c, preOp.ast, c.info, c.idgen)
+          setAttachedOp(c.g, c.idgen.module, t, attachedPreDestroy, preOp)
+      if preOp != nil:
+        onUse(c.info, preOp)
+        body.add destructorCall(c, preOp, blob)
     fillBodyObjTImpl(c, t, body, blob, y)
     c.kind = prevKind
 
@@ -527,14 +553,20 @@ proc considerUserDefinedOp(c: var TLiftCtx; t: PType; body, x, y: PNode): bool =
   case c.kind
   of attachedDestructor:
     var op = t.destructor
-    if op != nil and sfOverridden in op.flags:
+    let hasPre = hasPreDestroy(c.g, t)
+    if op != nil and op != c.fn and (sfOverridden in op.flags or hasPre):
 
-      if op.ast.isGenericRoutine:
+      if op.ast != nil and op.ast.isGenericRoutine:
         # patch generic destructor:
         op = instantiateGeneric(c, op, t, t.typeInst)
         setAttachedOp(c.g, c.idgen.module, t, attachedDestructor, op)
 
       #markUsed(c.g.config, c.info, op, c.g.usageSym)
+      onUse(c.info, op)
+      body.add destructorCall(c, op, x)
+      result = true
+    elif op == nil and hasPre:
+      op = produceSym(c.g, c.c, t, attachedDestructor, c.info, c.idgen)
       onUse(c.info, op)
       body.add destructorCall(c, op, x)
       result = true
@@ -563,6 +595,9 @@ proc considerUserDefinedOp(c: var TLiftCtx; t: PType; body, x, y: PNode): bool =
     else:
       result = false
 
+  of attachedPreDestroy:
+    result = false
+    assert(false, "cannot happen")
   of attachedWasMoved:
     var op = getAttachedOp(c.g, t, attachedWasMoved)
     if op != nil and sfOverridden in op.flags:
@@ -745,6 +780,7 @@ proc fillSeqOp(c: var TLiftCtx; t: PType; body, x, y: PNode) =
       # follow all elements:
       forallElements(c, t, body, x, y)
   of attachedWasMoved: body.add genBuiltin(c, mWasMoved, "wasMoved", x)
+  of attachedPreDestroy: assert(false, "cannot happen")
 
 proc useSeqOrStrOp(c: var TLiftCtx; t: PType; body, x, y: PNode) =
   createTypeBoundOps(c.g, c.c, t, body.info, c.idgen)
@@ -790,6 +826,7 @@ proc useSeqOrStrOp(c: var TLiftCtx; t: PType; body, x, y: PNode) =
         return # protect from recursion
       body.add newHookCall(c, op, x, y)
   of attachedWasMoved: body.add genBuiltin(c, mWasMoved, "wasMoved", x)
+  of attachedPreDestroy: assert(false, "cannot happen")
   of attachedDup:
     # XXX: replace these with assertions.
     let op = getAttachedOp(c.g, t, c.kind)
@@ -819,6 +856,7 @@ proc fillStrOp(c: var TLiftCtx; t: PType; body, x, y: PNode) =
   of attachedTrace:
     discard "strings are atomic and have no inner elements that are to trace"
   of attachedWasMoved: body.add genBuiltin(c, mWasMoved, "wasMoved", x)
+  of attachedPreDestroy: assert(false, "cannot happen")
 
 proc cyclicType*(g: ModuleGraph, t: PType): bool =
   case t.kind
@@ -968,7 +1006,7 @@ proc atomicRefOp(c: var TLiftCtx; t: PType; outerBody, x, y: PNode) =
       body.add newAsgnStmt(x, y)
   of attachedDestructor:
     body.add genIf(c, cond, actions)
-  of attachedDeepCopy: assert(false, "cannot happen")
+  of attachedDeepCopy, attachedPreDestroy: assert(false, "cannot happen")
   of attachedTrace:
     if isCyclic:
       if useStatic:
@@ -1062,7 +1100,7 @@ proc atomicClosureOp(c: var TLiftCtx; t: PType; outerBody, x, y: PNode) =
       body.add genIf(c, yenv, callCodegenProc(c.g, "nimIncRef", c.info, yenv))
   of attachedDestructor:
     body.add genIf(c, cond, actions)
-  of attachedDeepCopy: assert(false, "cannot happen")
+  of attachedDeepCopy, attachedPreDestroy: assert(false, "cannot happen")
   of attachedTrace:
     body.add callCodegenProc(c.g, "nimTraceRefDyn", c.info, genAddrOf(xenv, c.idgen), y)
   of attachedWasMoved: body.add genBuiltin(c, mWasMoved, "wasMoved", x)
@@ -1094,7 +1132,7 @@ proc weakrefOp(c: var TLiftCtx; t: PType; body, x, y: PNode) =
       body.add des
     else:
       body.sons.insert(des, 0)
-  of attachedDeepCopy: assert(false, "cannot happen")
+  of attachedDeepCopy, attachedPreDestroy: assert(false, "cannot happen")
   of attachedTrace: discard
   of attachedWasMoved: body.add genBuiltin(c, mWasMoved, "wasMoved", x)
 
@@ -1122,7 +1160,7 @@ proc ownedRefOp(c: var TLiftCtx; t: PType; body, x, y: PNode) =
     body.add newAsgnStmt(x, y)
   of attachedDestructor:
     body.add genIf(c, x, actions)
-  of attachedDeepCopy: assert(false, "cannot happen")
+  of attachedDeepCopy, attachedPreDestroy: assert(false, "cannot happen")
   of attachedTrace: discard
   of attachedWasMoved: body.add genBuiltin(c, mWasMoved, "wasMoved", x)
 
@@ -1162,7 +1200,7 @@ proc closureOp(c: var TLiftCtx; t: PType; body, x, y: PNode) =
         body.add des
       else:
         body.sons.insert(des, 0)
-    of attachedDeepCopy: assert(false, "cannot happen")
+    of attachedDeepCopy, attachedPreDestroy: assert(false, "cannot happen")
     of attachedTrace: discard
     of attachedWasMoved: body.add genBuiltin(c, mWasMoved, "wasMoved", x)
   else:
@@ -1183,7 +1221,7 @@ proc ownedClosureOp(c: var TLiftCtx; t: PType; body, x, y: PNode) =
     body.add newAsgnStmt(x, y)
   of attachedDestructor:
     body.add genIf(c, xx, actions)
-  of attachedDeepCopy: assert(false, "cannot happen")
+  of attachedDeepCopy, attachedPreDestroy: assert(false, "cannot happen")
   of attachedTrace: discard
   of attachedWasMoved: body.add genBuiltin(c, mWasMoved, "wasMoved", x)
 
@@ -1205,6 +1243,7 @@ proc nimNodeOp(c: var TLiftCtx; t: PType; body, x, y: PNode) =
     body.add newAsgnStmt(x, y)
   of attachedDestructor:
     body.add genBuiltin(c, mGCunref, "GC_unref", x)
+  of attachedPreDestroy: assert(false, "cannot happen")
   of attachedWasMoved, attachedTrace:
     defaultOp(c, t, body, x, y)
 
@@ -1394,6 +1433,7 @@ proc symPrototype(g: ModuleGraph; typ: PType; owner: PSym; kind: TTypeAttachedOp
                    idgen, result, info)
 
   if kind == attachedDestructor and g.config.selectedGC in {gcArc, gcOrc, gcYrc, gcAtomicArc} and
+     not hasVarPreDestroy(g, typ) and
      ((g.config.isDefined("nimPreviewNonVarDestructor") and not isDiscriminant) or (typ.kind in {tyRef, tyString, tySequence})):
     dest.typ = typ
   else:
@@ -1465,6 +1505,8 @@ proc produceSym(g: ModuleGraph; c: PContext; typ: PType; kind: TTypeAttachedOp;
         discard "fall through to normal produceSym logic"
       else:
         return produceSymDistinctType(g, c, typ, kind, info, idgen)
+    elif kind in {attachedDestructor, attachedSink} and hasPreDestroy(g, typ):
+      discard "fall through so =preDestroy runs before base distinct teardown"
     else:
       return produceSymDistinctType(g, c, typ, kind, info, idgen)
 
@@ -1518,6 +1560,21 @@ proc produceSym(g: ModuleGraph; c: PContext; typ: PType; kind: TTypeAttachedOp;
           not isObjLackingTypeField(skipped) and
           optTinyRtti in g.config.globalOptions and optObjCheck in g.config.options:
         genObjAsgnCheck(a, skipped, result.ast[bodyPos], src)
+      if kind == attachedDestructor:
+        var preOp = getPreDestroyOp(g, typ)
+        if preOp != nil:
+          if preOp.ast != nil and preOp.ast.isGenericRoutine:
+            if typ.typeInst != nil:
+              preOp = instantiateGeneric(a, preOp, typ, typ.typeInst)
+              if preOp != nil and preOp.ast != nil:
+                patchBody(g, c, preOp.ast, info, a.idgen)
+                setAttachedOp(g, idgen.module, typ, attachedPreDestroy, preOp)
+            else:
+              localError(g.config, info, "unresolved generic parameter")
+              preOp = nil
+          if preOp != nil:
+            onUse(a.info, preOp)
+            result.ast[bodyPos].add destructorCall(a, preOp, d)
       fillBody(a, typ, result.ast[bodyPos], d, src)
       if tk == tyObject and a.kind in {attachedAsgn, attachedSink, attachedDeepCopy, attachedDup} and not isObjLackingTypeField(skipped):
         # bug #19205: Do not forget to also copy the hidden type field:
@@ -1653,6 +1710,11 @@ proc createTypeBoundOps(g: ModuleGraph; c: PContext; orig: PType; info: TLineInf
       inst(g, c, canon, k, idgen, info)
     if canon != orig:
       setAttachedOp(g, idgen.module, orig, k, getAttachedOp(g, canon, k))
+
+  if canon != orig:
+    let preOp = getAttachedOp(g, canon, attachedPreDestroy)
+    if preOp != nil:
+      setAttachedOp(g, idgen.module, orig, attachedPreDestroy, preOp)
 
   if not isTrivial(getAttachedOp(g, orig, attachedDestructor)):
     #or not isTrivial(orig.assignment) or

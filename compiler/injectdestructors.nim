@@ -393,7 +393,8 @@ proc genOp(c: var Con; t: PType; kind: TTypeAttachedOp; dest, ri: PNode;
       attachedDup: (mDup, "=dup"),
       attachedSink: (mAsgn, "=sink"),
       attachedTrace: (mTrace, "=trace"),
-      attachedDeepCopy: (mAsgn, "=deepcopy")]
+      attachedDeepCopy: (mAsgn, "=deepcopy"),
+      attachedPreDestroy: (mDestroy, "=preDestroy")]
     let (m, name) = fallbacks[kind]
     var addrExp = newNodeIT(nkHiddenAddr, dest.info, makePtrType(c, dest.typ))
     addrExp.add(dest)
@@ -1355,8 +1356,9 @@ proc pRaiseStmt(n: PNode, c: var Con; s: var Scope): PNode =
 
 template isCustomDestructor(c: Con, t: PType): bool =
   hasDestructor(c, t) and
-          getAttachedOp(c.graph, t, attachedDestructor) != nil and
-          sfOverridden in getAttachedOp(c.graph, t, attachedDestructor).flags
+          ((getAttachedOp(c.graph, t, attachedDestructor) != nil and
+            sfOverridden in getAttachedOp(c.graph, t, attachedDestructor).flags) or
+           getAttachedOp(c.graph, t, attachedPreDestroy) != nil)
 
 proc hasCustomDestructor(c: Con, t: PType): bool =
   result = isCustomDestructor(c, t)
