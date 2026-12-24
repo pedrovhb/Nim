@@ -1001,6 +1001,12 @@ proc semVarOrLet(c: PContext, n: PNode, symkind: TSymKind): PNode =
           if v.kind == skLet and sfImportc notin v.flags and (strictDefs notin c.features or not isLocalSym(v)):
             localError(c.config, a.info, errLetNeedsInit)
         if sfCompileTime in v.flags:
+          # Macro-generated declarations and aliases may have no corresponding
+          # syntax in the scanned file. Never publish an incomplete snapshot.
+          if c.config.cmd == cmdM and c.config.icProject.len > 0 and
+              sfGlobal in v.flags and v.magic != mNimvm:
+            globalError(c.config, v.info, "incremental compilation cannot replay " &
+              "generated compile-time storage. Compile with --ic:off.")
           var x = newNodeI(result.kind, v.info)
           x.add result[i]
           vm.setupCompileTimeVar(c.module, c.idgen, c.graph, x, c)

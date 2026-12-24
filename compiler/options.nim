@@ -29,7 +29,8 @@ const
 
   nimEnableCovariance* = defined(nimEnableCovariance)
 
-  icFormatVersion* = "54"
+  icFormatVersion* = "55"
+    ## v55 excludes snapshots with unreplayable compile-time globals.
     ## v54 records source, include and staticRead contents in semantic dependencies.
     ## v53 introduces `.shape.bif` and structured dependency edges.
     ## v51: the lowered `.t.bif` carries its module's `(offer)` names.

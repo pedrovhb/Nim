@@ -21,6 +21,7 @@ import nifstreams
 import "../dist/nimony/src/lib" / [bitabs, nifreader, nifbuilder]
 import icmodnames
 import icnifcore
+import ic/eligibility
 from ic/replayer import BackendActionsExt, BodyDepsExt
 from commands import compileOptionValue
 
@@ -54,6 +55,7 @@ type
     backendDir: string  # outputs for this backend and entry point
     nifler: string
     inputDigests: TableRef[string, string] # one filesystem snapshot per driver invocation
+    wholeProgram: string # first source requiring a single semantic graph
     nodes: seq[Node]
     processedModules: Table[string, int]  # modname -> node index
     includeStack: seq[string]
@@ -167,16 +169,19 @@ proc programStamp(file: string): string =
   result = $info.lastWriteTime.toUnix & "." & $info.lastWriteTime.nanosecond &
     " " & $info.size
 
-proc runNifler(c: DepContext; nimFile: string): bool =
+proc runNifler(c: var DepContext; nimFile: string): bool =
   ## Source scans are shared between semantic configurations. Pin the scan
   ## to bytes even when an editor, archive or source checkout restores mtimes.
   let pair = c.toPair(nimFile)
   let depsPath = c.depsFile(pair)
   let stamp = depsPath & ".source"
   let digest = c.inputDigest(nimFile)
-  if digest.len > 0 and fileExists(depsPath) and fileExists(stamp) and
-      readFile(stamp) == digest:
-    return true
+  if digest.len > 0 and fileExists(depsPath) and fileExists(stamp):
+    let saved = readFile(stamp)
+    if saved == digest & " modular": return true
+    if saved == digest & " whole":
+      if c.wholeProgram.len == 0: c.wholeProgram = nimFile
+      return true
 
   # Create output directory if needed
   createDir(parentDir(depsPath))
@@ -189,7 +194,10 @@ proc runNifler(c: DepContext; nimFile: string): bool =
     # A missing output forces the separate `nifler parse` rule even for a
     # non-representative member of a cycle with an unchanged source mtime.
     removeFile(c.parsedFile(pair))
-    writeFile(stamp, digest)
+    let idx = fileInfoIdx(c.config, AbsoluteFile nimFile)
+    let whole = requiresWholeProgram(parseFile(idx, newIdentCache(), c.config))
+    if whole and c.wholeProgram.len == 0: c.wholeProgram = nimFile
+    writeFile(stamp, digest & (if whole: " whole" else: " modular"))
 
 proc expandPathSubs(c: DepContext; origin, path: string): string =
   ## String-literal import/include paths support `$nim`-style substitutions
@@ -2018,12 +2026,15 @@ proc allSemmed(c: DepContext): bool =
   result = true
   for _ in unsemmed(c): return false
 
-proc commandIc*(conf: ConfigRef; frontendOnly = false) =
+type IcDisposition* = enum icHandled, icCompileWhole
+
+proc commandIc*(conf: ConfigRef; frontendOnly = false): IcDisposition =
   ## Main entry point for `nim ic`. With `frontendOnly` (used by `nim track` for
   ## IDE queries) it runs only Phase 1 — the incremental nifler + `nim m`
   ## frontend that writes every module's `.s.bif` — and skips the whole-program
   ## backend (`nim nifc` -> C -> link), which a goto-def / find-usages scan does
   ## not need.
+  result = icHandled
   when not defined(nimKochBootstrap):
     let nifler = findNifler()
     if nifler.len == 0:
@@ -2227,6 +2238,16 @@ proc commandIc*(conf: ConfigRef; frontendOnly = false) =
     var lastPending = high(int)
     var round = 0
     while true:
+      if c.wholeProgram.len > 0:
+        # Before round one only scanning has happened. After discovery, a
+        # fallback could repeat effects already run by semantic workers.
+        if round > 0 or frontendOnly:
+          rawMessage(conf, errGenerated, "incremental compilation cannot isolate " &
+            c.wholeProgram & ". Compile with --ic:off.")
+          return
+        conf.nimcacheDir = AbsoluteDir(configDir / "whole" / mainSuffix)
+        rawMessage(conf, hintExecuting, "using whole-program compilation for " & c.wholeProgram)
+        return icCompileWhole
       let buildFile = generateFrontendBuildFile(c, forwardedArgs)
       rawMessage(conf, hintSuccess, "generated: " & buildFile)
       if nifmake.len == 0:

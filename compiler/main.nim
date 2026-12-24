@@ -147,10 +147,15 @@ proc commandNifC(graph: ModuleGraph) =
   else:
     rawMessage(graph.config, errGenerated, "NIF backend not available during bootstrap build")
 
-proc commandCompileToC(graph: ModuleGraph) =
+proc commandCompileToC(graph: ModuleGraph; fresh = false) =
   let conf = graph.config
   extccomp.initVars(conf)
-  if conf.symbolFiles == disabledSf:
+  if fresh:
+    # The original argv still contains --ic:on. Stay in this process and
+    # run sem exactly once, including the user's compile-time effects.
+    conf.globalOptions.excl optSpawnCodegen
+    conf.globalOptions.incl optForceFullMake
+  elif conf.symbolFiles == disabledSf:
     if {optRun, optForceFullMake} * conf.globalOptions == {optRun} or isDefined(conf, "nimBetterRun"):
       if not changeDetectedViaJsonBuildInstructions(conf, conf.jsonBuildInstructionsFile):
         # nothing changed
@@ -197,6 +202,17 @@ proc commandCompileToC(graph: ModuleGraph) =
       writeDepsFile(graph)
     if optGenCDeps in graph.config.globalOptions:
       writeCMakeDepsFile(conf)
+
+when not defined(nimKochBootstrap):
+  proc compileIncrementally(graph: ModuleGraph) =
+    let conf = graph.config
+    if commandIc(conf) == icCompileWhole:
+      conf.ic = false
+      conf.symbolFiles = disabledSf
+      conf.icPreparsedConfig = ""
+      conf.icMainModules.setLen(0)
+      setUseIc(false)
+      commandCompileToC(graph, fresh = true)
 
 proc commandJsonScript(graph: ModuleGraph) =
   extccomp.runJsonBuildInstructions(graph.config, graph.config.jsonBuildInstructionsFile)
@@ -309,7 +325,7 @@ proc mainCommand*(graph: ModuleGraph) =
           # now. (The driver then keeps the config IT parsed instead of replaying
           # the artifact; both come from the same files.)
           ensureIcConfig(conf)
-        commandIc(conf)
+        compileIncrementally(graph)
       else:
         rawMessage(conf, errGenerated, "--ic:on not available in bootstrap build")
       return
@@ -464,7 +480,7 @@ proc mainCommand*(graph: ModuleGraph) =
     wantMainModule(conf)
     setOutFile(conf)
     when not defined(nimKochBootstrap):
-      commandIc(conf, frontendOnly = true)
+      discard commandIc(conf, frontendOnly = true)
       runIdeQuery(conf)
     else:
       rawMessage(conf, errGenerated, "nim track not available in bootstrap build")
@@ -497,7 +513,7 @@ proc mainCommand*(graph: ModuleGraph) =
     # the backend build file derives the link target from `conf.absOutFile`.
     setOutFile(conf)
     when not defined(nimKochBootstrap):
-      commandIc(conf)
+      compileIncrementally(graph)
     else:
       rawMessage(conf, errGenerated, "nim deps not available in bootstrap build")
   of cmdIcConfig:
