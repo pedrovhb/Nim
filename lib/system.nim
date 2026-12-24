@@ -2432,6 +2432,32 @@ when notJSnotNims and hostOS != "standalone":
     ## .. warning:: Only use this if you know what you are doing.
     currException = exc
 
+  proc isUnwinding*(): bool {.inline, gcsafe, noSideEffect, raises: [].} =
+    ## Returns `true` if the current thread is actively unwinding due to an
+    ## unhandled exception or `Defect` (for example inside `=destroy` or
+    ## `finally` during stack unwinding). Returns `false` during normal
+    ## execution and once an `except` handler has caught the exception.
+    when nimvm:
+      result = false
+    else:
+      {.cast(noSideEffect).}:
+        when gotoBasedExceptions:
+          result = nimInErrorMode or
+            (currException != nil and cast[pointer](currException) == nimUnwindExc)
+        else:
+          result = currException != nil and cast[pointer](currException) == nimUnwindExc
+
+  proc isUnwindingDefect*(): bool {.inline, gcsafe, noSideEffect, raises: [].} =
+    ## Returns `true` if the current thread is actively unwinding due to a
+    ## `Defect` (such as `AssertionDefect` from `doAssert`). Intended for
+    ## runtime-checked linear `=destroy` hooks so an in-flight `Defect` is not
+    ## masked by a secondary resource-leak defect.
+    when nimvm:
+      result = false
+    else:
+      {.cast(noSideEffect).}:
+        result = isUnwinding() and currException != nil and currException of Defect
+
   proc raiseDefect() {.compilerRtl.} =
     let e = getCurrentException()
     if e of Defect:
@@ -2440,6 +2466,8 @@ when notJSnotNims and hostOS != "standalone":
 
 elif defined(nimscript):
   proc getCurrentException*(): ref Exception {.compilerRtl.} = discard
+  proc isUnwinding*(): bool {.inline, noSideEffect, raises: [].} = false
+  proc isUnwindingDefect*(): bool {.inline, noSideEffect, raises: [].} = false
   proc closureIterSetExc(e: ref Exception) {.compilerRtl.} = discard
   proc pushCurrentException(e: ref Exception) {.compilerRtl.} = vmPushException(e)
   proc popCurrentException() {.compilerRtl.} = vmPopException()

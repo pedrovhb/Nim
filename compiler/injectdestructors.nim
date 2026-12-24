@@ -41,6 +41,7 @@ type
     body: PNode
     otherUsage: TLineInfo
     otherUsageFor: PNode
+    consumedAt: Table[int, TLineInfo]
     inUncheckedAssignSection: int
     inEnsureMove: int
     prevStmt: PNode # the statement before the one `p` processes next, if any
@@ -255,12 +256,19 @@ proc checkForErrorPragma(c: var Con; t: PType; ri: PNode; opname: string;
       (c.otherUsageFor == ri or
        exprStructuralEquivalent(c.otherUsageFor, ri, strictSymEquality = true))
     let root = directRootSym(ri)
+    let earlierConsume =
+      if root != nil: c.consumedAt.getOrDefault(root.id, unknownLineInfo)
+      else: unknownLineInfo
+    let hasEarlierConsume = earlierConsume != unknownLineInfo and earlierConsume != ri.info
     if hasOtherUsage:
       m.add "; requires a copy because it's not the last read of '"
       m.add renderTree(ri)
       m.add '\''
       m.add "; another read is done here: "
       m.add c.graph.config $ c.otherUsage
+      if hasEarlierConsume:
+        m.add "; earlier consuming read was here: "
+        m.add c.graph.config $ earlierConsume
     elif root != nil and sfGlobal in root.flags:
       m.add "; requires a copy because '"
       m.add renderTree(ri)
@@ -273,6 +281,11 @@ proc checkForErrorPragma(c: var Con; t: PType; ri: PNode; opname: string;
       m.add "; requires a copy because '"
       m.add renderTree(ri)
       m.add "' is captured by a closure environment and cannot be moved"
+    elif hasEarlierConsume and not (ri.kind == nkSym and ri.sym.kind == skParam and not isSinkType(ri.sym.typ)):
+      m.add "; requires a copy because '"
+      m.add renderTree(ri)
+      m.add "' was already consumed here: "
+      m.add c.graph.config $ earlierConsume
     else:
       m.add "; requires a copy because it's not the last read of '"
       m.add renderTree(ri)
@@ -281,6 +294,9 @@ proc checkForErrorPragma(c: var Con; t: PType; ri: PNode; opname: string;
         m.add "; try to make "
         m.add renderTree(ri)
         m.add " a 'sink' parameter"
+        if hasEarlierConsume:
+          m.add "; earlier consuming read was here: "
+          m.add c.graph.config $ earlierConsume
   case witness.kind
   of lkNone, lkFallthrough:
     discard
@@ -323,6 +339,10 @@ proc checkForErrorPragma(c: var Con; t: PType; ri: PNode; opname: string;
   if customMsg.len > 0:
     m.add "; "
     m.add customMsg
+  if (opname == "=" or opname == "=copy" or opname == "=dup") and ri != nil:
+    let root = directRootSym(ri)
+    if root != nil and ri.info != unknownLineInfo and root.id notin c.consumedAt:
+      c.consumedAt[root.id] = ri.info
   c.otherUsage = unknownLineInfo
   c.otherUsageFor = nil
   #m.add "\n\n"
@@ -790,6 +810,9 @@ It is best to factor out piece of object that needs custom destructor into separ
   result.add newTree(nkFastAsgn, le, tmp)
 
 proc genWasMoved(c: var Con, n: PNode): PNode =
+  let root = directRootSym(n)
+  if root != nil and n.info != unknownLineInfo and root.id notin c.consumedAt:
+    c.consumedAt[root.id] = n.info
   let typ = n.typ.skipTypes({tyGenericInst, tyAlias, tySink})
   let op = getAttachedOp(c.graph, n.typ, attachedWasMoved)
   if op != nil:
@@ -1594,6 +1617,11 @@ proc p(n: PNode; c: var Con; s: var Scope; mode: ProcessMode; tmpFlags = {sfSing
       let args = if n[0].kind == nkSym and n[0].sym.magic == mNBindSym and n.len > 2: n.len-2
                  else: n.len
 
+      if n[0].kind == nkSym and n[0].sym.magic in {mMove, mWasMoved} and n.len == 2:
+        let src = if n[1].kind in {nkHiddenAddr, nkAddr}: n[1][0] else: n[1]
+        let root = directRootSym(src)
+        if root != nil and src.info != unknownLineInfo and root.id notin c.consumedAt:
+          c.consumedAt[root.id] = src.info
       if n[0].kind == nkSym and n[0].sym.magic == mEnsureMove:
         inc c.inEnsureMove
         result[1] = p(n[1], c, s, sinkArg)
@@ -1816,6 +1844,8 @@ proc p(n: PNode; c: var Con; s: var Scope; mode: ProcessMode; tmpFlags = {sfSing
         result = copyNode(n)
         result.add p(n[0], c, s, mode)
         result.add p(n[1], c, s, consumed)
+      if n[0].kind == nkSym:
+        c.consumedAt.del(n[0].sym.id)
     of nkRaiseStmt:
       result = pRaiseStmt(n, c, s)
     of nkWhileStmt:

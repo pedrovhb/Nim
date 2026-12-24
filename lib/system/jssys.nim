@@ -54,6 +54,12 @@ proc isNimException(): bool {.asmNoStackFrame.} =
 proc getCurrentException*(): ref Exception {.compilerRtl, gcsafe.} =
   if isNimException(): result = cast[ref Exception](lastJSError)
 
+proc isUnwinding*(): bool {.inline, gcsafe, noSideEffect, raises: [].} =
+  false
+
+proc isUnwindingDefect*(): bool {.inline, gcsafe, noSideEffect, raises: [].} =
+  false
+
 proc getCurrentExceptionMsg*(): string =
   if lastJSError != nil:
     if isNimException():

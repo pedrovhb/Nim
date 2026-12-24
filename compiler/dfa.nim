@@ -53,7 +53,7 @@ type
 
   Con = object
     code: ControlFlowGraph
-    inTryStmt, interestingInstructions: int
+    inTryStmt, inDefectTry, interestingInstructions: int
     blocks: seq[TBlock]
     owner: PSym
     root: PSym
@@ -275,15 +275,50 @@ proc genBreak(c: var Con; n: PNode) =
         genBreakOrRaiseAux(c, i, n)
         return
 
+proc exceptCatchesDefect(n: PNode): bool =
+  ## Returns true when any `except` clause explicitly names `Defect`, a subtype
+  ## of `Defect`, or the root `Exception` type. Catchable-only and bare `except`
+  ## clauses do not force `{.raises: [].}` calls to fork into `except` in the
+  ## move-analysis CFG.
+  for i in 1..<n.len:
+    let it = n[i]
+    if it.kind == nkExceptBranch:
+      for j in 0..<it.len - 1:
+        let excNode = if it[j].kind == nkInfix and it[j].len >= 2: it[j][1] else: it[j]
+        if excNode.typ != nil:
+          var obj = excNode.typ.skipTypes({tyRef, tyPtr, tyGenericInst, tyAlias, tySink, tyVar, tyLent})
+          if obj.kind == tyObject and obj.sym != nil and obj.sym.name.s == "Exception":
+            return true
+          while obj != nil and obj.kind == tyObject:
+            if obj.sym != nil and obj.sym.name.s == "Defect":
+              return true
+            if obj.baseClass == nil: break
+            obj = obj.baseClass.skipTypes({tyRef, tyPtr, tyGenericInst, tyAlias, tySink})
+  result = false
+
 proc genTry(c: var Con; n: PNode) =
   var endings: seq[TPosition] = @[]
+
+  var hasExcept = false
+  for i in 1..<n.len:
+    if n[i].kind != nkFinally:
+      hasExcept = true
+      break
+  let catchesDefect = exceptCatchesDefect(n)
 
   let oldLen = c.blocks.len
   c.blocks.add TBlock(isTryBlock: true, finale: if n[^1].kind == nkFinally: n[^1] else: newNode(nkEmpty))
 
   inc c.inTryStmt
+  if catchesDefect: inc c.inDefectTry
   c.gen(n[0])
+  if catchesDefect: dec c.inDefectTry
   dec c.inTryStmt
+
+  if hasExcept and not catchesDefect:
+    # Normal completion of `try:` skips `except:` handlers and jumps directly
+    # to `finally:` (or past the `try` statement).
+    endings.add c.gotoI()
 
   for f in c.blocks[oldLen].raiseFixups:
     c.patch(f)
@@ -374,8 +409,11 @@ proc genCall(c: var Con; n: PNode) =
     if t != nil and i < t.signatureLen and isOutParam(t[i]):
       # Pass by 'out' is a 'must def'. Good enough for a move optimizer.
       genDef(c, n[i])
-  # every call can potentially raise:
-  if c.inTryStmt > 0 and canRaiseConservative(n[0]):
+  # A `{.raises: [].}` call cannot enter a catchable-only `except` handler;
+  # keep the conservative edge only when an enclosing `try` explicitly catches
+  # `Defect`/`Exception`.
+  let mayRaise = if c.inDefectTry > 0: canRaiseConservative(n[0]) else: canRaise(n[0])
+  if c.inTryStmt > 0 and mayRaise:
     inc c.interestingInstructions
     # we generate the instruction sequence:
     # fork lab1

@@ -1302,6 +1302,7 @@ proc genTryCpp(p: BProc, t: PNode, d: var TLoc) =
           scope = initScope(p.s(cpsStmts))
       # we handled the error:
       linefmt(p, cpsStmts, "T$1_ = nullptr;$n", [etmp])
+      linefmt(p, cpsStmts, "#nimClearUnwindExc();$n", [])
       guardedExceptBody(exceptBranch.firstSon)
       linefmt(p, cpsStmts, "#popCurrentException();$n", [])
       endBlockWith(p):
@@ -1344,6 +1345,7 @@ proc genTryCpp(p: BProc, t: PNode, d: var TLoc) =
             rdLoc(exvar.sym.loc), rope(etmp+1)])
         # we handled the error:
         linefmt(p, cpsStmts, "T$1_ = nullptr;$n", [etmp])
+        linefmt(p, cpsStmts, "#nimClearUnwindExc();$n", [])
         guardedExceptBody(exceptBranch.lastSon)
         linefmt(p, cpsStmts, "#popCurrentException();$n", [])
         endBlockWith(p):
@@ -1511,6 +1513,7 @@ proc genTryGoto(p: BProc; t: PNode; d: var TLoc) =
           innerScope = initScope(p.s(cpsStmts))
       # we handled the exception, remember this:
       p.s(cpsStmts).addAssignment(cDeref("nimErr_"), NimFalse)
+      p.s(cpsStmts).addCallStmt(cgsymValue(p.module, "nimClearUnwindExc"))
       expr(p, exceptBranch.firstSon, d)
     else:
       if not innerIsIf:
@@ -1546,6 +1549,7 @@ proc genTryGoto(p: BProc; t: PNode; d: var TLoc) =
         initElifBranch(p.s(cpsStmts), innerIfStmt, orExpr)
       # we handled the exception, remember this:
       p.s(cpsStmts).addAssignment(cDeref("nimErr_"), NimFalse)
+      p.s(cpsStmts).addCallStmt(cgsymValue(p.module, "nimClearUnwindExc"))
       expr(p, exceptBranch.lastSon, d)
 
     p.s(cpsStmts).addCallStmt(cgsymValue(p.module, "popCurrentException"))
@@ -1721,6 +1725,7 @@ proc genTrySetjmp(p: BProc, t: PNode, d: var TLoc) =
           scope = initScope(p.s(cpsStmts))
       if not quirkyExceptions:
         p.s(cpsStmts).addFieldAssignment(safePoint, "status", cIntValue(0))
+      p.s(cpsStmts).addCallStmt(cgsymValue(p.module, "nimClearUnwindExc"))
       expr(p, exceptBranch.firstSon, d)
       p.s(cpsStmts).addCallStmt(cgsymValue(p.module, "popCurrentException"))
       endBlockWith(p):
@@ -1762,6 +1767,7 @@ proc genTrySetjmp(p: BProc, t: PNode, d: var TLoc) =
         initElifBranch(p.s(cpsStmts), exceptIf, orExpr)
       if not quirkyExceptions:
         p.s(cpsStmts).addFieldAssignment(safePoint, "status", cIntValue(0))
+      p.s(cpsStmts).addCallStmt(cgsymValue(p.module, "nimClearUnwindExc"))
       expr(p, exceptBranch.lastSon, d)
       p.s(cpsStmts).addCallStmt(cgsymValue(p.module, "popCurrentException"))
       endBlockWith(p):

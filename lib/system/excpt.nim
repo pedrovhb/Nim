@@ -84,6 +84,7 @@ when not defined(nimV2):
 
 var
   currException {.threadvar.}: ref Exception
+  nimUnwindExc {.threadvar.}: pointer
 
 when not gotoBasedExceptions:
   var
@@ -156,6 +157,9 @@ when not gotoBasedExceptions:
 proc nimCurrentExceptionRaw(): pointer {.compilerRtl, inl.} =
   result = cast[pointer](currException)
 
+proc nimClearUnwindExc() {.compilerRtl, inl.} =
+  nimUnwindExc = nil
+
 proc nimCatchException(prev: pointer) {.compilerRtl, inl.} =
   # setjmp based exceptions: `prev` is the current exception from when the
   # `try` statement was entered. An exception that escaped from an `except` or
@@ -192,6 +196,8 @@ proc popCurrentException {.compilerRtl, inl.} =
   when nimvm:
     vmPopException()
   else:
+    if cast[pointer](currException) == nimUnwindExc:
+      nimUnwindExc = nil
     currException = currException.up
 
 proc popCurrentExceptionEx(id: uint) {.compilerRtl.} =
@@ -532,14 +538,17 @@ proc raiseExceptionAux(e: sink(ref Exception)) {.nodestroy.} =
       when defined(gcDestructors):
         # the reference `e` owns is not consumed by the exception chain
         GC_unref(e)
+    nimUnwindExc = cast[pointer](currException)
     {.emit: "throw `e`;".}
   elif quirkyExceptions or gotoBasedExceptions:
     pushCurrentException(e)
+    nimUnwindExc = cast[pointer](currException)
     when gotoBasedExceptions:
       inc nimInErrorMode
   else:
     if excHandler != nil:
       pushCurrentException(e)
+      nimUnwindExc = cast[pointer](currException)
       c_longjmp(excHandler.context, 1)
     else:
       reportUnhandledError(e)
