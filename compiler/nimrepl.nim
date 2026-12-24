@@ -290,6 +290,20 @@ proc restoreCheckpoint(c: PContext; vmCtx: PCtx; cp: SemCheckpoint) =
   if vmCtx != nil:
     vmCtx.oldErrorCount = conf.errorCounter
 
+proc rollbackTurnBindings(c: PContext; cp: SemCheckpoint) =
+  ## Roll back newly-introduced turn-local symbol bindings after an unhandled
+  ## runtime exception (`tsRuntimeError`) so zero-initialized bindings never
+  ## leak into subsequent turns, while preserving mutations to prior globals.
+  privateAccess(Iface)
+  c.moduleScope.symbols = cp.moduleScopeSymbols
+  c.topLevelScope.symbols = cp.topLevelScopeSymbols
+  c.currentScope = c.topLevelScope
+  if cp.iface.valid:
+    let pos = c.module.position
+    if pos >= 0 and pos < c.graph.ifaces.len:
+      c.graph.ifaces[pos].interf = cp.iface.interf
+      c.graph.ifaces[pos].interfHidden = cp.iface.interfHidden
+
 proc symShadowedBy(oldSym, newSym: PSym): bool =
   if oldSym.name.id != newSym.name.id:
     return false
@@ -1360,6 +1374,13 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
 
   if runtimeStatus != tsOk or conf.errorCounter > errCountBeforeExec:
     let st = if runtimeStatus != tsOk: runtimeStatus else: tsRuntimeError
+    # On unhandled runtime exceptions (`tsRuntimeError`), undo newly committed
+    # turn-local symbol bindings (e.g. `let x = failingCall()`) so zero-initialized
+    # uninitialized bindings never poison future turns, while preserving mutations
+    # to pre-existing globals (and keeping `tsStepLimit`/`tsMemoryLimit` locals
+    # live and inspectable).
+    if st == tsRuntimeError:
+      rollbackTurnBindings(c, cp)
     # Strip VM stack-trace lines appended right before bailout from stdoutBuf.
     var cutAt = -1
     for i in countdown(cap.stdoutLines.len - 1, 0):
@@ -1783,6 +1804,7 @@ proc formatSymEffects(sym: PSym): string =
   result = parts.join(", ")
 
 proc formatSymValue(vmCtx: PCtx; sym: PSym; maxItems, maxChars: int): string =
+  result = ""
   if sym == nil:
     return ""
   if symHasSecretPragma(sym) or typeHasSecretPragma(sym.typ):

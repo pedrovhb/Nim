@@ -405,6 +405,18 @@ preserved = 999
   doAssert r.status == tsRuntimeError
   r = s.evalChunk("preserved")
   doAssert r.status == tsOk and r.hasValue and r.valueNode.intVal == 51
+  # Newly introduced `let` bindings from a turn that threw a runtime exception
+  # must NOT leak as zero-initialized symbols into subsequent turns.
+  r = s.evalChunk("""
+let poisonedBinding = explode("boom-on-let")
+let neverReached = 999
+""")
+  doAssert r.status == tsRuntimeError
+  r = s.evalChunk("poisonedBinding")
+  doAssert r.status == tsCompileError, "poisonedBinding must not leak after tsRuntimeError"
+  r = s.evalChunk("neverReached")
+  doAssert r.status == tsCompileError, "neverReached must not leak after tsRuntimeError"
+
 
   # VmMemLimitError at runtime: partial mutation before hitting limit stays live,
   # returns tsMemoryLimit cleanly without poisoning, and subsequent turns succeed.
