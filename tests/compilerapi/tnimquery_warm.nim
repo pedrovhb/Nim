@@ -146,4 +146,90 @@ doAssert memDelta < 16 * 1024 * 1024,
   $warmMemEarly & " late=" & $warmMemLate & " delta=" & $memDelta
 
 sess.close()
+
+# 7. Repeated broken overlay check MUST NOT return false-green & warm warnings MUST persist
+block repeatedBrokenOverlayAndWarmWarnings:
+  let dir = getTempDir() / ("nimquery_overlay_cache_" & $getCurrentProcessId())
+  if dirExists(dir): removeDir(dir)
+  createDir(dir)
+  defer:
+    if dirExists(dir): removeDir(dir)
+
+  let typesF = AbsoluteFile(dir / "mtypes.nim")
+  let engF = AbsoluteFile(dir / "mengine.nim")
+  let mainF = AbsoluteFile(dir / "mmain.nim")
+
+  writeFile(typesF.string, """type
+  Mode* = enum
+    mA, mB
+""")
+  writeFile(engF.string, """import std/strutils
+import ./mtypes
+
+proc describe*(m: Mode): string =
+  case m
+  of mA: "a"
+  of mB: "b"
+""")
+  writeFile(mainF.string, """import ./mtypes
+import ./mengine
+echo describe(mA)
+""")
+
+  let qs = newQuerySession(searchPaths = @[dir], stdlibPath = stdlib)
+  defer: qs.close()
+  qs.preloadStdlib(["system"])
+
+  let c1 = qs.checkProject(mainF)
+  doAssert c1.ok, "expected clean c1: " & $c1.errors
+  doAssert c1.warnings.len >= 1, "expected UnusedImport warning on c1"
+
+  let c2 = qs.checkProject(mainF)
+  doAssert c2.ok
+  doAssert c2.warnings.len >= 1, "expected UnusedImport warning to persist on c2"
+
+  let brokenTypes = """type
+  Mode* = enum
+    mA, mB, mC
+"""
+  qs.setOverlay(typesF, brokenTypes)
+  let b1 = qs.checkProject(mainF)
+  doAssert not b1.ok and b1.errors.len > 0, "expected b1 error on non-exhaustive case"
+  qs.clearAllOverlays()
+
+  qs.setOverlay(typesF, brokenTypes)
+  let b2 = qs.checkProject(mainF)
+  doAssert not b2.ok and b2.errors.len > 0, "b2 MUST NOT return false-green on repeated broken overlay!"
+  qs.clearAllOverlays()
+
+  let c3 = qs.checkProject(mainF)
+  doAssert c3.ok, "expected clean recovery c3: " & $c3.errors
+  doAssert c3.warnings.len >= 1, "expected UnusedImport warning on c3"
+
+# 8. Automatic project config.nims loading (--path & --define)
+block projectConfigNimsLoading:
+  let dir = getTempDir() / ("nimquery_cfg_nims_" & $getCurrentProcessId())
+  if dirExists(dir): removeDir(dir)
+  createDir(dir / "src")
+  createDir(dir / "tests")
+  defer:
+    if dirExists(dir): removeDir(dir)
+
+  writeFile(dir / "src" / "mylib.nim", """proc greet*(who: string): string = "hi " & who
+""")
+  writeFile(dir / "tests" / "config.nims", """switch("path", "../src")
+switch("define", "fromConfigNims")
+""")
+  writeFile(dir / "tests" / "t_use.nim", """import mylib
+when not defined(fromConfigNims):
+  {.error: "config.nims was not loaded!".}
+doAssert greet("nim") == "hi nim"
+""")
+
+  let qs = newQuerySession(searchPaths = @[], stdlibPath = stdlib)
+  defer: qs.close()
+  qs.preloadStdlib(["system"])
+  let r = qs.checkProject(AbsoluteFile(dir / "tests" / "t_use.nim"))
+  doAssert r.ok, "expected config.nims project check to pass, got: " & $r.errors
+
 echo "nimquery warm passed"

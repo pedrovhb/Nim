@@ -91,8 +91,9 @@ proc applyEdits*(source: string; edits: openArray[TextEdit]): string =
     result.add(source[cursor ..< source.len])
 
 proc splitPhysicalLines(text: string): tuple[lines: seq[string], trailingNl: bool] =
+  result = (@[], false)
   if text.len == 0:
-    return (@[], false)
+    return
   var i = 0
   var lineStart = 0
   while i < text.len:
@@ -177,6 +178,7 @@ proc isBlankLine(line: string): bool =
   true
 
 proc leadingSpaces(line: string): int =
+  result = 0
   while result < line.len and line[result] == ' ':
     inc result
 

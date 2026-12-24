@@ -38,6 +38,7 @@ import ./options as compopts
 
 when not defined(wasi) and not defined(emscripten):
   import std/monotimes
+  import nimconf, llstream, scriptconfig
 
 when defined(nimPreviewSlimSystem):
   import std/[assertions, syncio]
@@ -259,6 +260,10 @@ type
     preloadedModules*: seq[string]
     spanCache: Table[AbsoluteFile, SpanCacheEntry]
     diagCache: Table[FileIndex, CheckResult]
+    modDiags: Table[FileIndex, seq[QueryDiagnostic]]
+    errorModules: IntSet
+    loadedConfigDirs: HashSet[string]
+    loadedConfigFiles: HashSet[string]
     lastNotesFp: NotesFingerprint
     hasNotesFp: bool
     closed*: bool
@@ -1574,6 +1579,10 @@ proc newQuerySession*(searchPaths: openArray[string];
     preloadedModules: @[],
     spanCache: initTable[AbsoluteFile, SpanCacheEntry](),
     diagCache: initTable[FileIndex, CheckResult](),
+    modDiags: initTable[FileIndex, seq[QueryDiagnostic]](),
+    errorModules: initIntSet(),
+    loadedConfigDirs: initHashSet[string](),
+    loadedConfigFiles: initHashSet[string](),
     closed: false
   )
 
@@ -1835,9 +1844,13 @@ proc syncAndInvalidate*(sess: QuerySession): seq[FileIndex] {.discardable.} =
         result.add(ev)
       conf.icFileReads.del(ev.int32)
       sess.diagCache.del(ev)
+      sess.modDiags.del(ev)
+      sess.errorModules.excl(ev.int)
     if fi.int notin evictedSet and (graph.suggestSymbols.hasKey(fi) or graph.inclToMod.hasKey(fi)):
       graph.suggestSymbols.del(fi)
       graph.suggestErrors.del(fi)
+      sess.modDiags.del(fi)
+      sess.errorModules.excl(fi.int)
       evictedSet.incl(fi.int)
       result.add(fi)
 
@@ -1847,6 +1860,24 @@ proc syncAndInvalidate*(sess: QuerySession): seq[FileIndex] {.discardable.} =
     sess.overlay.contentHashes.del(canon)
 
   if result.len > 0:
+    # Any previously-errored module may hold a partial/poisoned iface; evict it
+    # cleanly whenever inputs change so it is never treated as already-clean.
+    if sess.errorModules.len > 0:
+      var errList: seq[FileIndex] = @[]
+      for efi in sess.errorModules:
+        errList.add(FileIndex(efi))
+      sess.errorModules = initIntSet()
+      for efi in errList:
+        let ev2 = graph.invalidateModule(efi, keepMainModule = false)
+        for ev in ev2:
+          if ev.int notin evictedSet:
+            evictedSet.incl(ev.int)
+            result.add(ev)
+          conf.icFileReads.del(ev.int32)
+          sess.modDiags.del(ev)
+        sess.modDiags.del(efi)
+        graph.suggestSymbols.del(efi)
+        graph.suggestErrors.del(efi)
     sess.diagCache.clear()
 
 template withTempOverlay*(sess: QuerySession; path: AbsoluteFile;
@@ -1863,6 +1894,10 @@ proc close*(sess: QuerySession) =
   sess.closed = true
   sess.spanCache.clear()
   sess.diagCache.clear()
+  sess.modDiags.clear()
+  sess.errorModules = initIntSet()
+  sess.loadedConfigDirs.clear()
+  sess.loadedConfigFiles.clear()
   if sess.conf != nil:
     sess.conf.structuredErrorHook = nil
     sess.conf.structuredErrorHookEx = nil
@@ -1884,6 +1919,129 @@ proc close*(sess: QuerySession) =
 proc notesFingerprint(conf: ConfigRef): NotesFingerprint {.inline.} =
   (notes: conf.notes, mainNotes: conf.mainPackageNotes, warnAsErr: conf.warningAsErrors)
 
+proc loadProjectConfigs(sess: QuerySession; entryFile: AbsoluteFile): bool =
+  ## Discovers and applies ancestor `nim.cfg` / `config.nims` (and project-local
+  ## `<entry>.nim.cfg` / `<entry>.nims`) once per directory so `--path`,
+  ## `--experimental:...`, and `-d:...` settings in real Nim projects are honored.
+  ## Returns true if any new config file was loaded.
+  result = false
+  if entryFile.isEmpty:
+    return
+  let conf = sess.conf
+  let entryDir = parentDir(entryFile.string)
+  if entryDir.len == 0:
+    return
+
+  # Walk upward from entryDir (stopping at repo/package boundary or max 8 levels)
+  var dirs: seq[string] = @[]
+  var cur = entryDir
+  for _ in 0 ..< 8:
+    if cur.len == 0 or cur == "/" or cur == ".":
+      break
+    dirs.add(cur)
+    when not defined(wasi) and not defined(emscripten):
+      if dirExists(cur / ".git"):
+        break
+    let par = parentDir(cur)
+    if par == cur:
+      break
+    cur = par
+  dirs.reverse()
+
+  let savedOutputs = conf.m.errorOutputs
+  let savedHook = conf.structuredErrorHookEx
+  let savedWrite = conf.writelnHook
+  let savedCmd = conf.cmd
+  let savedGC = conf.selectedGC
+  let savedGlobalOpts = conf.globalOptions
+  let savedConfigDir = conf.currentConfigDir
+  conf.m.errorOutputs = {}
+  conf.structuredErrorHookEx = nil
+  conf.writelnHook = proc(output: string) {.gcsafe.} = discard
+
+  defer:
+    conf.m.errorOutputs = savedOutputs
+    conf.structuredErrorHookEx = savedHook
+    conf.writelnHook = savedWrite
+    conf.cmd = savedCmd
+    conf.selectedGC = savedGC
+    conf.globalOptions = savedGlobalOpts
+    conf.currentConfigDir = savedConfigDir
+
+  proc applyNimCfg(cfgPath: string): bool =
+    when not defined(wasi) and not defined(emscripten):
+      if cfgPath in sess.loadedConfigFiles:
+        return false
+      var content = ""
+      if not tryReadSource(sess.overlay, AbsoluteFile(cfgPath), content):
+        return false
+      sess.loadedConfigFiles.incl(cfgPath)
+      conf.currentConfigDir = parentDir(cfgPath)
+      setConfigVar(conf, "selfDir", conf.currentConfigDir)
+      try:
+        discard nimconf.readConfigFile(AbsoluteFile(cfgPath), sess.cache, conf)
+        return true
+      except CatchableError:
+        return false
+    else:
+      return false
+
+  proc applyConfigNims(nimsPath: string): bool =
+    when not defined(wasi) and not defined(emscripten):
+      if nimsPath in sess.loadedConfigFiles:
+        return false
+      var content = ""
+      if not tryReadSource(sess.overlay, AbsoluteFile(nimsPath), content):
+        return false
+      sess.loadedConfigFiles.incl(nimsPath)
+      conf.currentConfigDir = parentDir(nimsPath)
+      setConfigVar(conf, "selfDir", conf.currentConfigDir)
+      try:
+        let s = llStreamOpen(content)
+        if s != nil:
+          runNimScript(sess.cache, AbsoluteFile(nimsPath), sess.graph.idgen, freshDefines = false, conf, s)
+          return true
+      except CatchableError:
+        return false
+    return false
+
+  for d in dirs:
+    if d notin sess.loadedConfigDirs:
+      sess.loadedConfigDirs.incl(d)
+      if applyNimCfg(d / "nim.cfg"):
+        result = true
+      if applyConfigNims(d / "config.nims"):
+        result = true
+
+  let projCfg = changeFileExt(entryFile.string, "nim.cfg")
+  if projCfg != entryFile.string and applyNimCfg(projCfg):
+    result = true
+  let projNims = changeFileExt(entryFile.string, "nims")
+  if projNims != entryFile.string and applyConfigNims(projNims):
+    result = true
+
+proc reachableModules(graph: ModuleGraph; entryIdx: FileIndex): IntSet =
+  result = initIntSet()
+  if entryIdx == InvalidFileIdx:
+    return
+  var queue = @[entryIdx.int]
+  result.incl(entryIdx.int)
+  let nMods = graph.ifaces.len
+  var head = 0
+  while head < queue.len:
+    let cur = queue[head]
+    inc head
+    for dep in 0 ..< nMods:
+      if dep != cur and dep notin result and graph.ifaces[dep].module != nil and
+          graph.deps.contains((cur shl 15) + dep):
+        result.incl(dep)
+        queue.add(dep)
+    if graph.importDeps.hasKey(FileIndex(cur)):
+      for dep in graph.importDeps[FileIndex(cur)]:
+        if dep.int notin result:
+          result.incl(dep.int)
+          queue.add(dep.int)
+
 proc runCheckPass(sess: QuerySession; entryFile: AbsoluteFile;
                   forceRecompileEntry = false): CheckResult =
   let t0 = nowMs()
@@ -1891,10 +2049,11 @@ proc runCheckPass(sess: QuerySession; entryFile: AbsoluteFile;
   let conf = sess.conf
   let graph = sess.graph
 
-  discard sess.syncAndInvalidate()
+  let cfgLoaded = loadProjectConfigs(sess, canonEntry)
+  let evicted = sess.syncAndInvalidate()
 
   let fp = notesFingerprint(conf)
-  let notesChanged = sess.hasNotesFp and fp != sess.lastNotesFp
+  let notesChanged = cfgLoaded or (sess.hasNotesFp and fp != sess.lastNotesFp)
   sess.lastNotesFp = fp
   sess.hasNotesFp = true
 
@@ -1903,14 +2062,42 @@ proc runCheckPass(sess: QuerySession; entryFile: AbsoluteFile;
     if entryIdx != InvalidFileIdx:
       discard graph.invalidateModule(entryIdx, keepMainModule = false)
       conf.icFileReads.del(entryIdx.int32)
+      sess.modDiags.del(entryIdx)
+      sess.errorModules.excl(entryIdx.int)
+    if cfgLoaded:
+      # New project config (e.g. --path or --experimental) may change imports/sem
+      # of previously loaded user modules; evict non-system modules cleanly.
+      for i in 0 ..< graph.ifaces.len:
+        let m = graph.ifaces[i].module
+        if m != nil and sfSystemModule notin m.flags:
+          discard graph.invalidateModule(FileIndex(i), keepMainModule = false)
+          sess.modDiags.del(FileIndex(i))
+      sess.errorModules = initIntSet()
     sess.diagCache.clear()
 
-  if not forceRecompileEntry and graph.getModule(entryIdx) != nil and
+  # Deterministic cache hit: if inputs/configs/notes did not change and we have
+  # a cached CheckResult for this entry, return it directly — even when the
+  # previous pass had errors (preventing false-green partial recompiles).
+  if not forceRecompileEntry and not notesChanged and evicted.len == 0 and
       sess.diagCache.hasKey(entryIdx):
     result = sess.diagCache[entryIdx]
     result.recompiledModules = 0
     result.elapsedMs = nowMs() - t0
     return
+
+  # If we are about to compile an uncached entry and any modules had errors in
+  # a prior pass, evict them so no half-compiled errored module is skipped.
+  if sess.errorModules.len > 0:
+    var errList: seq[FileIndex] = @[]
+    for efi in sess.errorModules:
+      errList.add(FileIndex(efi))
+    sess.errorModules = initIntSet()
+    for efi in errList:
+      discard graph.invalidateModule(efi, keepMainModule = false)
+      conf.icFileReads.del(efi.int32)
+      sess.modDiags.del(efi)
+      graph.suggestSymbols.del(efi)
+      graph.suggestErrors.del(efi)
 
   var loadedBefore = initIntSet()
   for i in 0 ..< graph.ifaces.len:
@@ -1973,23 +2160,77 @@ proc runCheckPass(sess: QuerySession; entryFile: AbsoluteFile;
   sess.recordLoadedContentHashes()
 
   var recompiled = 0
+  var newlyCompiledFis = initIntSet()
   for i in 0 ..< graph.ifaces.len:
     if graph.ifaces[i].module != nil and i notin loadedBefore:
       inc recompiled
+      newlyCompiledFis.incl(i)
+  if entryIdx != InvalidFileIdx:
+    newlyCompiledFis.incl(entryIdx.int)
 
-  # Decorate every diagnostic with exact ByteSpan from SpanIndex.
-  var errors: seq[QueryDiagnostic] = @[]
-  var warnings: seq[QueryDiagnostic] = @[]
-  var hints: seq[QueryDiagnostic] = @[]
+  # Decorate every newly emitted diagnostic with exact ByteSpan from SpanIndex.
+  var byFile = initTable[FileIndex, seq[QueryDiagnostic]]()
+  var erroredInPass = initIntSet()
   for i in 0 ..< diags.len:
-    var u: ParsedUnit
+    var u = ParsedUnit()
     if diags[i].file.string.len > 0 and diags[i].file.string != "???" and
         getOrParseSpans(sess, diags[i].file, u):
       fillDiagByteRange(diags[i], u.spans)
-    case diags[i].severity
-    of qsError: errors.add(diags[i])
-    of qsWarning: warnings.add(diags[i])
-    of qsHint: hints.add(diags[i])
+    let dfi =
+      if diags[i].file.string.len > 0 and diags[i].file.string != "???":
+        fileInfoIdx(conf, sess.overlay.canonicalize(diags[i].file))
+      else:
+        entryIdx
+    if dfi != InvalidFileIdx:
+      byFile.mgetOrPut(dfi, @[]).add(diags[i])
+      if diags[i].severity == qsError:
+        erroredInPass.incl(dfi.int)
+
+  # Refresh per-module diagnostic cache for modules compiled in this pass.
+  for fiInt in newlyCompiledFis:
+    let fi = FileIndex(fiInt)
+    if byFile.hasKey(fi):
+      sess.modDiags[fi] = byFile[fi]
+    else:
+      sess.modDiags[fi] = @[]
+    if fiInt in erroredInPass:
+      sess.errorModules.incl(fiInt)
+    else:
+      sess.errorModules.excl(fiInt)
+  for fi, list in byFile.pairs:
+    if fi.int notin newlyCompiledFis:
+      sess.modDiags[fi] = list
+      if fi.int in erroredInPass:
+        sess.errorModules.incl(fi.int)
+
+  # Merge cached diagnostics from warm reachable modules that were NOT recompiled
+  # in this pass so warnings (e.g. UnusedImport) stay deterministic across warm checks.
+  let reach = reachableModules(graph, entryIdx)
+  var seenDiag = initHashSet[(string, int, int, int, string)]()
+  for d in diags:
+    seenDiag.incl((d.file.string, d.line, d.col, ord(d.msgKind), d.msg))
+  for fiInt in reach:
+    if fiInt in newlyCompiledFis:
+      continue
+    let fi = FileIndex(fiInt)
+    if sess.modDiags.hasKey(fi):
+      for d in sess.modDiags[fi]:
+        let key = (d.file.string, d.line, d.col, ord(d.msgKind), d.msg)
+        if key notin seenDiag:
+          seenDiag.incl(key)
+          diags.add(d)
+
+  var errors: seq[QueryDiagnostic] = @[]
+  var warnings: seq[QueryDiagnostic] = @[]
+  var hints: seq[QueryDiagnostic] = @[]
+  for d in diags:
+    case d.severity
+    of qsError: errors.add(d)
+    of qsWarning: warnings.add(d)
+    of qsHint: hints.add(d)
+
+  if errors.len > 0 and entryIdx != InvalidFileIdx:
+    sess.errorModules.incl(entryIdx.int)
 
   result = CheckResult(
     ok: errors.len == 0,
@@ -2021,7 +2262,7 @@ proc checkFile*(sess: QuerySession; file: AbsoluteFile): CheckResult =
 proc snapLineColToToken(sess: QuerySession; file: AbsoluteFile;
                         line, col: int): tuple[line, col: int] =
   result = (line, col)
-  var u: ParsedUnit
+  var u = ParsedUnit()
   if getOrParseSpans(sess, file, u):
     let tid = u.spans.tokenAtLineCol(line, col)
     if tid.isValid:
@@ -2112,7 +2353,7 @@ proc extractSymDoc(sess: QuerySession; s: PSym): string =
   # Fallback: extract doc comment from parsed outline at `s.info`.
   if s.info.fileIndex != InvalidFileIdx:
     let f = AbsoluteFile(toFullPath(sess.conf, s.info))
-    var u: ParsedUnit
+    var u = ParsedUnit()
     if getOrParseSpans(sess, f, u):
       let c = sess.overlay.canonicalize(f)
       if sess.spanCache.hasKey(c):
@@ -2127,7 +2368,7 @@ proc extractSymDoc(sess: QuerySession; s: PSym): string =
 
 proc findEnclosingDeclName(sess: QuerySession; file: AbsoluteFile; byteOff: uint32): string =
   let c = sess.overlay.canonicalize(file)
-  var u: ParsedUnit
+  var u = ParsedUnit()
   if not getOrParseSpans(sess, c, u):
     return ""
   if not sess.spanCache[c].hasOutline:
@@ -2151,7 +2392,7 @@ proc buildSymbolHit(sess: QuerySession; s: PSym; info: TLineInfo;
   let col = toColumn(info)
   var sp = ByteSpan()
   var isMacroExp = false
-  var u: ParsedUnit
+  var u = ParsedUnit()
   if filePath.string.len > 0 and filePath.string != "???" and
       getOrParseSpans(sess, filePath, u):
     let tid = u.spans.tokenAtLineCol(line, max(col, 0))
@@ -2321,7 +2562,7 @@ proc typeAt*(sess: QuerySession; entryFile, file: AbsoluteFile;
         elif resolved.sym != nil: resolved.sym
         else: sym
       var exprText = sym.name.s
-      var u: ParsedUnit
+      var u = ParsedUnit()
       if getOrParseSpans(sess, canonFile, u):
         let tid = u.spans.tokenAtLineCol(line, max(col, 0))
         if tid.isValid:
@@ -2526,7 +2767,7 @@ proc expandMacroAt*(sess: QuerySession; entryFile, file: AbsoluteFile;
     )
 
   var sp = ByteSpan()
-  var u: ParsedUnit
+  var u = ParsedUnit()
   if getOrParseSpans(sess, canonFile, u):
     # Prefer matching syntactic call span covering the captured location; else token span.
     let capLine = if sess.conf.expandCaptureLine > 0: sess.conf.expandCaptureLine else: snapped.line
