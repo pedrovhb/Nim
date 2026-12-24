@@ -18,6 +18,17 @@ everything else keeps working unchanged: ``cpp`` and ``objc`` backends, ``-r``,
 ``config.nims``. The older spelling ``nim ic`` still works and drives the same
 code, but it is the C backend only and cannot run the binary it built.
 
+Use a dedicated writable cache for each concurrent build.
+The driver checks source, include and ``staticRead`` contents and the configuration search.
+It rechecks semantic groups that observed environment variables in the VM.
+Ordinary imports, structural reads such as template expansion and reads of arbitrary bodies have separate invalidation rules.
+
+Some programs require a single semantic graph.
+The driver can select a fresh classic build before semantic workers start, for example for compile-time storage or term rewriting.
+If a macro generates an unsupported construct too late for this decision, compile the project with ``--ic:off``.
+The cache assumes a stable toolchain and stable inputs throughout one invocation.
+Arbitrary commands, environment writes and external side effects are outside the dependency model.
+
 This document describes **how IC works today**, including the edge cases
 that shaped the current design. The per-module backend rewrite that earlier
 editions of this document listed as a *Plan* has **landed**: the whole-program,

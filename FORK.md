@@ -216,6 +216,34 @@ previous executable is retained as `bin/nim-before-2.4.3-refresh`. The
 [refresh record](pedro_notes/validation/2026-11-29-upstream-refresh/README.md)
 lists the stage hashes and the category and focused test results.
 
+### Faster local iteration
+
+Ordinary parallel C builds launch large translation units first, including when replaying a JSON manifest.
+Serial and link order are unchanged.
+`nim check` avoids revisiting signatures already queued for destructor analysis.
+Both changes apply automatically.
+
+For projects with repeated source edits, try [incremental compilation](doc/ic.md) with a dedicated cache.
+Keep the matching `nifler` and `nifmake` beside the compiler.
+
+```sh
+bin/nim-local c --ic:on --nimcache:build/ic-demo --out:build/ic-app tests/stdlib/t9566.nim
+```
+
+The first build pays for NIF generation.
+The benefit depends on which modules consume the changed definitions.
+Use a fresh classic build as a control when changing toolchains or untracked external inputs.
+
+Two opt-in Linux experiments live in `tools/` and use Python 3.11 or later.
+
+* [nimtest](tools/nimtest/README.md) batches compatible native tests and can keep a Nim VM ready for explicitly marked pure tests.
+  Use `--serve --quiet` for repeated JSON requests, `--json` for one run and `--changed HEAD` for conservative source-based selection.
+  Keep Testament for compiler regressions with custom commands or flag matrices.
+* [nimfast](tools/fastbackend/README.md) caches objects across multiple versions of a native C build.
+  Clang and LLD are the default.
+  TinyCC requires compatible native dependencies and uses emulated TLS.
+  Check the resulting program under the production toolchain before relying on it.
+
 ## One correction per commit
 
 | Local commit | Correction | Defect document |
