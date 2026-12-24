@@ -346,6 +346,7 @@ type
     regInfo*: seq[SlotUse]
     locals*: Table[ItemId, LocalInfo]
     addrTaken*: IntSet      # ids of locals whose address is taken
+    preallocGlobals*: IntSet # ids of globals pre-allocated for the current top-level stmt
     paramAddrTaken*: IntSet # positions of parameters whose address is taken
     resultAddrTaken*: bool
     paramSlots*: seq[LocalInfo] # by parameter position; macros copy their parameters

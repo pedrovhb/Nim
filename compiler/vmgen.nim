@@ -415,7 +415,7 @@ template withBlock(labl: PSym; body: untyped) {.dirty.} =
 
 # ------------------------- locals --------------------------------------------
 
-template isGlobal(s: PSym): bool = sfGlobal in s.flags and s.kind != skForVar
+template isGlobal(s: PSym): bool = sfGlobal in s.flags
 proc isGlobal(n: PNode): bool = n.kind == nkSym and isGlobal(n.sym)
 
 proc skipAddrConv(n: PNode): PNode =
@@ -875,7 +875,7 @@ proc globalAddress(c: PCtx; n: PNode; s: PSym): Address =
     #   var decls{.compileTime.}: seq[NimNode] = @[]
     # The initializer runs when the code that references the global runs
     # for the first time; a flag word guards against running it again.
-    if s.astdef != nil and s.astdef.kind != nkEmpty:
+    if sfCompileTime in s.flags and s.astdef != nil and s.astdef.kind != nkEmpty:
       let flag = allocGlobal(c.mem, 8, 8)
       let t = c.getIntTemp()
       let f = c.getIntTemp()
@@ -1409,7 +1409,8 @@ proc genVarSection(c: PCtx; n: PNode) =
           let ga = allocGlobal(c.mem, vmSize(c, s.typ), vmAlign(c, s.typ))
           c.globalAddrs[s.itemId] = ga
         let runtimeAccessToCompileTime = c.mode == emRepl and
-              sfCompileTime in s.flags and not isNew
+              sfCompileTime in s.flags and not isNew and
+              s.id notin c.prc.preallocGlobals
         if runtimeAccessToCompileTime:
           discard
         elif sfPure in s.flags:
@@ -4032,18 +4033,48 @@ proc vmInjectDestructors(c: PCtx; owner: PSym; n: PNode): PNode =
   c.graph.globalDestructors.setLen oldDestructors
   c.graph.procGlobals.setLen oldProcGlobals
 
+proc preallocDeclaredGlobals(c: PCtx; n: PNode) =
+  ## `injectDestructorCalls` (`pVarTopLevel`) emits `=destroy(v); var v`
+  ## for module-level variables declared inside a loop that outlive the
+  ## scope (e.g. referenced by a closure). Pre-allocating the zeroed global
+  ## slot before codegen ensures `=destroy(v)` neither fails `cannotEval`
+  ## in `static:`/`const` nor triggers lazy `astdef` initialization.
+  case n.kind
+  of nkVarSection, nkLetSection:
+    for a in n:
+      if a.kind == nkIdentDefs and a.len >= 3 and a[0].kind == nkSym and
+          a[2].kind == nkEmpty:
+        let s = a[0].sym
+        if s.isGlobal and not importcCondVar(s) and
+            not c.globalAddrs.hasKey(s.itemId):
+          let ga = allocGlobal(c.mem, vmSize(c, s.typ), vmAlign(c, s.typ))
+          c.globalAddrs[s.itemId] = ga
+          c.prc.preallocGlobals.incl s.id
+          if needsInitObj(c, s.typ):
+            storeValue(valueConv(c), ga, newNodeI(nkEmpty, a.info), s.typ,
+                       inConst = false)
+  of nkNone..nkNilLit, nkLambdaKinds, nkTypeSection, nkConstSection,
+     nkTemplateDef, nkMacroDef, nkMethodDef, nkProcDef, nkFuncDef,
+     nkConverterDef, nkIteratorDef:
+    discard
+  else:
+    for ch in n:
+      preallocDeclaredGlobals(c, ch)
+
 proc resetTopLevel(c: PCtx) =
   ## top level code is executed right after it was generated; its locals
   ## and temporaries are dead afterwards.
   c.prc.regInfo.setLen 0
   c.prc.locals.clear()
   c.prc.addrTaken = initIntSet()
+  c.prc.preallocGlobals = initIntSet()
 
 proc prepareTopLevel(c: PCtx; n: PNode): PNode =
   result = n
   if usesNewRuntime(c):
     result = vmInjectDestructors(c, c.module, n)
     c.prc.injected = true
+    preallocDeclaredGlobals(c, result)
   collectAddrTaken(c, result, c.prc.addrTaken)
 
 proc genStmt*(c: PCtx; n: PNode): int =

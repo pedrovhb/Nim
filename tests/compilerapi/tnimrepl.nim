@@ -1146,4 +1146,56 @@ j2["name"].getStr & ":" & $j2["ver"].getInt & ":" & $j2["cnt"].getInt
   r = sess.evalChunk("1 + 2")
   doAssert r.status == tsOk and r.hasValue and r.valueNode.intVal == 3
 
+
+block:
+  # Regression: top-level `for` loop vars (`skForVar`) and loop-declared
+  # managed globals (`pVarTopLevel`) referenced by closures in `emRepl`.
+  let sess = createReplSession("repl_loop_closures.nim", [stdLib])
+  defer: sess.destroyReplSession()
+  var r = sess.evalChunk("""
+import std/[tables, hashes]
+type DistinctPath = distinct string
+proc `==`(a, b: DistinctPath): bool {.borrow.}
+proc `$`(a: DistinctPath): string {.borrow.}
+proc hash(a: DistinctPath): Hash {.borrow.}
+
+var byFile = initOrderedTable[DistinctPath, seq[int]]()
+byFile[DistinctPath("alpha.py")] = @[1, 2]
+byFile[DistinctPath("beta.py")] = @[3]
+
+var outPairs: seq[string] = @[]
+for path, xs in byFile.pairs:
+  let pCopy = path
+  let f = proc(x: DistinctPath): bool = x == path
+  let g = proc(x: DistinctPath): bool = x == pCopy
+  doAssert f(path), "skForVar closure mismatch for " & $path
+  doAssert g(path), "loop copy closure mismatch for " & $path
+  doAssert not f(DistinctPath("other.py"))
+  outPairs.add($path & ":" & $xs.len)
+outPairs
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue and r.valueNode.len == 2
+  doAssert r.valueNode[0].strVal == "alpha.py:2"
+  doAssert r.valueNode[1].strVal == "beta.py:1"
+
+  # Pure `while` loop with managed string captured by closure (no UAF/double-free)
+  r = sess.evalChunk("""
+let items = @["first.nim", "second.nim"]
+var idx = 0
+var seen: seq[string] = @[]
+while idx < items.len:
+  let cur = items[idx]
+  let f = proc(): string = cur
+  doAssert cur == items[idx]
+  doAssert f() == items[idx]
+  seen.add(f())
+  inc idx
+seen
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+  doAssert r.hasValue and r.valueNode.len == 2
+  doAssert r.valueNode[0].strVal == "first.nim"
+  doAssert r.valueNode[1].strVal == "second.nim"
+
 echo "nimrepl passed"
