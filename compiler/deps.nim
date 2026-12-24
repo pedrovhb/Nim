@@ -68,7 +68,11 @@ type
                        # recorded as speculative (see pruneDeadSpeculative)
 
 proc toPair(c: DepContext; f: string): FilePair =
-  FilePair(nimFile: f, modname: moduleSuffix(f, cast[seq[string]](c.config.searchPaths)))
+  # Resolve both the rule input and its identity exactly as the semantic
+  # worker does. Hashing a symlink spelling would declare an output that
+  # `nim m` can never produce. Relative imports must use the same origin.
+  let path = toFullPath(c.config, fileInfoIdx(c.config, AbsoluteFile f))
+  FilePair(nimFile: path, modname: moduleSuffix(path, []))
 
 proc depsFile(c: DepContext; f: FilePair): string =
   getParsedCacheDir(c.config).string / f.modname & ".deps.nif"
@@ -255,14 +259,11 @@ proc processInclude(c: var DepContext; includePath: string; current: Node; origi
   if resolved.len == 0 or not fileExists(resolved):
     return
 
-  # Check for recursive includes
-  for s in c.includeStack:
-    if s == resolved:
-      return  # Skip recursive include
-
-  c.includeStack.add resolved
-  current.files.add c.toPair(resolved)
-  traverseDeps(c, c.toPair(resolved), current)
+  let pair = c.toPair(resolved)
+  if pair.nimFile in c.includeStack: return
+  c.includeStack.add pair.nimFile
+  current.files.add pair
+  traverseDeps(c, pair, current)
   discard c.includeStack.pop()
 
 proc getsImplicitImports(c: DepContext; nimFile: string): bool =
@@ -754,12 +755,13 @@ proc collectIncludeNames(depsPath: string; names: var seq[string]) =
     else: discard
     t = next(s)
 
-proc entryStemBase(roots: seq[string]; name: string): (string, string) =
+proc entryStemBase(conf: ConfigRef; roots: seq[string]; name: string): (string, string) =
   ## Resolve include entry `name` to (deps-stem, base-name); ("","") if unfound.
   for r in roots:
     let p = r / name.addFileExt("nim")
     if fileExists(p):
-      return (moduleSuffix(p, []), splitFile(p).name)
+      let source = toFullPath(conf, fileInfoIdx(conf, AbsoluteFile p))
+      return (moduleSuffix(source, []), splitFile(source).name)
   result = ("", "")
 
 proc includerSbifs*(conf: ConfigRef; targetFile: AbsoluteFile): seq[string] =
@@ -794,7 +796,7 @@ proc includerSbifs*(conf: ConfigRef; targetFile: AbsoluteFile): seq[string] =
     var names: seq[string] = @[]
     collectIncludeNames(depsPath, names)
     for n in names:
-      let (childStem, childBase) = entryStemBase(roots, n)
+      let (childStem, childBase) = entryStemBase(conf, roots, n)
       if childBase.len == 0: continue
       includedBy.mgetOrPut(childBase, @[]).add ownerStem
       stemBase[childStem] = childBase          # this child's stem -> its base name
@@ -2102,7 +2104,8 @@ proc commandIc*(conf: ConfigRef; frontendOnly = false) =
     if not fileExists(activeSignature) or readFile(activeSignature) != signature:
       writeFile(activeSignature, signature)
     let configDir = cacheDir / "configs" / $secureHash(signature)
-    let mainSuffix = moduleSuffix(projectFile, cast[seq[string]](conf.searchPaths))
+    let rootPair = c.toPair(projectFile)
+    let mainSuffix = rootPair.modname
     conf.icParsedDir = AbsoluteDir(cacheDir / "parsed")
     conf.icSemDir = AbsoluteDir(configDir / "sem")
     conf.icMainSemDir = AbsoluteDir(configDir / "sem" / "main" / mainSuffix)
@@ -2119,7 +2122,6 @@ proc commandIc*(conf: ConfigRef; frontendOnly = false) =
       conf.absOutFile.string & "\n"
 
     # Create root node for main project file
-    let rootPair = c.toPair(projectFile)
     let rootNode = Node(files: @[rootPair], id: 0)
     c.nodes.add rootNode
     c.processedModules[rootPair.modname] = 0

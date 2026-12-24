@@ -24,7 +24,7 @@ when defined(nimPreviewSlimSystem):
 
 import ast, options, lineinfos, modulegraphs, cgendata, cgen, trees, wordrecg,
   pathutils, extccomp, msgs, modulepaths, idents, types, ast2nif, typekeys,
-  cnif, icmodnames, ropes
+  cnif, ropes
 from cgmeth import generateIfMethodDispatchers
 from transf import transformBody
 from injectdestructors import injectDestructorCalls
@@ -38,8 +38,7 @@ proc systemNifSuffix(conf: ConfigRef): string =
   ## `moduleSuffix` (icmodnames) now hashes the absolute path, so the system suffix
   ## is install-dependent (was hardcoded `sysma2dyk`, valid only for the old
   ## relative-path scheme where `system.nim` always relativized to `system.nim`).
-  moduleSuffix((conf.libpath / RelativeFile"system.nim").string,
-               cast[seq[string]](conf.searchPaths))
+  cachedModuleSuffix(conf, fileInfoIdx(conf, conf.libpath / RelativeFile"system.nim"))
 
 proc loadModuleDependencies(g: ModuleGraph; mainFileIdx: FileIndex;
                             nifFiles: var seq[string];

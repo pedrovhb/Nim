@@ -21,8 +21,7 @@ import
 from expanddefaults import caseObjDefaultBranch
 from ast2nif import globalName, toNifFilename, icNifTypeName, loadedReplayActions
 from ic/replayer import localTargetOptions
-from typekeys import modname
-from icmodnames import moduleSuffix
+from typekeys import modname, cachedModuleSuffix
 from std/algorithm import sort
 import cnif
 
@@ -458,7 +457,7 @@ proc stdlibModule(g: BModuleList, path: RelativeFile): BModule =
   ## when the program does not use it. Compared by module suffix: the
   ## per-module backend names a module loaded from its NIF by its suffix.
   result = nil
-  let suffix = moduleSuffix((g.config.libpath / path).string, [])
+  let suffix = cachedModuleSuffix(g.config, fileInfoIdx(g.config, g.config.libpath / path))
   for m in g.mods:
     if m != nil and modname(m.module, g.config) == suffix:
       return m
