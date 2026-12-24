@@ -33,14 +33,29 @@
 
 import options, commands, lineinfos, pathutils, msgs
 from icmodnames import moduleSuffix
-import std/[algorithm, os, sets, osproc, times, streams, syncio, strutils]
+import std/[algorithm, os, sets, osproc, streams, syncio, strutils]
+from ../dist/checksums/src/checksums/sha1 import secureHash, `$`
 import "../dist/nimony/src/lib" / [nifbuilder, nifcoreparse]
 
 const
-  IcConfigVersion* = "4"
+  IcConfigVersion* = "5"
     ## Artifact format version. Bump on any layout change here so a child built
     ## by an older compiler rejects a stale artifact and falls back to normal
     ## config loading instead of replaying a format it cannot parse.
+
+proc configDigest(path: string; installed = false): string =
+  if not fileExists(path): return "missing"
+  let source = readFile(path)
+  # The shipped system configuration depends on build flags. Project
+  # scripts can also inspect the environment, time or arbitrary files. Run
+  # them once per invocation and share their resolved switches with workers.
+  if not installed and (path.endsWith(".nims") or "%=" in source):
+    return "dynamic"
+  $secureHash(source)
+
+proc observeIcConfig*(conf: ConfigRef; path: AbsoluteFile; installed = false) =
+  if conf.cmd == cmdIcConfig:
+    conf.icConfigInputs.add (path.string, configDigest(path.string, installed))
 
 proc writeIcConfig*(conf: ConfigRef; outfile: string) =
   ## Serialise the resolved config (the config-file switches recorded during
@@ -51,11 +66,9 @@ proc writeIcConfig*(conf: ConfigRef; outfile: string) =
     b.withTree "meta":
       b.addStrLit IcConfigVersion
     b.withTree "sources":
-      # Every config file read while loading (nim.cfg chain + config.nims), so a
-      # later run can decide via mtimes whether this artifact is still current
-      # (see `sourcesChanged`).
-      for f in conf.configFiles:
-        b.addStrLit f.string
+      for source in conf.icConfigInputs:
+        b.addStrLit source.path
+        b.addStrLit source.digest
     b.withTree "nimcache":
       # Resolved build nimcache. Recorded (unlike the path-search switches) so the
       # driver, which replays this artifact instead of parsing `nim.cfg`, still
@@ -201,13 +214,9 @@ proc applyIcConfig*(conf: ConfigRef; infile: string): bool =
   result = sawMeta and version == IcConfigVersion
 
 proc sourcesChanged*(configFile: string): bool =
-  ## True when the precompiled config at `configFile` is missing, malformed,
-  ## written by an incompatible version, or any recorded config *source* file is
-  ## newer than it (or has vanished) — i.e. the artifact must be regenerated.
-  ## Mirrors nifler's `sourcesChanged`: the source list lives inside the artifact
-  ## so this needs no out-of-band knowledge of which `nim.cfg`s were read.
+  ## Revalidate positive and negative lookups against the exact bytes read.
+  ## A dynamic producer runs once per driver invocation, even without edits.
   if not fileExists(configFile): return true
-  let modtime = getLastModificationTime(configFile)
   var pool = newPool()
   var tags = newTagPool()
   let
@@ -221,6 +230,7 @@ proc sourcesChanged*(configFile: string): bool =
     return true
   var version = ""
   var depsChanged = false
+  var sawSources = false
   c.loopInto:
     if c.kind == TagLit and c.cursorTagId == metaTag:
       c.loopInto:
@@ -230,18 +240,25 @@ proc sourcesChanged*(configFile: string): bool =
         else:
           skip c
     elif c.kind == TagLit and c.cursorTagId == sourcesTag:
+      sawSources = true
       c.loopInto:
         if c.kind == StrLit:
           let dep = strVal(c)
-          if not fileExists(dep) or getLastModificationTime(dep) >= modtime:
-            depsChanged = true
           inc c
+          if c.hasMore and c.kind == StrLit:
+            let digest = strVal(c)
+            if digest == "dynamic" or configDigest(dep, installed = true) != digest:
+              depsChanged = true
+            inc c
+          else:
+            depsChanged = true
         else:
+          depsChanged = true
           skip c
     else:
       skip c
   endRead(c)
-  result = depsChanged or version != IcConfigVersion
+  result = not sawSources or depsChanged or version != IcConfigVersion
 
 proc produceIcConfig*(conf: ConfigRef) =
   ## The `cmdIcConfig` command. By the time it runs, the normal pipeline has
@@ -327,11 +344,10 @@ proc ensureIcConfig*(conf: ConfigRef) =
   # different `--out:` does not alter the artifact's content (and with it the
   # config signature that selects the semantic cache directory).
   let argsPath = outPath & ".args"
-  let argsContent = pargs.join("\n")
+  let argsContent = getCurrentDir() & "\n" & getConfigDir() & "\n" & pargs.join("\n")
   let argsChanged = not fileExists(argsPath) or readFile(argsPath) != argsContent
   if not fileExists(outPath) or argsChanged or sourcesChanged(outPath):
     createDir(cacheDir)
-    let started = getTime()
     let p = startProcess(getAppFilename(), args = pargs,
                          options = {poStdErrToStdOut})
     let outp = p.outputStream.readAll()
@@ -342,5 +358,4 @@ proc ensureIcConfig*(conf: ConfigRef) =
         "failed to produce precompiled config (exit code " & $code & "):\n" & outp)
       return
     writeFile(argsPath, argsContent)
-    setLastModificationTime(outPath, started)
   conf.icPreparsedConfig = outPath

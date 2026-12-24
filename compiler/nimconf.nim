@@ -241,8 +241,12 @@ proc getSystemConfigPath*(conf: ConfigRef; filename: RelativeFile): AbsoluteFile
   let p = getPrefixDir(conf)
   result = p / RelativeDir"config" / filename
   when defined(unix):
-    if not fileExists(result): result = p / RelativeDir"etc/nim" / filename
-    if not fileExists(result): result = AbsoluteDir"/etc/nim" / filename
+    if not fileExists(result):
+      conf.observeIcConfig(result)
+      result = p / RelativeDir"etc/nim" / filename
+    if not fileExists(result):
+      conf.observeIcConfig(result)
+      result = AbsoluteDir"/etc/nim" / filename
 
 proc loadConfigs*(cfg: RelativeFile; cache: IdentCache; conf: ConfigRef; idgen: IdGenerator) =
   setDefaultLibpath(conf)
@@ -256,15 +260,17 @@ proc loadConfigs*(cfg: RelativeFile; cache: IdentCache; conf: ConfigRef; idgen: 
   # producer itself takes, since it runs with no `icPreparsedConfig`).
   if conf.icPreparsedConfig.len > 0 and applyIcConfig(conf, conf.icPreparsedConfig):
     return
-  template readConfigFile(path) =
+  template readConfigFile(path; installed = false) =
     let configPath = path
+    conf.observeIcConfig(configPath, installed)
     conf.currentConfigDir = configPath.splitFile.dir.string
     setConfigVar(conf, "selfDir", conf.currentConfigDir)
     if readConfigFile(configPath, cache, conf):
       conf.configFiles.add(configPath)
 
-  template runNimScriptIfExists(path: AbsoluteFile, isMain = false) =
+  template runNimScriptIfExists(path: AbsoluteFile, isMain = false, installed = false) =
     let p = path # eval once
+    conf.observeIcConfig(p, installed)
     var s: PLLStream = nil
     if isMain and optWasNimscript in conf.globalOptions:
       if conf.projectIsStdin: s = stdin.llStreamOpen
@@ -275,10 +281,10 @@ proc loadConfigs*(cfg: RelativeFile; cache: IdentCache; conf: ConfigRef; idgen: 
       runNimScript(cache, p, idgen, freshDefines = false, conf, s)
 
   if optSkipSystemConfigFile notin conf.globalOptions:
-    readConfigFile(getSystemConfigPath(conf, cfg))
+    readConfigFile(getSystemConfigPath(conf, cfg), installed = true)
 
     if cfg == DefaultConfig:
-      runNimScriptIfExists(getSystemConfigPath(conf, DefaultConfigNims))
+      runNimScriptIfExists(getSystemConfigPath(conf, DefaultConfigNims), installed = true)
 
   if optSkipUserConfigFile notin conf.globalOptions:
     readConfigFile(getUserConfigPath(cfg))
@@ -303,6 +309,7 @@ proc loadConfigs*(cfg: RelativeFile; cache: IdentCache; conf: ConfigRef; idgen: 
       # new project wide config file:
       var projectConfig = changeFileExt(conf.projectFull, "nimcfg")
       if not fileExists(projectConfig):
+        conf.observeIcConfig(projectConfig)
         projectConfig = changeFileExt(conf.projectFull, "nim.cfg")
       readConfigFile(projectConfig)
 

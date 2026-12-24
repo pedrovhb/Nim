@@ -509,6 +509,9 @@ type
                               # `nim icconfig` process (see `cmdIcConfig`).
     icConfigOut*: string      # under `nim icconfig`: the path to write the
                               # precompiled config artifact to (set via `--o`).
+    icConfigInputs*: seq[tuple[path, digest: string]]
+                              # Ordered config lookup attempts, including
+                              # missing candidates with higher precedence.
     icFileReads*: Table[int32, seq[tuple[path, digest: string]]]
                               # Actual input bytes consumed while checking
                               # each module, including includes and staticRead.
