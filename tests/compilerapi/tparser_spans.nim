@@ -2,7 +2,8 @@ discard """
   action: "run"
 """
 
-import compiler/[ast, idents, lineinfos, options, parser, spans, tokenkinds]
+import std/strutils
+import compiler/[ast, idents, lineinfos, options, parser, sourcesplice, spans, tokenkinds]
 
 proc findFirst(n: PNode; kind: TNodeKind): PNode =
   if n == nil: return nil
@@ -264,5 +265,142 @@ wrap:
 testLineInfoSize()
 testLosslessReconstruct()
 testExactNodeSpans()
+
+proc testSourceSpliceAndReparse() =
+  let cache = newIdentCache()
+  let conf = newConfigRef()
+  conf.m.errorOutputs = {}
+
+  let src = """type
+  OldName* = object
+    x*: int
+
+## Old doc
+proc compute*(a: int): int =
+  let v = a + 1
+  result = v # keep comment
+"""
+  let (ast, idx) = parseStringWithSpans(src, cache, conf, "splice_target.nim")
+  doAssert reconstruct(idx, src) == src
+
+  # Locate exact spans for multi-hunk surgical edit:
+  # 1. Rename `OldName*` -> `NewName*`
+  # 2. Replace `a + 1` -> `a * 2 + 3`
+  # 3. Insert a new helper proc after `compute` (zero-length insertion at end)
+  let typeDef = findFirst(ast, nkTypeDef)
+  doAssert typeDef != nil
+  let nameSpan = idx.spanOf(typeDef[0])
+  doAssert slice(src, nameSpan) == "OldName*"
+
+  let procNode = findFirst(ast, nkProcDef)
+  doAssert procNode != nil
+  let infixNode = findFirst(procNode, nkInfix)
+  doAssert infixNode != nil
+  let infixSpan = idx.spanOf(infixNode)
+  doAssert slice(src, infixSpan) == "a + 1"
+
+  let endPos = uint32(src.len)
+  let helperSnippet = "\nproc doubleIt*(n: int): int =\n  n * 2\n"
+
+  # Supply edits out-of-order to verify deterministic sorting & O(N) splice
+  let edits = @[
+    TextEdit(span: ByteSpan(off: endPos, len: 0'u32), replacement: helperSnippet),
+    TextEdit(span: infixSpan, replacement: "a * 2 + 3"),
+    TextEdit(span: nameSpan, replacement: "NewName*")
+  ]
+  validateEdits(src, edits)
+  let spliced = applyEdits(src, edits)
+
+  let expectedSpliced = """type
+  NewName* = object
+    x*: int
+
+## Old doc
+proc compute*(a: int): int =
+  let v = a * 2 + 3
+  result = v # keep comment
+
+proc doubleIt*(n: int): int =
+  n * 2
+"""
+  doAssert spliced == expectedSpliced, "Unexpected splice output:\n" & spliced
+
+  # Re-parse the spliced output and verify lossless spans + new AST nodes
+  let (ast2, idx2) = parseStringWithSpans(spliced, cache, conf, "splice_target.nim")
+  doAssert reconstruct(idx2, spliced) == spliced
+  var procs: seq[PNode]
+  findAll(ast2, nkProcDef, procs)
+  doAssert procs.len == 2
+  doAssert slice(spliced, idx2.spanOf(procs[1][0])) == "doubleIt*"
+  let newTypeDef = findFirst(ast2, nkTypeDef)
+  doAssert slice(spliced, idx2.spanOf(newTypeDef[0])) == "NewName*"
+  let newInfix = findFirst(procs[0], nkInfix)
+  doAssert slice(spliced, idx2.spanOf(newInfix)) == "a * 2 + 3"
+
+  # Adjacent zero-length insertions at same offset preserve input order
+  let ins = applyEdits("ab", @[
+    TextEdit(span: ByteSpan(off: 1'u32, len: 0'u32), replacement: "X"),
+    TextEdit(span: ByteSpan(off: 1'u32, len: 0'u32), replacement: "Y")
+  ])
+  doAssert ins == "aXYb"
+
+  # Overlap rejection raises SpliceError
+  var caughtOverlap = false
+  try:
+    discard applyEdits("abcdef", @[
+      TextEdit(span: ByteSpan(off: 1'u32, len: 3'u32), replacement: "X"),
+      TextEdit(span: ByteSpan(off: 3'u32, len: 2'u32), replacement: "Y")
+    ])
+  except SpliceError:
+    caughtOverlap = true
+  doAssert caughtOverlap, "Expected SpliceError on overlapping edits"
+
+  # Out-of-bounds rejection raises SpliceError
+  var caughtOob = false
+  try:
+    validateEdits(5, @[
+      TextEdit(span: ByteSpan(off: 4'u32, len: 2'u32), replacement: "Z")
+    ])
+  except SpliceError:
+    caughtOob = true
+  doAssert caughtOob, "Expected SpliceError on out-of-bounds edit"
+
+  # indentBlock preserves triple-quoted string interiors and blank lines
+  let rawSnippet =
+    "  if ok:\n" &
+    "    let s = \"\"\"\n" &
+    "col0 stays col0\n" &
+    "  col2 stays col2\n" &
+    "\"\"\"\n" &
+    "\n" &
+    "    echo s\n"
+  let indented = indentBlock(rawSnippet, 4)
+  let expectedIndented =
+    "    if ok:\n" &
+    "      let s = \"\"\"\n" &
+    "col0 stays col0\n" &
+    "  col2 stays col2\n" &
+    "\"\"\"\n" &
+    "\n" &
+    "      echo s\n"
+  doAssert indented == expectedIndented, "indentBlock mismatch:\n" & repr(indented)
+
+  # unifiedDiff produces standard hunks with exact counts
+  let (diffStr, hunks, added, removed) = unifiedDiff("splice_target.nim", src, spliced, contextLines = 1)
+  doAssert hunks == 2, "Expected 2 hunks (adjacent edits merge within 2*contextLines), got " & $hunks & "\n" & diffStr
+  let (_, hunks0, added0, removed0) = unifiedDiff("splice_target.nim", src, spliced, contextLines = 0)
+  doAssert hunks0 == 3 and added0 == 5 and removed0 == 2
+  doAssert removed == 2, "Expected 2 removed lines, got " & $removed
+  doAssert added == 5, "Expected 5 added lines, got " & $added
+  doAssert "--- a/splice_target.nim\n+++ b/splice_target.nim\n" in diffStr
+  doAssert "-  OldName* = object\n+  NewName* = object\n" in diffStr
+  doAssert "-  let v = a + 1\n+  let v = a * 2 + 3\n" in diffStr
+  doAssert "+proc doubleIt*(n: int): int =\n" in diffStr
+
+  # Identical input yields empty diff
+  let (emptyDiff, h0, a0, r0) = unifiedDiff("same.nim", src, src)
+  doAssert emptyDiff == "" and h0 == 0 and a0 == 0 and r0 == 0
+
 testTriviaAndExtraConstructs()
+testSourceSpliceAndReparse()
 echo "parser spans passed"
