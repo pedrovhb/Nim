@@ -3077,6 +3077,221 @@ proc semNimvmBranch(c: PContext, n: PNode, flags: TExprFlags): PNode =
     c.config.warningAsErrors = oldWarningAsErrors
     c.features = oldFeatures
 
+type
+  WhenCondKind = enum
+    wckFalse      # (vm = false, rt = false)
+    wckTrue       # (vm = true,  rt = true)
+    wckNimvm      # (vm = true,  rt = false)
+    wckNotNimvm   # (vm = false, rt = true)
+    wckUnresolved # unresolved inside generic context
+
+  WhenBoolOp = enum
+    wboNone, wboNot, wboAnd, wboOr, wboXor, wboEq, wboNeq
+
+proc whenCondFromBools(vmVal, rtVal: bool): WhenCondKind {.inline.} =
+  if vmVal and rtVal: wckTrue
+  elif vmVal: wckNimvm
+  elif rtVal: wckNotNimvm
+  else: wckFalse
+
+proc whenCondVmVal(k: WhenCondKind): bool {.inline.} =
+  k in {wckTrue, wckNimvm}
+
+proc whenCondRtVal(k: WhenCondKind): bool {.inline.} =
+  k in {wckTrue, wckNotNimvm}
+
+proc isNimvmNode(c: PContext; n: PNode; nimvmSym: var PSym;
+                 nimvmInfo: var TLineInfo): bool =
+  var exprNode = n
+  if exprNode.kind == nkOpenSym and exprNode.len > 0:
+    exprNode = exprNode[0]
+  elif exprNode.kind in nkSymChoices and exprNode.len == 1:
+    exprNode = exprNode[0]
+  if exprNode.kind == nkIdent:
+    var amb = false
+    let s = searchInScopes(c, exprNode.ident, amb)
+    if s != nil and not amb and s.magic == mNimvm:
+      nimvmSym = s
+      nimvmInfo = exprNode.info
+      return true
+  elif exprNode.kind == nkSym:
+    if exprNode.sym.magic == mNimvm:
+      nimvmSym = exprNode.sym
+      nimvmInfo = exprNode.info
+      return true
+  elif exprNode.kind == nkDotExpr and exprNode.len == 2:
+    let rhs = exprNode[1]
+    if rhs.kind == nkIdent and rhs.ident.s == "nimvm":
+      var amb = false
+      var lhs = exprNode[0]
+      if lhs.kind == nkOpenSym and lhs.len > 0:
+        lhs = lhs[0]
+      let m =
+        if lhs.kind == nkSym: lhs.sym
+        elif lhs.kind == nkIdent: searchInScopes(c, lhs.ident, amb)
+        else: nil
+      if m != nil and not amb and m.kind == skModule and sfSystemModule in m.flags:
+        let s = someSym(c.graph, m, rhs.ident)
+        if s != nil and s.magic == mNimvm:
+          nimvmSym = s
+          nimvmInfo = exprNode.info
+          return true
+  result = false
+
+proc classifyWhenBoolOp(n: PNode): WhenBoolOp =
+  var op = n
+  if op.kind == nkOpenSym and op.len > 0:
+    op = op[0]
+  var name = ""
+  case op.kind
+  of nkIdent:
+    name = op.ident.s
+  of nkAccQuoted:
+    if op.len == 1 and op[0].kind == nkIdent:
+      name = op[0].ident.s
+  of nkSym:
+    case op.sym.magic
+    of mNot: return wboNot
+    of mAnd: return wboAnd
+    of mOr: return wboOr
+    of mXor: return wboXor
+    of mEqB: return wboEq
+    else:
+      name = op.sym.name.s
+  of nkOpenSymChoice, nkClosedSymChoice:
+    if op.len > 0 and op[0].kind == nkSym:
+      name = op[0].sym.name.s
+  else:
+    return wboNone
+  case name
+  of "not": wboNot
+  of "and": wboAnd
+  of "or": wboOr
+  of "xor": wboXor
+  of "==": wboEq
+  of "!=": wboNeq
+  else: wboNone
+
+proc containsNimvm(c: PContext; n: PNode): bool =
+  var dummySym: PSym = nil
+  var dummyInfo = unknownLineInfo
+  if isNimvmNode(c, n, dummySym, dummyInfo):
+    return true
+  case n.kind
+  of nkPar, nkStmtListExpr:
+    if n.len == 1:
+      return containsNimvm(c, n[0])
+  of nkPrefix:
+    if n.len == 2 and classifyWhenBoolOp(n[0]) == wboNot:
+      return containsNimvm(c, n[1])
+  of nkInfix:
+    if n.len == 3 and classifyWhenBoolOp(n[0]) in {wboAnd, wboOr, wboXor, wboEq, wboNeq}:
+      return containsNimvm(c, n[1]) or containsNimvm(c, n[2])
+  of nkCall:
+    if n.len == 2 and classifyWhenBoolOp(n[0]) == wboNot:
+      return containsNimvm(c, n[1])
+    elif n.len == 3 and classifyWhenBoolOp(n[0]) in {wboAnd, wboOr, wboXor, wboEq, wboNeq}:
+      return containsNimvm(c, n[1]) or containsNimvm(c, n[2])
+  else:
+    discard
+  result = false
+
+proc evalStaticWhenCond(c: PContext; n: var PNode): WhenCondKind =
+  if c.inGenericContext > 0:
+    let e = semExprWithType(c, n)
+    if e.typ.kind == tyFromExpr:
+      n = makeStaticExpr(c, e)
+      return wckUnresolved
+    else:
+      n = forceBool(c, e)
+      let val = getConstExpr(c.module, n, c.idgen, c.graph)
+      if val == nil or val.kind != nkIntLit:
+        return wckUnresolved
+      elif val.intVal != 0:
+        return wckTrue
+      else:
+        return wckFalse
+  else:
+    let e = forceBool(c, semConstExpr(c, n))
+    if e.kind != nkIntLit:
+      # can happen for cascading errors, assume false
+      # InternalError(n.info, "semWhen")
+      return wckFalse
+    elif e.intVal != 0:
+      return wckTrue
+    else:
+      return wckFalse
+
+proc evalWhenCond(c: PContext; n: var PNode; nimvmSym: var PSym;
+                  nimvmInfo: var TLineInfo): WhenCondKind =
+  if not containsNimvm(c, n):
+    return evalStaticWhenCond(c, n)
+  if isNimvmNode(c, n, nimvmSym, nimvmInfo):
+    return wckNimvm
+
+  proc evalBinary(c: PContext; op: WhenBoolOp; lhsNode, rhsNode: PNode;
+                  nimvmSym: var PSym; nimvmInfo: var TLineInfo): WhenCondKind =
+    var lhs = lhsNode
+    let ra = evalWhenCond(c, lhs, nimvmSym, nimvmInfo)
+    if ra == wckUnresolved:
+      return wckUnresolved
+    if op == wboAnd and ra == wckFalse:
+      return wckFalse
+    if op == wboOr and ra == wckTrue:
+      return wckTrue
+    var rhs = rhsNode
+    let rb = evalWhenCond(c, rhs, nimvmSym, nimvmInfo)
+    if rb == wckUnresolved:
+      return wckUnresolved
+    case op
+    of wboAnd:
+      whenCondFromBools(whenCondVmVal(ra) and whenCondVmVal(rb),
+                        whenCondRtVal(ra) and whenCondRtVal(rb))
+    of wboOr:
+      whenCondFromBools(whenCondVmVal(ra) or whenCondVmVal(rb),
+                        whenCondRtVal(ra) or whenCondRtVal(rb))
+    of wboXor:
+      whenCondFromBools(whenCondVmVal(ra) xor whenCondVmVal(rb),
+                        whenCondRtVal(ra) xor whenCondRtVal(rb))
+    of wboEq:
+      whenCondFromBools(whenCondVmVal(ra) == whenCondVmVal(rb),
+                        whenCondRtVal(ra) == whenCondRtVal(rb))
+    of wboNeq:
+      whenCondFromBools(whenCondVmVal(ra) != whenCondVmVal(rb),
+                        whenCondRtVal(ra) != whenCondRtVal(rb))
+    else:
+      wckFalse
+
+  case n.kind
+  of nkPar, nkStmtListExpr:
+    if n.len == 1:
+      var inner = n[0]
+      return evalWhenCond(c, inner, nimvmSym, nimvmInfo)
+  of nkPrefix:
+    if n.len == 2 and classifyWhenBoolOp(n[0]) == wboNot:
+      var sub = n[1]
+      let r = evalWhenCond(c, sub, nimvmSym, nimvmInfo)
+      if r == wckUnresolved: return wckUnresolved
+      return whenCondFromBools(not whenCondVmVal(r), not whenCondRtVal(r))
+  of nkInfix:
+    if n.len == 3:
+      let op = classifyWhenBoolOp(n[0])
+      if op in {wboAnd, wboOr, wboXor, wboEq, wboNeq}:
+        return evalBinary(c, op, n[1], n[2], nimvmSym, nimvmInfo)
+  of nkCall:
+    if n.len == 2 and classifyWhenBoolOp(n[0]) == wboNot:
+      var sub = n[1]
+      let r = evalWhenCond(c, sub, nimvmSym, nimvmInfo)
+      if r == wckUnresolved: return wckUnresolved
+      return whenCondFromBools(not whenCondVmVal(r), not whenCondRtVal(r))
+    elif n.len == 3:
+      let op = classifyWhenBoolOp(n[0])
+      if op in {wboAnd, wboOr, wboXor, wboEq, wboNeq}:
+        return evalBinary(c, op, n[1], n[2], nimvmSym, nimvmInfo)
+  else:
+    discard
+  result = evalStaticWhenCond(c, n)
+
 proc semWhen(c: PContext, n: PNode, semCheck = true): PNode =
   # If semCheck is set to false, ``when`` will return the verbatim AST of
   # the correct branch. Otherwise the AST will be passed through semStmt.
@@ -3087,90 +3302,102 @@ proc semWhen(c: PContext, n: PNode, semCheck = true): PNode =
     if semCheck: result = semExpr(c, e, flags) # do not open a new scope!
     else: result = e
 
-  # Check if the node is "when nimvm"
-  # when nimvm:
-  #   ...
-  # else:
-  #   ...
-  var whenNimvm = false
-  var typ = commonTypeBegin
-  if n.len in 1..2 and n[0].kind == nkElifBranch and (
-      n.len == 1 or n[1].kind == nkElse):
-    var exprNode = n[0][0]
-    if exprNode.kind == nkOpenSym:
-      exprNode = exprNode[0]
-    if exprNode.kind == nkIdent:
-      whenNimvm = lookUp(c, exprNode).magic == mNimvm
-    elif exprNode.kind == nkSym:
-      whenNimvm = exprNode.sym.magic == mNimvm
-    if whenNimvm: n.flags.incl nfLL
-
+  var vmBranch: PNode = nil
+  var rtBranch: PNode = nil
+  var nimvmSym: PSym = nil
+  var nimvmInfo = n.info
   var cannotResolve = false
+
   for i in 0..<n.len:
     var it = n[i]
     case it.kind
     of nkElifBranch, nkElifExpr:
       checkSonsLen(it, 2, c.config)
-      if whenNimvm:
-        if semCheck:
-          # The nimvm branch only exists for VM compilation, its declarations
-          # must not be visible to code compiled for both targets. The else
-          # branch (if any) keeps sharing the enclosing scope like a regular
-          # `when` statement does. At module level the branch keeps sharing
-          # the module scope: libraries declare (exported) `{.compileTime.}`
-          # state there for their macros, see nimterop's `gStateCT`.
-          let scoped = not isTopLevel(c)
-          if scoped: openScope(c)
-          it[1] = semNimvmBranch(c, it[1], flags)
-          if scoped: closeScope(c)
-          typ = commonType(c, typ, it[1].typ)
-        result = n # when nimvm is not elimited until codegen
-      elif c.inGenericContext > 0:
-        let e = semExprWithType(c, it[0])
-        if e.typ.kind == tyFromExpr:
-          it[0] = makeStaticExpr(c, e)
-          cannotResolve = true
-        else:
-          it[0] = forceBool(c, e)
-          let val = getConstExpr(c.module, it[0], c.idgen, c.graph)
-          if val == nil or val.kind != nkIntLit:
-            cannotResolve = true
-          elif not cannotResolve and val.intVal != 0 and result == nil:
-            setResult(it[1])
-            return # we're not in nimvm and we already have a result
-      else:
-        let e = forceBool(c, semConstExpr(c, it[0]))
-        if e.kind != nkIntLit:
-          # can happen for cascading errors, assume false
-          # InternalError(n.info, "semWhen")
-          discard
-        elif e.intVal != 0 and result == nil:
-          setResult(it[1])
-          return # we're not in nimvm and we already have a result
+      if not cannotResolve and vmBranch != nil and rtBranch != nil:
+        break
+      let condRes = evalWhenCond(c, it[0], nimvmSym, nimvmInfo)
+      case condRes
+      of wckUnresolved:
+        cannotResolve = true
+      of wckTrue:
+        if not cannotResolve:
+          if vmBranch == nil: vmBranch = it[1]
+          if rtBranch == nil: rtBranch = it[1]
+      of wckFalse:
+        discard
+      of wckNimvm:
+        if not cannotResolve:
+          if vmBranch == nil: vmBranch = it[1]
+      of wckNotNimvm:
+        if not cannotResolve:
+          if rtBranch == nil: rtBranch = it[1]
+      if not cannotResolve and vmBranch != nil and rtBranch != nil:
+        break
     of nkElse, nkElseExpr:
       checkSonsLen(it, 1, c.config)
-      if cannotResolve:
-        discard
-      elif result == nil or whenNimvm:
-        if semCheck:
-          it[0] = if whenNimvm: semNimvmBranch(c, it[0], flags)
-                  else: semExpr(c, it[0], flags)
-          typ = commonType(c, typ, it[0].typ)
-          if typ != nil and typ.kind != tyUntyped:
-            it[0] = fitNode(c, typ, it[0], it[0].info)
-        if result == nil:
-          result = it[0]
+      if not cannotResolve:
+        if vmBranch == nil: vmBranch = it[0]
+        if rtBranch == nil: rtBranch = it[0]
     else: illFormedAst(n, c.config)
+
   if cannotResolve:
     result = semGenericStmt(c, n)
     result.typ = makeTypeFromExpr(c, result.copyTree)
     return
-  if result == nil:
-    result = newNodeI(nkEmpty, n.info)
-  if whenNimvm:
-    result.typ = typ
-    if n.len == 1:
-      result.add(newTree(nkElse, newNode(nkStmtList)))
+
+  if vmBranch == nil and rtBranch == nil:
+    return newNodeI(nkEmpty, n.info)
+
+  if vmBranch == rtBranch:
+    setResult(vmBranch)
+    return
+
+  # Genuine `nimvm` split: VM and runtime select different branches.
+  # When `semCheck` is false (e.g. expression-context pre-check in `semExpr`),
+  # return `n` unchanged so the caller re-invokes `semWhen(c, n, true)`.
+  if not semCheck:
+    n.flags.incl nfLL
+    n.typ = commonTypeBegin
+    return n
+
+  # Lower to canonical 2-branch `nkWhen` expected by VM, C/JS codegen,
+  # destructor injection, DFA, and effect tracking:
+  #   n[0] = nkElifBranch(nimvm, vmBody)
+  #   n[1] = nkElse(rtBody)
+  let condNode =
+    if nimvmSym != nil: newSymNode(nimvmSym, nimvmInfo)
+    else: newIdentNode(getIdent(c.cache, "nimvm"), nimvmInfo)
+  let hasVmBranch = vmBranch != nil
+  let hasRtBranch = rtBranch != nil
+  var vmBody = if hasVmBranch: vmBranch else: newNodeI(nkStmtList, n.info)
+  var rtBody = if hasRtBranch: rtBranch else: newNodeI(nkStmtList, n.info)
+
+  var typ = commonTypeBegin
+  if hasVmBranch:
+    # The nimvm branch only exists for VM compilation, its declarations
+    # must not be visible to code compiled for both targets. The runtime
+    # branch (if any) keeps sharing the enclosing scope like a regular
+    # `when` statement does. At module level the branch keeps sharing
+    # the module scope: libraries declare (exported) `{.compileTime.}`
+    # state there for their macros, see nimterop's `gStateCT`.
+    let scoped = not isTopLevel(c)
+    if scoped: openScope(c)
+    vmBody = semNimvmBranch(c, vmBody, flags)
+    if scoped: closeScope(c)
+    typ = commonType(c, typ, vmBody.typ)
+  if hasRtBranch:
+    rtBody = semNimvmBranch(c, rtBody, flags)
+    typ = commonType(c, typ, rtBody.typ)
+    if typ != nil and typ.kind != tyUntyped:
+      rtBody = fitNode(c, typ, rtBody, rtBody.info)
+      if hasVmBranch and vmBody.typ != nil and not isEmptyType(vmBody.typ):
+        vmBody = fitNode(c, typ, vmBody, vmBody.info)
+
+  result = newNodeI(nkWhenStmt, n.info)
+  result.flags.incl nfLL
+  result.typ = typ
+  result.add newTreeI(nkElifBranch, n.info, condNode, vmBody)
+  result.add newTreeI(nkElse, n.info, rtBody)
 
 proc semSetConstr(c: PContext, n: PNode, expectedType: PType = nil): PNode =
   result = newNodeI(nkCurly, n.info)
