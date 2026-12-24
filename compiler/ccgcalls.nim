@@ -170,7 +170,7 @@ proc fixupCall(p: BProc, le, ri: PNode, d: var TLoc,
     else:
       result.finishCallBuilder(call)
       if p.module.compileToCpp:
-        if lfSingleUse in d.flags and p.strSyncs.len <= mark:
+        if lfSingleUse in d.flags and p.strSyncs.len <= mark and not canRaise:
           # do not generate spurious temporaries for C++! For C we're better off
           # with them to prevent undefined behaviour and because the codegen
           # is free to emit expressions multiple times!
@@ -181,13 +181,21 @@ proc fixupCall(p: BProc, le, ri: PNode, d: var TLoc,
           if d.k == locNone and p.splitDecls == 0 and p.config.exc != excGoto:
             d = getTempCpp(p, typ.returnType, extract(result))
             flushStrSyncs(p, mark)
-          else:
+          elif isHarmlessStore(p, canRaise, d):
             if d.k == locNone: d = getTemp(p, typ.returnType)
             var list = initLoc(locCall, d.lode, OnUnknown)
             list.snippet = extract(result)
-            genAssignment(p, d, list, {needAssignCall}) # no need for deep copying
+            genAssignment(p, d, list, flags+{needAssignCall}) # no need for deep copying
             flushStrSyncs(p, mark)
             if canRaise: raiseExit(p)
+          else:
+            var tmp: TLoc = getTemp(p, typ.returnType, needsInit=true)
+            var list = initLoc(locCall, d.lode, OnUnknown)
+            list.snippet = extract(result)
+            genAssignment(p, tmp, list, flags+{needAssignCall}) # no need for deep copying
+            flushStrSyncs(p, mark)
+            if canRaise: raiseExit(p)
+            genAssignment(p, d, tmp, {})
 
       elif isHarmlessStore(p, canRaise, d):
         if d.k == locNone: d = getTemp(p, typ.returnType)
@@ -622,6 +630,9 @@ proc genClosureCall(p: BProc, le: PNode, ri: PNode, d: var TLoc) =
         p.s(cpsStmts).add(callProc(rp, pars, rawProc))
   let canRaise = p.config.exc == excGoto and canRaiseDisp(p, ri.firstSon)
   if typ.returnType != nil:
+    var flags: TAssignmentFlags = {}
+    if typ.returnType.kind in {tyOpenArray, tyVarargs}:
+      flags.incl needTempForOpenArray
     if isInvalidReturnType(p.config, typ):
       # beware of 'result = p(result)'. We may need to allocate a temporary:
       if d.k in {locTemp, locNone} or not preventNrvo(p, d.lode, le, ri):
@@ -654,11 +665,11 @@ proc genClosureCall(p: BProc, le: PNode, ri: PNode, d: var TLoc) =
         list.snippet = callIter(rp, pars)
       else:
         list.snippet = callProc(rp, pars, rawProc)
-      genAssignment(p, d, list, {}) # no need for deep copying
+      genAssignment(p, d, list, flags+{needAssignCall}) # no need for deep copying
       flushStrSyncs(p, mark)
       if canRaise: raiseExit(p)
     else:
-      var tmp: TLoc = getTemp(p, typ.returnType)
+      var tmp: TLoc = getTemp(p, typ.returnType, needsInit=true)
       assert(d.t != nil)        # generate an assignment to d:
       var list: TLoc = initLoc(locCall, d.lode, OnUnknown)
       let rp = rdLoc(op)
@@ -667,7 +678,7 @@ proc genClosureCall(p: BProc, le: PNode, ri: PNode, d: var TLoc) =
         list.snippet = callIter(rp, pars)
       else:
         list.snippet = callProc(rp, pars, rawProc)
-      genAssignment(p, tmp, list, {})
+      genAssignment(p, tmp, list, flags+{needAssignCall})
       flushStrSyncs(p, mark)
       if canRaise: raiseExit(p)
       genAssignment(p, d, tmp, {})
