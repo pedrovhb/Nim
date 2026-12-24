@@ -50,7 +50,7 @@ when isMainModule or defined(nimTestGrammar):
 
 import
   llstream, lexer, idents, msgs, options, lineinfos,
-  pathutils
+  pathutils, spans
 
 when not defined(nimCustomAst):
   import ast
@@ -85,6 +85,9 @@ type
       emptyNode: PNode
     when defined(nimpretty):
       em*: Emitter
+    span*: ptr SpanBuilder    # optional runtime byte-span recorder (nil by default)
+    curTokId*: TokenId        # TokenId of current lookahead p.tok
+    lastConsumedTok*: TokenId # TokenId of most recently consumed token
 
   SymbolMode = enum
     smNormal, smAllowNil, smAfterDot
@@ -133,13 +136,46 @@ template prettySection(body) =
   body
   when defined(nimpretty): endSection(p.em)
 
+template spanStart(p: Parser): TokenId =
+  if p.span != nil: p.curTokId else: NoToken
+
+proc spanStartOf(p: Parser; n: PNode): TokenId {.inline.} =
+  if p.span != nil and n != nil:
+    p.span[].firstTokOf(n)
+  else:
+    NoToken
+
+proc spanEndOf(p: Parser; n: PNode): TokenId {.inline.} =
+  if p.span != nil and n != nil:
+    p.span[].lastTokOf(n)
+  else:
+    NoToken
+
+proc recordNodeSpan(p: Parser; n: PNode; firstTok: TokenId) {.inline.} =
+  if p.span != nil and n != nil and n.kind != nkEmpty and firstTok.isValid:
+    let lastTok =
+      if p.lastConsumedTok.isValid and p.lastConsumedTok >= firstTok:
+        p.lastConsumedTok
+      else:
+        firstTok
+    p.span[].recordNode(n, firstTok, lastTok)
+
+proc recordNodeSpanRange(p: Parser; n: PNode; firstTok, lastTok: TokenId) {.inline.} =
+  if p.span != nil and n != nil and n.kind != nkEmpty and
+      firstTok.isValid and lastTok.isValid:
+    p.span[].recordNode(n, firstTok, lastTok)
+
 proc getTok(p: var Parser) =
   ## Get the next token from the parser's lexer, and store it in the parser's
   ## `tok` member.
   p.lineNumberPrevious = p.lex.lineNumber
   p.lineStartPrevious = p.lex.lineStart
   p.bufposPrevious = p.lex.bufpos
+  if p.span != nil:
+    p.lastConsumedTok = p.curTokId
   rawGetTok(p.lex, p.tok)
+  if p.span != nil:
+    p.curTokId = p.span[].latestTokenId()
   p.hasProgress = true
   when defined(nimpretty):
     emitTok(p.em, p.lex, p.tok)
@@ -150,11 +186,16 @@ proc getTok(p: var Parser) =
       emitTok(p.em, p.lex, p.tok)
 
 proc openParser*(p: var Parser, fileIdx: FileIndex, inputStream: PLLStream,
-                 cache: IdentCache; config: ConfigRef) =
+                 cache: IdentCache; config: ConfigRef;
+                 span: ptr SpanBuilder = nil) =
   ## Open a parser, using the given arguments to set up its internal state.
   ##
   reset(p.tok)
-  openLexer(p.lex, fileIdx, inputStream, cache, config)
+  if span != nil:
+    p.span = span
+  p.curTokId = NoToken
+  p.lastConsumedTok = NoToken
+  openLexer(p.lex, fileIdx, inputStream, cache, config, p.span)
   when defined(nimpretty):
     openEmitter(p.em, cache, config, fileIdx)
   getTok(p)                   # read the first token
@@ -163,8 +204,9 @@ proc openParser*(p: var Parser, fileIdx: FileIndex, inputStream: PLLStream,
     p.emptyNode = newNode(nkEmpty)
 
 proc openParser*(p: var Parser, filename: AbsoluteFile, inputStream: PLLStream,
-                 cache: IdentCache; config: ConfigRef) =
-  openParser(p, fileInfoIdx(config, filename), inputStream, cache, config)
+                 cache: IdentCache; config: ConfigRef;
+                 span: ptr SpanBuilder = nil) =
+  openParser(p, fileInfoIdx(config, filename), inputStream, cache, config, span)
 
 proc closeParser*(p: var Parser) =
   ## Close a parser, freeing up its resources.
@@ -370,6 +412,7 @@ proc parseSymbol(p: var Parser, mode = smNormal): PNode =
   #| symbol = '`' (KEYW|IDENT|literal|(operator|'('|')'|'['|']'|'{'|'}'|'=')+)+ '`'
   #|        | IDENT | 'addr' | 'type' | 'static'
   #| symbolOrKeyword = symbol | KEYW
+  let startTok = p.spanStart()
   case p.tok.tokType
   of tkSymbol:
     result = newIdentNodeP(p.tok.ident, p)
@@ -418,26 +461,31 @@ proc parseSymbol(p: var Parser, mode = smNormal): PNode =
     # if it is a keyword:
     #if not isKeyword(p.tok.tokType): getTok(p)
     result = p.emptyNode
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc equals(p: var Parser, a: PNode): PNode =
   if p.tok.tokType == tkEquals:
+    let startTok = p.spanStartOf(a)
     result = newNodeP(nkExprEqExpr, p)
     getTok(p)
     #optInd(p, result)
     result.add(a)
     result.add(parseExpr(p))
+    p.recordNodeSpan(result, startTok)
   else:
     result = a
 
 proc colonOrEquals(p: var Parser, a: PNode): PNode =
   if p.tok.tokType == tkColon:
+    let startTok = p.spanStartOf(a)
     result = newNodeP(nkExprColonExpr, p)
     getTok(p)
     newlineWasSplitting(p)
     #optInd(p, result)
     result.add(a)
     result.add(parseExpr(p))
+    p.recordNodeSpan(result, startTok)
   else:
     result = equals(p, a)
 
@@ -513,38 +561,49 @@ proc exprColonEqExprListAux(p: var Parser, endTok: TokType, result: PNode) =
 proc exprColonEqExprList(p: var Parser, kind: TNodeKind,
                          endTok: TokType): PNode =
   #| exprColonEqExprList = exprColonEqExpr (comma exprColonEqExpr)* comma?
+  let startTok = p.spanStart()
   result = newNodeP(kind, p)
   exprColonEqExprListAux(p, endTok, result)
+  p.recordNodeSpan(result, startTok)
 
 proc dotExpr(p: var Parser, a: PNode): PNode =
+  let startTok = p.spanStartOf(a)
   var info = p.parLineInfo
   getTok(p)
   result = newNode(nkDotExpr, info)
   optInd(p, result)
   result.add(a)
   result.add(parseSymbol(p, smAfterDot))
+  p.recordNodeSpan(result, startTok)
   if p.tok.tokType == tkBracketLeColon and tsLeading notin p.tok.spacing:
+    let bracketStart = p.spanStartOf(result.secondSon)
     var x = newNode(nkBracketExpr, p.parLineInfo)
     # rewrite 'x.y[:z]()' to 'y[z](x)'
     x.add result.secondSon
     exprList(p, tkBracketRi, x)
     eat(p, tkBracketRi)
+    p.recordNodeSpan(x, bracketStart)
     var y = newNode(nkCall, p.parLineInfo)
     y.add x
     y.add result.firstSon
     if p.tok.tokType == tkParLe and tsLeading notin p.tok.spacing:
       exprColonEqExprListAux(p, tkParRi, y)
+    p.recordNodeSpan(y, startTok)
     result = y
 
 proc dotLikeExpr(p: var Parser, a: PNode): PNode =
+  let startTok = p.spanStartOf(a)
   var info = p.parLineInfo
   result = newNode(nkInfix, info)
   optInd(p, result)
+  let opStart = p.spanStart()
   var opNode = newIdentNodeP(p.tok.ident, p)
   getTok(p)
+  p.recordNodeSpan(opNode, opStart)
   result.add(opNode)
   result.add(a)
   result.add(parseSymbol(p, smAfterDot))
+  p.recordNodeSpan(result, startTok)
 
 proc qualifiedIdent(p: var Parser): PNode =
   #| qualifiedIdent = symbol ('.' optInd symbolOrKeyword)?
@@ -553,6 +612,7 @@ proc qualifiedIdent(p: var Parser): PNode =
 
 proc setOrTableConstr(p: var Parser): PNode =
   #| setOrTableConstr = '{' optInd (':' / exprColonEqExprList?) optPar '}'
+  let startTok = p.spanStart()
   result = newNodeP(nkCurly, p)
   getTok(p) # skip '{'
   optInd(p, result)
@@ -570,10 +630,12 @@ proc setOrTableConstr(p: var Parser): PNode =
       skipComment(p, a)
   optPar(p)
   eat(p, tkCurlyRi) # skip '}'
+  p.recordNodeSpan(result, startTok)
 
 proc parseCast(p: var Parser): PNode =
   #| castExpr = 'cast' ('[' optInd typeDesc optPar ']' '(' optInd expr optPar ')'
   #|                   / '(' optInd exprColonEqExpr optPar ')')
+  let startTok = p.spanStart()
   result = newNodeP(nkCast, p)
   getTok(p)
   if p.tok.tokType == tkBracketLe:
@@ -592,6 +654,7 @@ proc parseCast(p: var Parser): PNode =
     result.add(exprColonEqExpr(p))
   optPar(p)
   eat(p, tkParRi)
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 template setNodeFlag(n: PNode; f: untyped) =
@@ -610,15 +673,25 @@ proc setBaseFlags(n: PNode, base: NumericalBase) =
 proc parseGStrLit(p: var Parser, a: PNode): PNode =
   case p.tok.tokType
   of tkGStrLit:
+    let startTok = p.spanStartOf(a)
+    let litStart = p.spanStart()
     result = newNodeP(nkCallStrLit, p)
     result.add(a)
-    result.add(newStrNodeP(nkRStrLit, p.tok.literal, p))
+    let strNode = newStrNodeP(nkRStrLit, p.tok.literal, p)
+    result.add(strNode)
     getTok(p)
+    p.recordNodeSpan(strNode, litStart)
+    p.recordNodeSpan(result, startTok)
   of tkGTripleStrLit:
+    let startTok = p.spanStartOf(a)
+    let litStart = p.spanStart()
     result = newNodeP(nkCallStrLit, p)
     result.add(a)
-    result.add(newStrNodeP(nkTripleStrLit, p.tok.literal, p))
+    let strNode = newStrNodeP(nkTripleStrLit, p.tok.literal, p)
+    result.add(strNode)
     getTok(p)
+    p.recordNodeSpan(strNode, litStart)
+    p.recordNodeSpan(result, startTok)
   else:
     result = a
   setEndInfo()
@@ -672,6 +745,7 @@ proc parsePar(p: var Parser): PNode =
   #
   # unfortunately it's ambiguous: (expr: expr) vs (exprStmt); however a
   # leading ';' could be used to enforce a 'stmt' context ...
+  let startTok = p.spanStart()
   result = newNodeP(nkPar, p)
   getTok(p)
   optInd(p, result)
@@ -699,12 +773,14 @@ proc parsePar(p: var Parser): PNode =
       result = postExprBlocks(p, a)
     elif p.tok.tokType == tkEquals:
       # special case: allow assignments
+      let asgnStart = p.spanStartOf(a)
       let asgn = newNodeP(nkAsgn, p)
       getTok(p)
       optInd(p, result)
       let b = parseExpr(p)
       asgn.add a
       asgn.add b
+      p.recordNodeSpan(asgn, asgnStart)
       result.add(asgn)
       if p.tok.tokType == tkSemiColon:
         getTok(p)
@@ -733,6 +809,7 @@ proc parsePar(p: var Parser): PNode =
           skipComment(p, a)
   optPar(p)
   eat(p, tkParRi)
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc identOrLiteral(p: var Parser, mode: PrimaryMode): PNode =
@@ -749,10 +826,12 @@ proc identOrLiteral(p: var Parser, mode: PrimaryMode): PNode =
   #| # '(' starts a tupleConstr in a type and a par everywhere else:
   #| tupleConstr = '(' (IND{>}? COMMENT)? optPar exprColonEqExprList? optPar ')'
   #| arrayConstr = '[' (IND{>}? COMMENT)? optPar exprColonEqExprList? optPar ']'
+  let startTok = p.spanStart()
   case p.tok.tokType
   of tkSymbol, tkBuiltInMagics, tkOut:
     result = newIdentNodeP(p.tok.ident, p)
     getTok(p)
+    p.recordNodeSpan(result, startTok)
     result = parseGStrLit(p, result)
   of tkAccent:
     result = parseSymbol(p)       # literals
@@ -832,6 +911,9 @@ proc identOrLiteral(p: var Parser, mode: PrimaryMode): PNode =
     result.add str
     result.add callee
     getTok(p)
+    p.recordNodeSpan(str, startTok)
+    p.recordNodeSpan(callee, startTok)
+    p.recordNodeSpan(result, startTok)
   of tkNil:
     result = newNodeP(nkNilLit, p)
     getTok(p)
@@ -853,14 +935,18 @@ proc identOrLiteral(p: var Parser, mode: PrimaryMode): PNode =
     parMessage(p, errExprExpected, p.tok)
     getTok(p)  # we must consume a token here to prevent endless loops!
     result = p.emptyNode
+  if p.span != nil and result.kind != nkEmpty and not p.spanStartOf(result).isValid:
+    p.recordNodeSpan(result, startTok)
 
 proc namedParams(p: var Parser, callee: PNode,
                  kind: TNodeKind, endTok: TokType): PNode =
+  let startTok = p.spanStartOf(callee)
   let a = callee
   result = newNodeP(kind, p)
   result.add(a)
   # progress guaranteed
   exprColonEqExprListAux(p, endTok, result)
+  p.recordNodeSpan(result, startTok)
 
 proc commandParam(p: var Parser, isFirstParam: var bool; mode: PrimaryMode): PNode =
   if mode == pmTypeDesc:
@@ -877,12 +963,14 @@ proc commandExpr(p: var Parser; r: PNode; mode: PrimaryMode): PNode =
   if mode == pmTrySimple:
     result = r
   else:
+    let startTok = p.spanStartOf(r)
     result = newNodeP(nkCommand, p)
     result.add(r)
     var isFirstParam = true
     # progress NOT guaranteed
     p.hasProgress = false
     result.add commandParam(p, isFirstParam, mode)
+    p.recordNodeSpan(result, startTok)
 
 proc isDotLike(tok: Token): bool =
   result = tok.tokType == tkOpr and tok.ident.s.len > 1 and
@@ -962,6 +1050,7 @@ proc primarySuffix(p: var Parser, r: PNode,
 
 proc parseOperators(p: var Parser, headNode: PNode,
                     limit: int, mode: PrimaryMode): PNode =
+  let startTok = p.spanStartOf(headNode)
   result = headNode
   # expand while operators have priorities higher than 'limit'
   var opPrec = getPrecedence(p.tok)
@@ -972,8 +1061,10 @@ proc parseOperators(p: var Parser, headNode: PNode,
     checkBinary(p)
     let leftAssoc = ord(not isRightAssociative(p.tok))
     var a = newNodeP(nkInfix, p)
+    let opStart = p.spanStart()
     var opNode = newIdentNodeP(p.tok.ident, p) # skip operator:
     getTok(p)
+    p.recordNodeSpan(opNode, opStart)
     flexComment(p, a)
     optPar(p)
     # read sub-expression with higher priority:
@@ -981,6 +1072,7 @@ proc parseOperators(p: var Parser, headNode: PNode,
     a.add(opNode)
     a.add(result)
     a.add(b)
+    p.recordNodeSpan(a, startTok)
     result = a
     opPrec = getPrecedence(p.tok)
   setEndInfo()
@@ -992,9 +1084,11 @@ proc simpleExprAux(p: var Parser, limit: int, mode: PrimaryMode): PNode =
     mode = pmNormal
   if p.tok.tokType == tkCurlyDotLe and (p.tok.indent < 0 or realInd(p)) and
      mode == pmNormal:
+    let startTok = p.spanStartOf(result)
     var pragmaExp = newNodeP(nkPragmaExpr, p)
     pragmaExp.add result
     pragmaExp.add p.parsePragma
+    p.recordNodeSpan(pragmaExp, startTok)
     result = pragmaExp
   result = parseOperators(p, result, limit, mode)
 
@@ -1007,6 +1101,7 @@ proc simpleExpr(p: var Parser, mode = pmNormal): PNode =
 
 proc parsePragma(p: var Parser): PNode =
   #| pragma = '{.' optInd (exprColonEqExpr comma?)* optPar ('.}' | '}')
+  let startTok = p.spanStart()
   result = newNodeP(nkPragma, p)
   inc p.inPragma
   when defined(nimpretty):
@@ -1033,19 +1128,25 @@ proc parsePragma(p: var Parser): PNode =
   when defined(nimpretty):
     dec p.em.doIndentMore
     dec p.em.keepIndents
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc identVis(p: var Parser; allowDot=false): PNode =
   #| identVis = symbol OPR?  # postfix position
   #| identVisDot = symbol (OPR / '.' optInd symbolOrKeyword)?
+  let startTok = p.spanStart()
   var a = parseSymbol(p)
   if p.tok.tokType == tkOpr:
     when defined(nimpretty):
       starWasExportMarker(p.em)
+    let opStart = p.spanStart()
     result = newNodeP(nkPostfix, p)
-    result.add(newIdentNodeP(p.tok.ident, p))
+    let opNode = newIdentNodeP(p.tok.ident, p)
+    result.add(opNode)
     result.add(a)
     getTok(p)
+    p.recordNodeSpan(opNode, opStart)
+    p.recordNodeSpan(result, startTok)
   elif p.tok.tokType == tkDot and allowDot:
     result = dotExpr(p, a)
   else:
@@ -1054,11 +1155,13 @@ proc identVis(p: var Parser; allowDot=false): PNode =
 proc identWithPragma(p: var Parser; allowDot=false): PNode =
   #| identWithPragma = identVis pragma?
   #| identWithPragmaDot = identVisDot pragma?
+  let startTok = p.spanStart()
   var a = identVis(p, allowDot)
   if p.tok.tokType == tkCurlyDotLe:
     result = newNodeP(nkPragmaExpr, p)
     result.add(a)
     result.add(parsePragma(p))
+    p.recordNodeSpan(result, startTok)
   else:
     result = a
 
@@ -1074,6 +1177,7 @@ proc parseIdentColonEquals(p: var Parser, flags: DeclaredIdentFlags): PNode =
   #|                   (':' optInd typeDescExpr)? ('=' optInd expr)?
   #| identColonEquals = symbol (comma symbol)* comma?
   #|      (':' optInd typeDescExpr)? ('=' optInd expr)?
+  let startTok = p.spanStart()
   var a: PNode
   result = newNodeP(nkIdentDefs, p)
   # progress guaranteed
@@ -1102,6 +1206,7 @@ proc parseIdentColonEquals(p: var Parser, flags: DeclaredIdentFlags): PNode =
     result.add(parseExpr(p))
   else:
     result.add(p.emptyNode)
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseTuple(p: var Parser, indentAllowed = false): PNode =
@@ -1110,6 +1215,7 @@ proc parseTuple(p: var Parser, indentAllowed = false): PNode =
   #| tupleDecl = 'tuple' (tupleTypeBracket /
   #|     COMMENT? (IND{>} (COMMENT IND{=})? (identColonEquals (optPar COMMENT)?)
   #|                ^+ IND{=} DED)?)
+  let startTok = p.spanStart()
   result = newNodeP(nkTupleTy, p)
   getTok(p)
   if p.tok.tokType == tkBracketLe:
@@ -1148,6 +1254,7 @@ proc parseTuple(p: var Parser, indentAllowed = false): PNode =
     parMessage(p, errGenerated, "the syntax for tuple types is 'tuple[...]', not 'tuple(...)'")
   else:
     result = newNodeP(nkTupleClassTy, p)
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseParamList(p: var Parser, retColon = true): PNode =
@@ -1155,6 +1262,7 @@ proc parseParamList(p: var Parser, retColon = true): PNode =
   #|             optPar ')'
   #| paramListArrow = paramList? ('->' optInd typeDesc)?
   #| paramListColon = paramList? (':' optInd typeDesc)?
+  let startTok = p.spanStart()
   var a: PNode
   result = newNodeP(nkFormalParams, p)
   result.add(p.emptyNode) # return type
@@ -1189,9 +1297,10 @@ proc parseParamList(p: var Parser, retColon = true): PNode =
       skipComment(p, a)
     optPar(p)
     eat(p, tkParRi)
-  let hasRet = if retColon: p.tok.tokType == tkColon
-               else: p.tok.tokType == tkOpr and p.tok.ident.s == "->"
-  if hasRet and p.tok.indent < 0:
+  let hasRet = (if retColon: p.tok.tokType == tkColon
+                else: p.tok.tokType == tkOpr and p.tok.ident.s == "->") and
+               p.tok.indent < 0
+  if hasRet:
     getTok(p)
     optInd(p, result)
     result.replaceFirstSon parseTypeDesc(p)
@@ -1201,6 +1310,8 @@ proc parseParamList(p: var Parser, retColon = true): PNode =
   when defined(nimpretty):
     dec p.em.doIndentMore
     dec p.em.keepIndents
+  if hasParLe or hasRet:
+    p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc optPragmas(p: var Parser): PNode =
@@ -1209,7 +1320,7 @@ proc optPragmas(p: var Parser): PNode =
   else:
     result = p.emptyNode
 
-proc parseDoBlock(p: var Parser; info: TLineInfo): PNode =
+proc parseDoBlock(p: var Parser; info: TLineInfo; startTok = NoToken): PNode =
   #| doBlock = 'do' paramListArrow pragma? colcom stmt
   result = nil
   var params = parseParamList(p, retColon=false)
@@ -1223,12 +1334,15 @@ proc parseDoBlock(p: var Parser; info: TLineInfo): PNode =
     result = newProcNode(nkDo, info,
       body = result, params = params, name = p.emptyNode, pattern = p.emptyNode,
       genericParams = p.emptyNode, pragmas = pragmas, exceptions = p.emptyNode)
+    p.recordNodeSpan(result, startTok)
   setEndInfo()
 
-proc parseProcExpr(p: var Parser; isExpr: bool; kind: TNodeKind): PNode =
+proc parseProcExpr(p: var Parser; isExpr: bool; kind: TNodeKind;
+                   startTok = NoToken): PNode =
   #| routineExpr = ('proc' | 'func' | 'iterator') paramListColon pragma? ('=' COMMENT? stmt)?
   #| routineType = ('proc' | 'iterator') paramListColon pragma?
   # either a proc type or a anonymous proc
+  let spanBegin = if startTok.isValid: startTok else: p.spanStart()
   let info = parLineInfo(p)
   let hasSignature = p.tok.tokType in {tkParLe, tkColon} and p.tok.indent < 0
   let params = parseParamList(p)
@@ -1250,6 +1364,7 @@ proc parseProcExpr(p: var Parser; isExpr: bool; kind: TNodeKind): PNode =
       if kind == nkFuncDef:
         parMessage(p, "func keyword is not allowed in type descriptions, use proc with {.noSideEffect.} pragma instead")
       result.add(pragmas)
+  p.recordNodeSpan(result, spanBegin)
   setEndInfo()
 
 proc isExprStart(p: Parser): bool =
@@ -1274,9 +1389,12 @@ proc parseSymbolList(p: var Parser, result: PNode) =
 
 proc parseTypeDescKAux(p: var Parser, kind: TNodeKind,
                        mode: PrimaryMode): PNode =
+  let startTok = p.spanStart()
   result = newNodeP(kind, p)
   getTok(p)
-  if p.tok.indent != -1 and p.tok.indent <= p.currInd: return
+  if p.tok.indent != -1 and p.tok.indent <= p.currInd:
+    p.recordNodeSpan(result, startTok)
+    return
   optInd(p, result)
   let isTypedef = mode == pmTypeDef and p.tok.tokType in {tkObject, tkTuple}
   if not isOperator(p.tok) and isExprStart(p):
@@ -1292,11 +1410,15 @@ proc parseTypeDescKAux(p: var Parser, kind: TNodeKind,
     elif p.tok.ident.s == "without":
       nodeKind = nkWithout
     else:
+      p.recordNodeSpan(result, startTok)
       return result
+    let listStart = p.spanStart()
     getTok(p)
     let list = newNodeP(nodeKind, p)
     result.add list
     parseSymbolList(p, list)
+    p.recordNodeSpan(list, listStart)
+  p.recordNodeSpan(result, startTok)
   if mode == pmTypeDef and not isTypedef:
     result = parseOperators(p, result, -1, mode)
   setEndInfo()
@@ -1306,6 +1428,7 @@ proc parseVarTuple(p: var Parser): PNode
 proc parseFor(p: var Parser): PNode =
   #| forStmt = 'for' ((varTupleLhs / identWithPragma) ^+ comma) 'in' expr colcom stmt
   #| forExpr = forStmt
+  let startTok = p.spanStart()
   getTokNoInd(p)
   result = newNodeP(nkForStmt, p)
   if p.tok.tokType == tkParLe:
@@ -1325,6 +1448,7 @@ proc parseFor(p: var Parser): PNode =
   result.add(parseExpr(p))
   colcom(p, result)
   result.add(parseStmt(p))
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 template nimprettyDontTouch(body) =
@@ -1385,12 +1509,14 @@ proc primary(p: var Parser, mode: PrimaryMode): PNode =
   if isOperator(p.tok):
     # Note 'sigil like' operators are currently not reflected in the grammar
     # and should be removed for Nim 2.0, I don't think anybody uses them.
+    let startTok = p.spanStart()
     let isSigil = isSigilLike(p.tok)
     let startsWithNot = p.tok.tokType == tkNot
     result = newNodeP(nkPrefix, p)
     var a = newIdentNodeP(p.tok.ident, p)
     result.add(a)
     getTok(p)
+    p.recordNodeSpan(a, startTok)
     optInd(p, a)
     # `not(a) == b` reads as the call it looks like, `not (a) == b` does not;
     # both parse to the same tree, so the lexer's spacing is the only difference
@@ -1402,9 +1528,11 @@ proc primary(p: var Parser, mode: PrimaryMode): PNode =
     if isSigil and p.tok.tokType in identOrLiteralKinds:
       let baseInd = p.lex.currLineIndent
       result.add(identOrLiteral(p, mode))
+      p.recordNodeSpan(result, startTok)
       result = primarySuffix(p, result, baseInd, mode)
     else:
       result.add(primary(p, pmNormal))
+      p.recordNodeSpan(result, startTok)
       # `not a == b` is `(not a) == b`: the current token is the operator
       if startsWithNot and not operandIsNot and
           not (isCall and result.secondSon.kind == nkPar) and
@@ -1415,20 +1543,25 @@ proc primary(p: var Parser, mode: PrimaryMode): PNode =
 
   case p.tok.tokType
   of tkProc:
+    let startTok = p.spanStart()
     getTok(p)
-    result = parseProcExpr(p, mode != pmTypeDesc, nkLambda)
+    result = parseProcExpr(p, mode != pmTypeDesc, nkLambda, startTok)
   of tkFunc:
+    let startTok = p.spanStart()
     getTok(p)
-    result = parseProcExpr(p, mode != pmTypeDesc, nkFuncDef)
+    result = parseProcExpr(p, mode != pmTypeDesc, nkFuncDef, startTok)
   of tkIterator:
+    let startTok = p.spanStart()
     getTok(p)
-    result = parseProcExpr(p, mode != pmTypeDesc, nkIteratorDef)
+    result = parseProcExpr(p, mode != pmTypeDesc, nkIteratorDef, startTok)
   of tkBind:
     # legacy syntax, no-op in current nim
+    let startTok = p.spanStart()
     result = newNodeP(nkBind, p)
     getTok(p)
     optInd(p, result)
     result.add(primary(p, pmNormal))
+    p.recordNodeSpan(result, startTok)
   of tkTuple, tkEnum, tkObject, tkConcept,
     tkVar, tkOut, tkRef, tkPtr, tkDistinct:
     result = parseTypeDesc(p)
@@ -1439,14 +1572,18 @@ proc primary(p: var Parser, mode: PrimaryMode): PNode =
 
 proc binaryNot(p: var Parser; a: PNode): PNode =
   if p.tok.tokType == tkNot and p.tok.indent < 0:
+    let startTok = p.spanStartOf(a)
+    let opStart = p.spanStart()
     let notOpr = newIdentNodeP(p.tok.ident, p)
     getTok(p)
+    p.recordNodeSpan(notOpr, opStart)
     optInd(p, notOpr)
     let b = primary(p, pmTypeDesc)
     result = newNodeP(nkInfix, p)
     result.add notOpr
     result.add a
     result.add b
+    p.recordNodeSpan(result, startTok)
   else:
     result = a
 
@@ -1464,17 +1601,23 @@ proc parseTypeDesc(p: var Parser, fullExpr = false): PNode =
     of tkTuple:
       result = parseTuple(p, false)
     of tkProc:
+      let startTok = p.spanStart()
       getTok(p)
-      result = parseProcExpr(p, false, nkLambda)
+      result = parseProcExpr(p, false, nkLambda, startTok)
     of tkIterator:
+      let startTok = p.spanStart()
       getTok(p)
-      result = parseProcExpr(p, false, nkIteratorDef)
+      result = parseProcExpr(p, false, nkIteratorDef, startTok)
     of tkEnum:
+      let startTok = p.spanStart()
       result = newNodeP(nkEnumTy, p)
       getTok(p)
+      p.recordNodeSpan(result, startTok)
     of tkObject:
+      let startTok = p.spanStart()
       result = newNodeP(nkObjectTy, p)
       getTok(p)
+      p.recordNodeSpan(result, startTok)
     of tkConcept:
       result = p.emptyNode
       parMessage(p, "the 'concept' keyword is only valid in 'type' sections")
@@ -1513,11 +1656,13 @@ proc parseTypeDefValue(p: var Parser): PNode =
     result = simpleExpr(p, pmTypeDef)
     if p.tok.tokType != tkNot:
       if result.kind == nkCommand:
+        let cmdStart = p.spanStartOf(result)
         var isFirstParam = false
         while p.tok.tokType == tkComma:
           getTok(p)
           optInd(p, result)
           result.add(commandParam(p, isFirstParam, pmTypeDef))
+        p.recordNodeSpan(result, cmdStart)
       result = postExprBlocks(p, result)
   result = binaryNot(p, result)
   setEndInfo()
@@ -1540,12 +1685,15 @@ proc postExprBlocks(p: var Parser, x: PNode): PNode =
   #| postExprBlocks = (doBlock / ':' (extraPostExprBlock / stmt)) extraPostExprBlock*
   result = x
   if p.tok.indent >= 0: return
+  let startTok = p.spanStartOf(x)
 
   var
     openingParams = p.emptyNode
     openingPragmas = p.emptyNode
+    doStart = NoToken
 
   if p.tok.tokType == tkDo:
+    doStart = p.spanStart()
     getTok(p)
     openingParams = parseParamList(p, retColon=false)
     openingPragmas = optPragmas(p)
@@ -1555,32 +1703,37 @@ proc postExprBlocks(p: var Parser, x: PNode): PNode =
     getTok(p)
     skipComment(p, result)
     if not (p.tok.tokType in {tkOf, tkElif, tkElse, tkExcept, tkFinally} and sameInd(p)):
+      let bodyStart = p.spanStart()
       var stmtList = newNodeP(nkStmtList, p)
       stmtList.add parseStmt(p)
       # to keep backwards compatibility (see tests/vm/tstringnil)
       if stmtList.firstSon.kind == nkStmtList: stmtList = stmtList.firstSon
+      else: p.recordNodeSpan(stmtList, bodyStart)
 
       setNodeFlag stmtList, nfBlockArg
       if openingParams.kind != nkEmpty or openingPragmas.kind != nkEmpty:
         if openingParams.kind == nkEmpty:
           openingParams = newNodeP(nkFormalParams, p)
           openingParams.add(p.emptyNode) # return type
-        result.add newProcNode(nkDo, stmtList.info, body = stmtList,
-                               params = openingParams,
-                               name = p.emptyNode, pattern = p.emptyNode,
-                               genericParams = p.emptyNode,
-                               pragmas = openingPragmas,
-                               exceptions = p.emptyNode)
+        let doNode = newProcNode(nkDo, stmtList.info, body = stmtList,
+                                 params = openingParams,
+                                 name = p.emptyNode, pattern = p.emptyNode,
+                                 genericParams = p.emptyNode,
+                                 pragmas = openingPragmas,
+                                 exceptions = p.emptyNode)
+        p.recordNodeSpan(doNode, doStart)
+        result.add doNode
       else:
         result.add stmtList
 
     while sameInd(p):
       var nextBlock: PNode
       let nextToken = p.tok.tokType
+      let branchStart = p.spanStart()
       if nextToken == tkDo:
         let info = parLineInfo(p)
         getTok(p)
-        nextBlock = parseDoBlock(p, info)
+        nextBlock = parseDoBlock(p, info, branchStart)
       else:
         case nextToken
         of tkOf:
@@ -1603,11 +1756,13 @@ proc postExprBlocks(p: var Parser, x: PNode): PNode =
         else: break
         eat(p, tkColon)
         nextBlock.add parseStmt(p)
+        p.recordNodeSpan(nextBlock, branchStart)
 
       setNodeFlag nextBlock, nfBlockArg
       result.add nextBlock
 
       if nextBlock.kind in {nkElse, nkFinally}: break
+    p.recordNodeSpan(result, startTok)
   else:
     if openingParams.kind != nkEmpty:
       parMessage(p, "expected ':'")
@@ -1617,6 +1772,7 @@ proc parseExprStmt(p: var Parser): PNode =
   #|          / simpleExpr (exprEqExpr ^+ comma) postExprBlocks?  # on the same line
   #|          / simpleExpr postExprBlocks?
   var a = simpleExpr(p, pmTrySimple)
+  let startTok = p.spanStartOf(a)
   if p.tok.tokType == tkEquals:
     result = newNodeP(nkAsgn, p)
     getTok(p)
@@ -1625,6 +1781,7 @@ proc parseExprStmt(p: var Parser): PNode =
     b = postExprBlocks(p, b)
     result.add(a)
     result.add(b)
+    p.recordNodeSpan(result, startTok)
   else:
     var isFirstParam = false
     # if an expression is starting here, a simplePrimary was parsed and
@@ -1639,6 +1796,7 @@ proc parseExprStmt(p: var Parser): PNode =
           break
         getTok(p)
         optInd(p, result)
+      p.recordNodeSpan(result, startTok)
     else:
       result = a
     result = postExprBlocks(p, result)
@@ -1663,6 +1821,7 @@ proc parseImport(p: var Parser, kind: TNodeKind): PNode =
   #| exportStmt = 'export' optInd expr
   #|               ((comma expr)*
   #|               / 'except' optInd (expr ^+ comma))
+  let startTok = p.spanStart()
   result = newNodeP(kind, p)
   getTok(p)                   # skip `import` or `export`
   optInd(p, result)
@@ -1683,10 +1842,12 @@ proc parseImport(p: var Parser, kind: TNodeKind): PNode =
       getTok(p)
       optInd(p, a)
   #expectNl(p)
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseIncludeStmt(p: var Parser): PNode =
   #| includeStmt = 'include' optInd expr ^+ comma
+  let startTok = p.spanStart()
   result = newNodeP(nkIncludeStmt, p)
   getTok(p)                   # skip `import` or `include`
   optInd(p, result)
@@ -1700,10 +1861,12 @@ proc parseIncludeStmt(p: var Parser): PNode =
     getTok(p)
     optInd(p, a)
   #expectNl(p)
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseFromStmt(p: var Parser): PNode =
   #| fromStmt = 'from' expr 'import' optInd expr (comma expr)*
+  let startTok = p.spanStart()
   result = newNodeP(nkFromStmt, p)
   getTok(p)                   # skip `from`
   optInd(p, result)
@@ -1721,6 +1884,7 @@ proc parseFromStmt(p: var Parser): PNode =
     getTok(p)
     optInd(p, a)
   #expectNl(p)
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseReturnOrRaise(p: var Parser, kind: TNodeKind): PNode =
@@ -1730,19 +1894,23 @@ proc parseReturnOrRaise(p: var Parser, kind: TNodeKind): PNode =
   #| discardStmt = 'discard' (COMMENT / expr postExprBlocks?)?
   #| breakStmt = 'break' (COMMENT / expr postExprBlocks?)?
   #| continueStmt = 'continue' (COMMENT / expr postExprBlocks?)?
+  let startTok = p.spanStart()
   result = newNodeP(kind, p)
   getTok(p)
   if p.tok.tokType == tkComment:
+    p.recordNodeSpan(result, startTok)
     skipComment(p, result)
     result.add(p.emptyNode)
   elif p.tok.indent >= 0 and p.tok.indent <= p.currInd or not isExprStart(p):
     # NL terminates:
     result.add(p.emptyNode)
+    p.recordNodeSpan(result, startTok)
     # nimpretty here!
   else:
     var e = parseExpr(p)
     e = postExprBlocks(p, e)
     result.add(e)
+    p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseIfOrWhen(p: var Parser, kind: TNodeKind): PNode =
@@ -1751,23 +1919,32 @@ proc parseIfOrWhen(p: var Parser, kind: TNodeKind): PNode =
   #|            (IND{=}? 'else' colcom stmt)?
   #| ifStmt = 'if' condStmt
   #| whenStmt = 'when' condStmt
+  let startTok = p.spanStart()
+  var lastTok = NoToken
   result = newNodeP(kind, p)
   while true:
     getTok(p)                 # skip `if`, `when`, `elif`
+    let branchStart = p.spanStart()
     var branch = newNodeP(nkElifBranch, p)
     optInd(p, branch)
     branch.add(parseExpr(p))
     colcom(p, branch)
     branch.add(parseStmt(p))
+    p.recordNodeSpan(branch, branchStart)
+    lastTok = p.lastConsumedTok
     skipComment(p, branch)
     result.add(branch)
     if p.tok.tokType != tkElif or not sameOrNoInd(p): break
   if p.tok.tokType == tkElse and sameOrNoInd(p):
+    let branchStart = p.spanStart()
     var branch = newNodeP(nkElse, p)
     eat(p, tkElse)
     colcom(p, branch)
     branch.add(parseStmt(p))
+    p.recordNodeSpan(branch, branchStart)
+    lastTok = p.lastConsumedTok
     result.add(branch)
+  p.recordNodeSpanRange(result, startTok, lastTok)
   setEndInfo()
 
 proc parseIfOrWhenExpr(p: var Parser, kind: TNodeKind): PNode =
@@ -1776,33 +1953,44 @@ proc parseIfOrWhenExpr(p: var Parser, kind: TNodeKind): PNode =
   #|         ('else' colcom stmt)?
   #| ifExpr = 'if' condExpr
   #| whenExpr = 'when' condExpr
+  let startTok = p.spanStart()
+  var lastTok = NoToken
   result = newNodeP(kind, p)
   while true:
     getTok(p)                 # skip `if`, `when`, `elif`
+    let branchStart = p.spanStart()
     var branch = newNodeP(nkElifExpr, p)
     optInd(p, branch)
     branch.add(parseExpr(p))
     colcom(p, branch)
     branch.add(parseStmt(p))
+    p.recordNodeSpan(branch, branchStart)
+    lastTok = p.lastConsumedTok
     skipComment(p, branch)
     result.add(branch)
     if p.tok.tokType != tkElif: break
   if p.tok.tokType == tkElse:
+    let branchStart = p.spanStart()
     var branch = newNodeP(nkElseExpr, p)
     eat(p, tkElse)
     colcom(p, branch)
     branch.add(parseStmt(p))
+    p.recordNodeSpan(branch, branchStart)
+    lastTok = p.lastConsumedTok
     result.add(branch)
+  p.recordNodeSpanRange(result, startTok, lastTok)
   setEndInfo()
 
 proc parseWhile(p: var Parser): PNode =
   #| whileStmt = 'while' expr colcom stmt
+  let startTok = p.spanStart()
   result = newNodeP(nkWhileStmt, p)
   getTok(p)
   optInd(p, result)
   result.add(parseExpr(p))
   colcom(p, result)
   result.add(parseStmt(p))
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseCase(p: var Parser): PNode =
@@ -1816,6 +2004,7 @@ proc parseCase(p: var Parser): PNode =
   #| caseStmt = 'case' expr ':'? COMMENT?
   #|             (IND{>} ofBranches DED
   #|             | IND{=} ofBranches)
+  let startTok = p.spanStart()
   var
     b: PNode
     inElif = false
@@ -1832,6 +2021,7 @@ proc parseCase(p: var Parser): PNode =
     wasIndented = true
 
   while sameInd(p):
+    let branchStart = p.spanStart()
     case p.tok.tokType
     of tkOf:
       if inElif: break
@@ -1849,11 +2039,13 @@ proc parseCase(p: var Parser): PNode =
     else: break
     colcom(p, b)
     b.add(parseStmt(p))
+    p.recordNodeSpan(b, branchStart)
     result.add(b)
     if b.kind == nkElse: break
 
   if wasIndented:
     p.currInd = oldInd
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseTry(p: var Parser; isExpr: bool): PNode =
@@ -1863,6 +2055,7 @@ proc parseTry(p: var Parser; isExpr: bool): PNode =
   #| tryExpr = 'try' colcom stmt &(optPar 'except'|'finally')
   #|            (optPar 'except' optionalExprList colcom stmt)*
   #|            (optPar 'finally' colcom stmt)?
+  let startTok = p.spanStart()
   result = newNodeP(nkTryStmt, p)
   let parentIndent = p.currInd # isExpr
   getTok(p)
@@ -1871,6 +2064,7 @@ proc parseTry(p: var Parser; isExpr: bool): PNode =
   var b: PNode = nil
 
   while sameOrNoInd(p) or (isExpr and parentIndent <= p.tok.indent):
+    let branchStart = p.spanStart()
     case p.tok.tokType
     of tkExcept:
       b = newNodeP(nkExceptBranch, p)
@@ -1881,69 +2075,89 @@ proc parseTry(p: var Parser; isExpr: bool): PNode =
     else: break
     colcom(p, b)
     b.add(parseStmt(p))
+    p.recordNodeSpan(b, branchStart)
     result.add(b)
   if b == nil: parMessage(p, "expected 'except'")
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseExceptBlock(p: var Parser, kind: TNodeKind): PNode =
+  let startTok = p.spanStart()
   result = newNodeP(kind, p)
   getTok(p)
   colcom(p, result)
   result.add(parseStmt(p))
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseBlock(p: var Parser): PNode =
   #| blockStmt = 'block' symbol? colcom stmt
   #| blockExpr = 'block' symbol? colcom stmt
+  let startTok = p.spanStart()
   result = newNodeP(nkBlockStmt, p)
   getTokNoInd(p)
   if p.tok.tokType == tkColon: result.add(p.emptyNode)
   else: result.add(parseSymbol(p))
   colcom(p, result)
   result.add(parseStmt(p))
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseStaticOrDefer(p: var Parser; k: TNodeKind): PNode =
   #| staticStmt = 'static' colcom stmt
   #| deferStmt = 'defer' colcom stmt
+  let startTok = p.spanStart()
   result = newNodeP(k, p)
   getTok(p)
   colcom(p, result)
   result.add(parseStmt(p))
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseAsm(p: var Parser): PNode =
   #| asmStmt = 'asm' pragma? (STR_LIT | RSTR_LIT | TRIPLESTR_LIT)
+  let startTok = p.spanStart()
   result = newNodeP(nkAsmStmt, p)
   getTokNoInd(p)
   if p.tok.tokType == tkCurlyDotLe: result.add(parsePragma(p))
   else: result.add(p.emptyNode)
+  let litStart = p.spanStart()
+  var litNode: PNode = nil
   case p.tok.tokType
-  of tkStrLit: result.add(newStrNodeP(nkStrLit, p.tok.literal, p))
-  of tkRStrLit: result.add(newStrNodeP(nkRStrLit, p.tok.literal, p))
-  of tkTripleStrLit: result.add(newStrNodeP(nkTripleStrLit, p.tok.literal, p))
+  of tkStrLit: litNode = newStrNodeP(nkStrLit, p.tok.literal, p)
+  of tkRStrLit: litNode = newStrNodeP(nkRStrLit, p.tok.literal, p)
+  of tkTripleStrLit: litNode = newStrNodeP(nkTripleStrLit, p.tok.literal, p)
   else:
     parMessage(p, "the 'asm' statement takes a string literal")
     result.add(p.emptyNode)
+    p.recordNodeSpan(result, startTok)
     return
+  result.add(litNode)
   getTok(p)
+  p.recordNodeSpan(litNode, litStart)
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseGenericParam(p: var Parser): PNode =
   #| genericParam = (('in' | 'out')? symbol) ^+ comma comma?
   #|                (colon expr)? ('=' optInd expr)?
+  let startTok = p.spanStart()
   var a: PNode
   result = newNodeP(nkIdentDefs, p)
   # progress guaranteed
   while true:
     case p.tok.tokType
     of tkIn, tkOut:
+      let pStart = p.spanStart()
       let x = p.lex.cache.getIdent(if p.tok.tokType == tkIn: "in" else: "out")
       a = newNodeP(nkPrefix, p)
-      a.add newIdentNodeP(x, p)
+      let opNode = newIdentNodeP(x, p)
+      a.add opNode
       getTok(p)
+      p.recordNodeSpan(opNode, pStart)
       expectIdent(p)
       a.add(parseSymbol(p))
+      p.recordNodeSpan(a, pStart)
     of tkSymbol, tkAccent:
       a = parseSymbol(p)
       if a.kind == nkEmpty: return
@@ -1964,11 +2178,13 @@ proc parseGenericParam(p: var Parser): PNode =
     result.add(parseExpr(p))
   else:
     result.add(p.emptyNode)
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseGenericParamList(p: var Parser): PNode =
   #| genericParamList = '[' optInd
   #|   (genericParam ^+ (comma/semicolon) (comma/semicolon)?)? optPar ']'
+  let startTok = p.spanStart()
   result = newNodeP(nkGenericParams, p)
   getTok(p)
   optInd(p, result)
@@ -1983,13 +2199,16 @@ proc parseGenericParamList(p: var Parser): PNode =
     skipComment(p, a)
   optPar(p)
   eat(p, tkBracketRi)
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parsePattern(p: var Parser): PNode =
   #| pattern = '{' stmt '}'
+  let startTok = p.spanStart()
   eat(p, tkCurlyLe)
   result = parseStmt(p)
   eat(p, tkCurlyRi)
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseRoutine(p: var Parser, kind: TNodeKind): PNode =
@@ -1998,6 +2217,7 @@ proc parseRoutine(p: var Parser, kind: TNodeKind): PNode =
   #|   paramListColon pragma? ('=' COMMENT? stmt)? indAndComment
   #|         / optInd paramListColon pragma? ('=' COMMENT? stmt)?  # anonymous: only
   #|                                                        # 'proc', 'func', 'iterator'
+  let startTok = p.spanStart()
   result = newNodeP(kind, p)
   getTok(p)
   optInd(p, result)
@@ -2005,7 +2225,7 @@ proc parseRoutine(p: var Parser, kind: TNodeKind): PNode =
       p.tok.tokType notin {tkSymbol, tokKeywordLow..tokKeywordHigh, tkAccent}:
     # no name; lambda or proc type
     # in every context that we can parse a routine, we can also parse these
-    result = parseProcExpr(p, true, if kind == nkProcDef: nkLambda else: kind)
+    result = parseProcExpr(p, true, if kind == nkProcDef: nkLambda else: kind, startTok)
     return
   result.add(identVis(p))
   if p.tok.tokType == tkCurlyLe and p.validInd: result.add(p.parsePattern)
@@ -2026,6 +2246,8 @@ proc parseRoutine(p: var Parser, kind: TNodeKind): PNode =
     result.add(parseStmt(p))
   else:
     result.add(p.emptyNode)
+  # Record token-tight routine span before trailing indAndComment consumes doc comments.
+  p.recordNodeSpan(result, startTok)
   indAndComment(p, result, maybeMissEquals)
   let body = result.lastSon
   if body.kind == nkStmtList and body.hasSon and body.firstSon.comment.len > 0 and body.firstSon.kind != nkCommentStmt:
@@ -2041,13 +2263,18 @@ proc parseRoutine(p: var Parser, kind: TNodeKind): PNode =
 
 proc newCommentStmt(p: var Parser): PNode =
   #| commentStmt = COMMENT
+  let startTok = p.spanStart()
   result = newNodeP(nkCommentStmt, p)
   result.comment = p.tok.literal
   getTok(p)
+  p.recordNodeSpan(result, startTok)
 
 proc parseSection(p: var Parser, kind: TNodeKind,
-                  defparser: proc (p: var Parser): PNode {.nimcall.}): PNode =
+                  defparser: proc (p: var Parser): PNode {.nimcall.},
+                  sectionStartTok = NoToken): PNode =
   #| section(RULE) = COMMENT? (RULE / IND{>} (RULE / COMMENT)^+IND{=} DED)
+  let startTok = if sectionStartTok.isValid: sectionStartTok else: p.spanStart()
+  var lastDefTok = NoToken
   result = newNodeP(kind, p)
   if kind != nkTypeSection: getTok(p)
   skipComment(p, result)
@@ -2059,10 +2286,16 @@ proc parseSection(p: var Parser, kind: TNodeKind,
         case p.tok.tokType
         of tkSymbol, tkAccent, tkParLe:
           var a = defparser(p)
+          if p.span != nil:
+            let itemEnd = p.spanEndOf(a)
+            if itemEnd.isValid: lastDefTok = itemEnd
           skipComment(p, a)
           result.add(a)
         of tkComment:
           var a = newCommentStmt(p)
+          if p.span != nil:
+            let itemEnd = p.spanEndOf(a)
+            if itemEnd.isValid: lastDefTok = itemEnd
           result.add(a)
         else:
           parMessage(p, errIdentifierExpected, p.tok)
@@ -2070,14 +2303,24 @@ proc parseSection(p: var Parser, kind: TNodeKind,
     if not result.hasSon: parMessage(p, errIdentifierExpected, p.tok)
   elif p.tok.tokType in {tkSymbol, tkAccent, tkParLe} and p.tok.indent < 0:
     # tkParLe is allowed for ``var (x, y) = ...`` tuple parsing
-    result.add(defparser(p))
+    let a = defparser(p)
+    if p.span != nil:
+      let itemEnd = p.spanEndOf(a)
+      if itemEnd.isValid: lastDefTok = itemEnd
+    result.add(a)
   else:
     parMessage(p, errIdentifierExpected, p.tok)
+  if lastDefTok.isValid:
+    p.recordNodeSpanRange(result, startTok, lastDefTok)
+  else:
+    p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseEnum(p: var Parser): PNode =
   #| enumDecl = 'enum' optInd (IND{>}? COMMENT)?
   #|            (IND{>}? symbol pragma? ('=' optInd expr)? comma? (optPar COMMENT)?)+
+  let startTok = p.spanStart()
+  var lastItemTok = NoToken
   result = newNodeP(nkEnumTy, p)
   getTok(p)
   result.add(p.emptyNode)
@@ -2091,26 +2334,35 @@ proc parseEnum(p: var Parser): PNode =
     var symPragma = a
     var pragma: PNode
     if (p.tok.indent < 0 or p.tok.indent >= p.currInd) and p.tok.tokType == tkCurlyDotLe:
+      let symStart = p.spanStartOf(a)
       pragma = optPragmas(p)
       symPragma = newNodeP(nkPragmaExpr, p)
       symPragma.add(a)
       symPragma.add(pragma)
+      p.recordNodeSpan(symPragma, symStart)
     # nimpretty support here
     if p.tok.indent >= 0 and p.tok.indent <= p.currInd:
+      if p.span != nil: lastItemTok = p.spanEndOf(symPragma)
       result.add(symPragma)
       break
 
     if p.tok.tokType == tkEquals and p.tok.indent < 0:
+      let fieldStart = p.spanStartOf(symPragma)
       getTok(p)
       optInd(p, symPragma)
       var b = symPragma
       symPragma = newNodeP(nkEnumFieldDef, p)
       symPragma.add(b)
       symPragma.add(parseExpr(p))
+      p.recordNodeSpan(symPragma, fieldStart)
+      if p.span != nil: lastItemTok = p.lastConsumedTok
       if p.tok.indent < 0 or p.tok.indent >= p.currInd:
         rawSkipComment(p, symPragma)
+    else:
+      if p.span != nil: lastItemTok = p.spanEndOf(symPragma)
     if p.tok.tokType == tkComma and p.tok.indent < 0:
       getTok(p)
+      if p.span != nil: lastItemTok = p.lastConsumedTok
       rawSkipComment(p, symPragma)
     else:
       if p.tok.indent < 0 or p.tok.indent >= p.currInd:
@@ -2121,6 +2373,10 @@ proc parseEnum(p: var Parser): PNode =
       break
   if not result.has2Sons:
     parMessage(p, errIdentifierExpected, p.tok)
+  if lastItemTok.isValid:
+    p.recordNodeSpanRange(result, startTok, lastItemTok)
+  else:
+    p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseObjectPart(p: var Parser): PNode
@@ -2128,25 +2384,34 @@ proc parseObjectWhen(p: var Parser): PNode =
   #| objectWhen = 'when' expr colcom objectPart (IND{>}? COMMENT)?
   #|             ('elif' expr colcom objectPart (IND{>}? COMMENT)?)*
   #|             ('else' colcom objectPart (IND{>}? COMMENT)?)?
+  let startTok = p.spanStart()
+  var lastTok = NoToken
   result = newNodeP(nkRecWhen, p)
   # progress guaranteed
   while sameInd(p):
     getTok(p)                 # skip `when`, `elif`
+    let branchStart = p.spanStart()
     var branch = newNodeP(nkElifBranch, p)
     optInd(p, branch)
     branch.add(parseExpr(p))
     colcom(p, branch)
     branch.add(parseObjectPart(p))
+    p.recordNodeSpan(branch, branchStart)
+    lastTok = p.lastConsumedTok
     flexComment(p, branch)
     result.add(branch)
     if p.tok.tokType != tkElif: break
   if p.tok.tokType == tkElse and sameInd(p):
+    let branchStart = p.spanStart()
     var branch = newNodeP(nkElse, p)
     eat(p, tkElse)
     colcom(p, branch)
     branch.add(parseObjectPart(p))
+    p.recordNodeSpan(branch, branchStart)
+    lastTok = p.lastConsumedTok
     flexComment(p, branch)
     result.add(branch)
+  p.recordNodeSpanRange(result, startTok, lastTok)
   setEndInfo()
 
 proc parseObjectCase(p: var Parser): PNode =
@@ -2157,6 +2422,7 @@ proc parseObjectCase(p: var Parser): PNode =
   #| objectCase = 'case' (declColonEquals / pragma)? ':'? (IND{>}? COMMENT)?
   #|             (IND{>} objectBranches DED
   #|             | IND{=} objectBranches)
+  let startTok = p.spanStart()
   result = newNodeP(nkRecCase, p)
   getTok(p)
   if p.tok.tokType != tkOf:
@@ -2186,6 +2452,7 @@ proc parseObjectCase(p: var Parser): PNode =
     wasIndented = true
   # progress guaranteed
   while sameInd(p):
+    let branchStart = p.spanStart()
     var b: PNode
     case p.tok.tokType
     of tkOf:
@@ -2201,10 +2468,12 @@ proc parseObjectCase(p: var Parser): PNode =
       parMessage(p, errIdentifierExpected, p.tok)
       fields = newNodeP(nkNilLit, p) # don't break further semantic checking
     b.add(fields)
+    p.recordNodeSpan(b, branchStart)
     result.add(b)
     if b.kind == nkElse: break
   if wasIndented:
     p.currInd = oldInd
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseObjectPart(p: var Parser): PNode =
@@ -2212,16 +2481,24 @@ proc parseObjectPart(p: var Parser): PNode =
   #|            / IND{=}? (objectWhen / objectCase / 'nil' / 'discard'
   #|                      / declColonEquals (optPar COMMENT)?)
   if realInd(p):
+    var firstPartTok = NoToken
+    var lastPartTok = NoToken
     result = newNodeP(nkRecList, p)
     withInd(p):
       rawSkipComment(p, result)
       while sameInd(p):
         case p.tok.tokType
         of tkCase, tkWhen, tkSymbol, tkAccent, tkNil, tkDiscard:
-          result.add(parseObjectPart(p))
+          let part = parseObjectPart(p)
+          if p.span != nil:
+            if not firstPartTok.isValid: firstPartTok = p.spanStartOf(part)
+            let partEnd = p.spanEndOf(part)
+            if partEnd.isValid: lastPartTok = partEnd
+          result.add(part)
         else:
           parMessage(p, errIdentifierExpected, p.tok)
           break
+    p.recordNodeSpanRange(result, firstPartTok, lastPartTok)
   elif sameOrNoInd(p):
     case p.tok.tokType
     of tkWhen:
@@ -2233,8 +2510,10 @@ proc parseObjectPart(p: var Parser): PNode =
       if p.tok.indent < 0 or p.tok.indent >= p.currInd:
         rawSkipComment(p, result)
     of tkNil, tkDiscard:
+      let startTok = p.spanStart()
       result = newNodeP(nkNilLit, p)
       getTok(p)
+      p.recordNodeSpan(result, startTok)
     else:
       result = p.emptyNode
   else:
@@ -2243,13 +2522,18 @@ proc parseObjectPart(p: var Parser): PNode =
 
 proc parseObject(p: var Parser): PNode =
   #| objectDecl = 'object' ('of' typeDesc)? COMMENT? (&IND{>} objectPart)?
+  let startTok = p.spanStart()
+  var lastTok = startTok
   result = newNodeP(nkObjectTy, p)
   getTok(p)
   result.add(p.emptyNode) # compatibility with old pragma node
   if p.tok.tokType == tkOf and p.tok.indent < 0:
+    let ofStart = p.spanStart()
     var a = newNodeP(nkOfInherit, p)
     getTok(p)
     a.add(parseTypeDesc(p))
+    p.recordNodeSpan(a, ofStart)
+    lastTok = p.lastConsumedTok
     result.add(a)
   else:
     result.add(p.emptyNode)
@@ -2259,7 +2543,12 @@ proc parseObject(p: var Parser): PNode =
   if not realInd(p):
     result.add(p.emptyNode)
   else:
-    result.add(parseObjectPart(p))
+    let part = parseObjectPart(p)
+    if p.span != nil:
+      let partEnd = p.spanEndOf(part)
+      if partEnd.isValid: lastTok = partEnd
+    result.add(part)
+  p.recordNodeSpanRange(result, startTok, lastTok)
   setEndInfo()
 
 proc parseTypeClassParam(p: var Parser): PNode =
@@ -2274,9 +2563,11 @@ proc parseTypeClassParam(p: var Parser): PNode =
     else: nkEmpty
 
   if modifier != nkEmpty:
+    let startTok = p.spanStart()
     result = newNodeP(modifier, p)
     getTok(p)
     result.add(p.parseSymbol)
+    p.recordNodeSpan(result, startTok)
   else:
     result = p.parseSymbol
   setEndInfo()
@@ -2285,6 +2576,7 @@ proc parseTypeClass(p: var Parser): PNode =
   #| conceptParam = ('var' | 'out' | 'ptr' | 'ref' | 'static' | 'type')? symbol
   #| conceptDecl = 'concept' COMMENT? (conceptParam ^* ',')? pragma? ('of' typeDesc ^* ',')?
   #|               COMMENT? (&IND{>} stmt)?
+  let startTok = p.spanStart()
   result = newNodeP(nkTypeClassTy, p)
   getTok(p)
   if p.tok.tokType == tkComment:
@@ -2329,12 +2621,14 @@ proc parseTypeClass(p: var Parser): PNode =
     result.add(p.emptyNode)
   else:
     result.add(parseStmt(p))
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseTypeDef(p: var Parser): PNode =
   #|
   #| typeDef = identVisDot genericParamList? pragma? ('=' optInd typeDefValue)?
   #|             indAndComment?
+  let startTok = p.spanStart()
   result = newNodeP(nkTypeDef, p)
   var identifier = identVis(p, allowDot=true)
   var identPragma = identifier
@@ -2351,6 +2645,7 @@ proc parseTypeDef(p: var Parser): PNode =
     identPragma = newNodeP(nkPragmaExpr, p)
     identPragma.add(identifier)
     identPragma.add(pragma)
+    p.recordNodeSpan(identPragma, startTok)
 
   result.add(identPragma)
   result.add(genericParam)
@@ -2359,9 +2654,17 @@ proc parseTypeDef(p: var Parser): PNode =
     result.info = parLineInfo(p)
     getTok(p)
     optInd(p, result)
-    result.add(parseTypeDefValue(p))
+    let val = parseTypeDefValue(p)
+    result.add(val)
+    if p.span != nil:
+      let valEnd = p.spanEndOf(val)
+      if valEnd.isValid:
+        p.recordNodeSpanRange(result, startTok, valEnd)
+      else:
+        p.recordNodeSpan(result, startTok)
   else:
     result.add(p.emptyNode)
+    p.recordNodeSpan(result, startTok)
   indAndComment(p, result)    # special extension!
   setEndInfo()
 
@@ -2369,6 +2672,7 @@ proc parseVarTuple(p: var Parser): PNode =
   #| varTupleLhs = '(' optInd ((identWithPragmaDot / varTupleLhs) ^+ comma comma?)? optPar ')'
   #|               (':' optInd typeDescExpr)?
   #| varTuple = varTupleLhs '=' optInd expr
+  let startTok = p.spanStart()
   result = newNodeP(nkVarTuple, p)
   getTok(p)                   # skip '('
   optInd(p, result)
@@ -2392,12 +2696,14 @@ proc parseVarTuple(p: var Parser): PNode =
     result.add(parseTypeDesc(p, fullExpr = true))
   else:
     result.add(p.emptyNode)         # no type desc
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseVariable(p: var Parser): PNode =
   #| variable = (varTuple / identWithPragmaDot (comma identWithPragmaDot)* comma?
   #|              (':' optInd typeDescExpr)? ('=' optInd expr)?)
   #|            postExprBlocks? indAndComment
+  let startTok = p.spanStart()
   if p.tok.tokType == tkParLe:
     result = parseVarTuple(p)
     eat(p, tkEquals)
@@ -2405,12 +2711,14 @@ proc parseVariable(p: var Parser): PNode =
     result.add(parseExpr(p))
   else: result = parseIdentColonEquals(p, {withPragma, withDot})
   result.setLastSon postExprBlocks(p, result.lastSon)
+  p.recordNodeSpan(result, startTok)
   indAndComment(p, result)
   setEndInfo()
 
 proc parseConstant(p: var Parser): PNode =
   #| constant = (varTupleLhs / identWithPragma (colon typeDesc)?)
   #|            '=' optInd expr postExprBlocks? indAndComment
+  let startTok = p.spanStart()
   if p.tok.tokType == tkParLe: result = parseVarTuple(p)
   else:
     result = newNodeP(nkConstDef, p)
@@ -2426,12 +2734,14 @@ proc parseConstant(p: var Parser): PNode =
   #add(result, parseStmtListExpr(p))
   let a = parseExpr(p)
   result.add postExprBlocks(p, a)
+  p.recordNodeSpan(result, startTok)
   indAndComment(p, result)
   setEndInfo()
 
 proc parseBind(p: var Parser, k: TNodeKind): PNode =
   #| bindStmt = 'bind' optInd qualifiedIdent ^+ comma
   #| mixinStmt = 'mixin' optInd qualifiedIdent ^+ comma
+  let startTok = p.spanStart()
   result = newNodeP(k, p)
   getTok(p)
   optInd(p, result)
@@ -2443,10 +2753,12 @@ proc parseBind(p: var Parser, k: TNodeKind): PNode =
     getTok(p)
     optInd(p, a)
   #expectNl(p)
+  p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc parseStmtPragma(p: var Parser): PNode =
   #| pragmaStmt = pragma (':' COMMENT? stmt)?
+  let startTok = p.spanStart()
   result = parsePragma(p)
   if p.tok.tokType == tkColon and p.tok.indent < 0:
     let a = result
@@ -2455,6 +2767,7 @@ proc parseStmtPragma(p: var Parser): PNode =
     skipComment(p, result)
     result.add a
     result.add parseStmt(p)
+    p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc simpleStmt(p: var Parser): PNode =
@@ -2519,15 +2832,17 @@ proc complexOrSimpleStmt(p: var Parser): PNode =
   of tkTemplate: result = parseRoutine(p, nkTemplateDef)
   of tkConverter: result = parseRoutine(p, nkConverterDef)
   of tkType:
+    let typeKwTok = p.spanStart()
     getTok(p)
     if p.tok.tokType == tkParLe:
       getTok(p)
       result = newNodeP(nkTypeOfExpr, p)
       result.add(primary(p, pmTypeDesc))
       eat(p, tkParRi)
+      p.recordNodeSpan(result, typeKwTok)
       result = parseOperators(p, result, -1, pmNormal)
     else:
-      result = parseSection(p, nkTypeSection, parseTypeDef)
+      result = parseSection(p, nkTypeSection, parseTypeDef, typeKwTok)
   of tkConst:
     prettySection:
       result = parseSection(p, nkConstSection, parseConstant)
@@ -2546,6 +2861,8 @@ proc complexOrSimpleStmt(p: var Parser): PNode =
 proc parseStmt(p: var Parser): PNode =
   #| stmt = (IND{>} complexOrSimpleStmt^+(IND{=} / ';') ';'? DED)
   #|      / simpleStmt ^+ ';'
+  let startTok = p.spanStart()
+  var lastStmtTok = NoToken
   if p.tok.indent > p.currInd:
     # nimpretty support here
     result = newNodeP(nkStmtList, p)
@@ -2574,9 +2891,16 @@ proc parseStmt(p: var Parser): PNode =
           parMessage(p, errExprExpected, p.tok)
           break
         else:
+          if p.span != nil:
+            let aEnd = p.spanEndOf(a)
+            lastStmtTok = if aEnd.isValid: aEnd else: p.lastConsumedTok
           result.add a
 
         if not p.hasProgress and p.tok.tokType == tkEof: break
+    if lastStmtTok.isValid:
+      p.recordNodeSpanRange(result, startTok, lastStmtTok)
+    else:
+      p.recordNodeSpan(result, startTok)
   else:
     # the case statement is only needed for better error messages:
     case p.tok.tokType
@@ -2597,10 +2921,17 @@ proc parseStmt(p: var Parser): PNode =
           let a = simpleStmt(p)
           let err = not p.hasProgress
           if a.kind == nkEmpty: parMessage(p, errExprExpected, p.tok)
+          if p.span != nil:
+            let aEnd = p.spanEndOf(a)
+            lastStmtTok = if aEnd.isValid: aEnd else: p.lastConsumedTok
           result.add(a)
           if p.tok.tokType != tkSemiColon or p.tok.indent >= 0: break
           getTok(p)
           if err and p.tok.tokType == tkEof: break
+        if lastStmtTok.isValid:
+          p.recordNodeSpanRange(result, startTok, lastStmtTok)
+        else:
+          p.recordNodeSpan(result, startTok)
   setEndInfo()
 
 proc checkFirstLineIndentation*(p: var Parser) =
@@ -2639,12 +2970,21 @@ proc parseTopLevelStmt*(p: var Parser): PNode =
 
 proc parseAll*(p: var Parser): PNode =
   ## Parses the rest of the input stream held by the parser into a PNode.
+  var firstStmtTok = NoToken
+  var lastStmtTok = NoToken
   result = newNodeP(nkStmtList, p)
   while true:
     let nextStmt = p.parseTopLevelStmt()
     if nextStmt.kind == nkEmpty:
       break
+    if p.span != nil:
+      if not firstStmtTok.isValid:
+        firstStmtTok = p.spanStartOf(nextStmt)
+      let stmtEnd = p.spanEndOf(nextStmt)
+      lastStmtTok = if stmtEnd.isValid: stmtEnd else: p.lastConsumedTok
     result &= nextStmt
+  if firstStmtTok.isValid and lastStmtTok.isValid:
+    p.recordNodeSpanRange(result, firstStmtTok, lastStmtTok)
   setEndInfo()
 
 proc parseString*(s: string; cache: IdentCache; config: ConfigRef;
@@ -2664,3 +3004,21 @@ proc parseString*(s: string; cache: IdentCache; config: ConfigRef;
   result = p.parseAll
   closeParser(p)
   setEndInfo()
+
+proc parseStringWithSpans*(s: string; cache: IdentCache; config: ConfigRef;
+                           filename: string = ""; line: int = 0;
+                           errorHandler: ErrorHandler = nil): tuple[ast: PNode, spans: SpanIndex] =
+  ## Parses `s` into an AST together with a frozen, lossless `SpanIndex`
+  ## recording exact UTF-8 byte spans for every token, trivia item, and AST node.
+  var stream = llStreamOpen(s)
+  stream.lineOffset = line
+
+  let fileIdx = fileInfoIdx(config, AbsoluteFile filename)
+  var builder = initSpanBuilder(fileIdx, uint32(s.len))
+  var p = Parser()
+  p.lex.errorHandler = errorHandler
+  openParser(p, fileIdx, stream, cache, config, addr builder)
+
+  let ast = p.parseAll
+  closeParser(p)
+  result = (ast: ast, spans: freeze(ensureMove(builder)))

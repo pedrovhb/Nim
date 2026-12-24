@@ -17,7 +17,8 @@
 
 import
   options, msgs, platform, idents, nimlexbase, llstream,
-  wordrecg, lineinfos, pathutils
+  wordrecg, lineinfos, pathutils, tokenkinds, spans
+export tokenkinds
 
 import std/[hashes, parseutils, strutils]
 
@@ -34,59 +35,11 @@ const
 
 # don't forget to update the 'highlite' module if these charsets should change
 
-type
-  TokType* = enum
-    tkInvalid = "tkInvalid", tkEof = "[EOF]", # order is important here!
-    tkSymbol = "tkSymbol", # keywords:
-    tkAddr = "addr", tkAnd = "and", tkAs = "as", tkAsm = "asm",
-    tkBind = "bind", tkBlock = "block", tkBreak = "break", tkCase = "case", tkCast = "cast",
-    tkConcept = "concept", tkConst = "const", tkContinue = "continue", tkConverter = "converter",
-    tkDefer = "defer", tkDiscard = "discard", tkDistinct = "distinct", tkDiv = "div", tkDo = "do",
-    tkElif = "elif", tkElse = "else", tkEnd = "end", tkEnum = "enum", tkExcept = "except", tkExport = "export",
-    tkFinally = "finally", tkFor = "for", tkFrom = "from", tkFunc = "func",
-    tkIf = "if", tkImport = "import", tkIn = "in", tkInclude = "include", tkInterface = "interface",
-    tkIs = "is", tkIsnot = "isnot", tkIterator = "iterator",
-    tkLet = "let",
-    tkMacro = "macro", tkMethod = "method", tkMixin = "mixin", tkMod = "mod", tkNil = "nil", tkNot = "not", tkNotin = "notin",
-    tkObject = "object", tkOf = "of", tkOr = "or", tkOut = "out",
-    tkProc = "proc", tkPtr = "ptr", tkRaise = "raise", tkRef = "ref", tkReturn = "return",
-    tkShl = "shl", tkShr = "shr", tkStatic = "static",
-    tkTemplate = "template",
-    tkTry = "try", tkTuple = "tuple", tkType = "type", tkUsing = "using",
-    tkVar = "var", tkWhen = "when", tkWhile = "while", tkXor = "xor",
-    tkYield = "yield", # end of keywords
-
-    tkIntLit = "tkIntLit", tkInt8Lit = "tkInt8Lit", tkInt16Lit = "tkInt16Lit",
-    tkInt32Lit = "tkInt32Lit", tkInt64Lit = "tkInt64Lit",
-    tkUIntLit = "tkUIntLit", tkUInt8Lit = "tkUInt8Lit", tkUInt16Lit = "tkUInt16Lit",
-    tkUInt32Lit = "tkUInt32Lit", tkUInt64Lit = "tkUInt64Lit",
-    tkFloatLit = "tkFloatLit", tkFloat32Lit = "tkFloat32Lit",
-    tkFloat64Lit = "tkFloat64Lit", tkFloat128Lit = "tkFloat128Lit",
-    tkStrLit = "tkStrLit", tkRStrLit = "tkRStrLit", tkTripleStrLit = "tkTripleStrLit",
-    tkGStrLit = "tkGStrLit", tkGTripleStrLit = "tkGTripleStrLit", tkCharLit = "tkCharLit",
-    tkCustomLit = "tkCustomLit",
-
-    tkParLe = "(", tkParRi = ")", tkBracketLe = "[",
-    tkBracketRi = "]", tkCurlyLe = "{", tkCurlyRi = "}",
-    tkBracketDotLe = "[.", tkBracketDotRi = ".]",
-    tkCurlyDotLe = "{.", tkCurlyDotRi = ".}",
-    tkParDotLe = "(.", tkParDotRi = ".)",
-    tkComma = ",", tkSemiColon = ";",
-    tkColon = ":", tkColonColon = "::", tkEquals = "=",
-    tkDot = ".", tkDotDot = "..", tkBracketLeColon = "[:",
-    tkOpr, tkComment, tkAccent = "`",
-    # these are fake tokens used by renderer.nim
-    tkSpaces, tkInfixOpr, tkPrefixOpr, tkPostfixOpr, tkHideableStart, tkHideableEnd
-
-  TokTypes* = set[TokType]
-
 const
   weakTokens = {tkComma, tkSemiColon, tkColon,
                 tkParRi, tkParDotRi, tkBracketRi, tkBracketDotRi,
                 tkCurlyRi} # \
     # tokens that should not be considered for previousToken
-  tokKeywordLow* = succ(tkSymbol)
-  tokKeywordHigh* = pred(tkIntLit)
 
 type
   NumericalBase* = enum
@@ -129,6 +82,7 @@ type
       tokenEnd*: TLineInfo
       previousTokenEnd*: TLineInfo
     config*: ConfigRef
+    span*: ptr SpanBuilder    # optional runtime span/trivia recorder (nil by default)
 
 proc getLineInfo*(L: Lexer, tok: Token): TLineInfo {.inline.} =
   result = newLineInfo(L.fileIdx, tok.line, tok.col)
@@ -176,7 +130,10 @@ proc printTok*(conf: ConfigRef; tok: Token) =
   msgWriteln(conf, $tok.line & ":" & $tok.col & "\t" & $tok.tokType & " " & $tok)
 
 proc openLexer*(lex: var Lexer, fileIdx: FileIndex, inputstream: PLLStream;
-                 cache: IdentCache; config: ConfigRef) =
+                 cache: IdentCache; config: ConfigRef;
+                 span: ptr SpanBuilder = nil) =
+  if span != nil:
+    lex.span = span
   openBaseLexer(lex, inputstream)
   lex.fileIdx = fileIdx
   lex.indentAhead = -1
@@ -186,10 +143,13 @@ proc openLexer*(lex: var Lexer, fileIdx: FileIndex, inputstream: PLLStream;
   when defined(nimsuggest):
     lex.previousToken.fileIndex = fileIdx
   lex.config = config
+  if lex.span != nil and lex.hasBom:
+    lex.span[].recordTrivia(trBom, 0'u32, 3'u32, 1'u32)
 
 proc openLexer*(lex: var Lexer, filename: AbsoluteFile, inputstream: PLLStream;
-                cache: IdentCache; config: ConfigRef) =
-  openLexer(lex, fileInfoIdx(config, filename), inputstream, cache, config)
+                cache: IdentCache; config: ConfigRef;
+                span: ptr SpanBuilder = nil) =
+  openLexer(lex, fileInfoIdx(config, filename), inputstream, cache, config, span)
 
 proc closeLexer*(lex: var Lexer) =
   if lex.config != nil:
@@ -748,11 +708,14 @@ proc getEscapedChar(L: var Lexer, tok: var Token) =
   else: lexMessage(L, errGenerated, "invalid character constant")
 
 proc handleCRLF(L: var Lexer, pos: int): int =
+  let c = L.buf[pos]
   result =
-    case L.buf[pos]
+    case c
     of CR: nimlexbase.handleCR(L, pos)
     of LF: nimlexbase.handleLF(L, pos)
     else: pos
+  if L.span != nil and c in {CR, LF}:
+    L.span[].recordLineStart(uint32(L.offsetBase + result))
 
 type
   StringMode = enum
@@ -1093,7 +1056,17 @@ proc skipMultiLineComment(L: var Lexer; tok: var Token; start: int;
   when defined(nimpretty):
     tok.commentOffsetB = L.offsetBase + pos - 1
 
-proc scanComment(L: var Lexer, tok: var Token) =
+type
+  CommentSpanTail = object
+    active: bool
+    tokEndOff: uint32
+    hadNl: bool
+    nlEndOff: uint32
+    nlLine: uint32
+    spacesEndOff: uint32
+    spacesLine: uint32
+
+proc scanComment(L: var Lexer, tok: var Token, tail: var CommentSpanTail) =
   var pos = L.bufpos
   tok.tokType = tkComment
   assert L.buf[pos+1] == '#'
@@ -1121,8 +1094,13 @@ proc scanComment(L: var Lexer, tok: var Token) =
     while L.buf[pos] notin {CR, LF, nimlexbase.EndOfFile}:
       tok.literal.add(L.buf[pos])
       inc(pos)
+    let lineEndOff = if L.span != nil: uint32(L.offsetBase + pos) else: 0'u32
+    let lineEndLine = if L.span != nil: uint32(L.lineNumber) else: 0'u32
+    let hadNl = L.buf[pos] in {CR, LF}
     tokenEndIgnore(tok, pos)
     pos = handleCRLF(L, pos)
+    let afterNlOff = if L.span != nil: uint32(L.offsetBase + pos) else: 0'u32
+    let afterNlLine = if L.span != nil: uint32(L.lineNumber) else: 0'u32
     var indent = 0
     while L.buf[pos] == ' ':
       inc(pos)
@@ -1140,6 +1118,16 @@ proc scanComment(L: var Lexer, tok: var Token) =
       if L.buf[pos] > ' ':
         L.indentAhead = indent
       tokenEndIgnore(tok, pos)
+      if L.span != nil:
+        tail = CommentSpanTail(
+          active: true,
+          tokEndOff: lineEndOff,
+          hadNl: hadNl,
+          nlEndOff: afterNlOff,
+          nlLine: lineEndLine,
+          spacesEndOff: uint32(L.offsetBase + pos),
+          spacesLine: afterNlLine
+        )
       break
   L.bufpos = pos
   when defined(nimpretty):
@@ -1158,27 +1146,49 @@ proc skip(L: var Lexer, tok: var Token) =
   while true:
     case L.buf[pos]
     of ' ':
-      inc(pos)
+      let spStart = if L.span != nil: uint32(L.offsetBase + pos) else: 0'u32
+      let spLine = if L.span != nil: uint32(L.lineNumber) else: 0'u32
+      while L.buf[pos] == ' ':
+        inc(pos)
       tok.spacing.incl(tsLeading)
+      if L.span != nil:
+        L.span[].recordTrivia(trSpace, spStart, uint32(L.offsetBase + pos), spLine)
     of '\t':
+      let tbStart = if L.span != nil: uint32(L.offsetBase + pos) else: 0'u32
+      let tbLine = if L.span != nil: uint32(L.lineNumber) else: 0'u32
       lexMessagePos(L, errGenerated, pos, "tabs are not allowed, use spaces instead")
       inc(pos)
+      if L.span != nil:
+        L.span[].recordTrivia(trSpace, tbStart, uint32(L.offsetBase + pos), tbLine)
     of CR, LF:
       tokenEndPrevious(tok, pos)
+      let nlStart = if L.span != nil: uint32(L.offsetBase + pos) else: 0'u32
+      let nlLine = if L.span != nil: uint32(L.lineNumber) else: 0'u32
       pos = handleCRLF(L, pos)
+      if L.span != nil:
+        L.span[].recordTrivia(trNewline, nlStart, uint32(L.offsetBase + pos), nlLine)
       var indent = 0
       while true:
         if L.buf[pos] == ' ':
-          inc(pos)
-          inc(indent)
+          let spStart = if L.span != nil: uint32(L.offsetBase + pos) else: 0'u32
+          let spLine = if L.span != nil: uint32(L.lineNumber) else: 0'u32
+          while L.buf[pos] == ' ':
+            inc(pos)
+            inc(indent)
+          if L.span != nil:
+            L.span[].recordTrivia(trSpace, spStart, uint32(L.offsetBase + pos), spLine)
         elif L.buf[pos] == '#' and L.buf[pos+1] == '[':
           when defined(nimpretty):
             hasComment = true
             if tok.line < 0:
               tok.line = L.lineNumber
               commentIndent = indent
+          let bcStart = if L.span != nil: uint32(L.offsetBase + pos) else: 0'u32
+          let bcLine = if L.span != nil: uint32(L.lineNumber) else: 0'u32
           skipMultiLineComment(L, tok, pos+2, false)
           pos = L.bufpos
+          if L.span != nil:
+            L.span[].recordTrivia(trBlockComment, bcStart, uint32(L.offsetBase + pos), bcLine)
         else:
           break
       tok.spacing.excl(tsLeading)
@@ -1197,14 +1207,24 @@ proc skip(L: var Lexer, tok: var Token) =
           tok.line = L.lineNumber
 
       if L.buf[pos+1] == '[':
+        let bcStart = if L.span != nil: uint32(L.offsetBase + pos) else: 0'u32
+        let bcLine = if L.span != nil: uint32(L.lineNumber) else: 0'u32
         skipMultiLineComment(L, tok, pos+2, false)
         pos = L.bufpos
+        if L.span != nil:
+          L.span[].recordTrivia(trBlockComment, bcStart, uint32(L.offsetBase + pos), bcLine)
       else:
+        let lcStart = if L.span != nil: uint32(L.offsetBase + pos) else: 0'u32
+        let lcLine = if L.span != nil: uint32(L.lineNumber) else: 0'u32
+        let isShebang = L.span != nil and lcStart == 0'u32 and L.buf[pos+1] == '!'
         tokenBegin(tok, pos)
         while L.buf[pos] notin {CR, LF, nimlexbase.EndOfFile}:
           when defined(nimpretty): tok.literal.add L.buf[pos]
           inc(pos)
         tokenEndIgnore(tok, pos+1)
+        if L.span != nil:
+          L.span[].recordTrivia(if isShebang: trShebang else: trLineComment,
+                              lcStart, uint32(L.offsetBase + pos), lcLine)
         when defined(nimpretty):
           tok.commentOffsetB = L.offsetBase + pos + 1
     else:
@@ -1218,6 +1238,8 @@ proc skip(L: var Lexer, tok: var Token) =
       tok.indent = commentIndent
 
 proc rawGetTok*(L: var Lexer, tok: var Token) =
+  var tokStartOff = 0'u32
+  var commentTail = CommentSpanTail()
   template atTokenEnd() {.dirty.} =
     when defined(nimsuggest):
       L.previousTokenEnd.line = L.tokenEnd.line
@@ -1228,6 +1250,19 @@ proc rawGetTok*(L: var Lexer, tok: var Token) =
       if tok.tokType notin weakTokens:
         L.previousToken.line = tok.line.uint16
         L.previousToken.col = tok.col.int16
+    if L.span != nil:
+      let tokEndOff =
+        if commentTail.active: commentTail.tokEndOff
+        else: uint32(L.offsetBase + L.bufpos)
+      discard L.span[].recordToken(tok.tokType, tokStartOff, tokEndOff,
+                                 uint32(tok.line), tok.col, tok.indent)
+      if commentTail.active:
+        if commentTail.hadNl:
+          L.span[].recordTrivia(trNewline, commentTail.tokEndOff,
+                              commentTail.nlEndOff, commentTail.nlLine)
+        if commentTail.spacesEndOff > commentTail.nlEndOff:
+          L.span[].recordTrivia(trSpace, commentTail.nlEndOff,
+                              commentTail.spacesEndOff, commentTail.spacesLine)
 
   reset(tok)
   if L.indentAhead >= 0:
@@ -1244,6 +1279,8 @@ proc rawGetTok*(L: var Lexer, tok: var Token) =
   let c = L.buf[L.bufpos]
   tok.line = L.lineNumber
   tok.col = getColNumber(L, L.bufpos)
+  if L.span != nil:
+    tokStartOff = uint32(L.offsetBase + L.bufpos)
   if c in SymStartChars - {'r', 'R'} - UnicodeOperatorStartChars:
     getSymbol(L, tok)
   else:
@@ -1254,7 +1291,7 @@ proc rawGetTok*(L: var Lexer, tok: var Token) =
       else:
         getSymbol(L, tok)
     of '#':
-      scanComment(L, tok)
+      scanComment(L, tok, commentTail)
     of '*':
       # '*:' is unfortunately a special case, because it is two tokens in
       # 'var v*: int'.

@@ -52,6 +52,7 @@ type
     sentinel*: int
     lineStart*: int           # index of last line start in buffer
     offsetBase*: int          # use ``offsetBase + bufpos`` to get the offset
+    hasBom*: bool             # true if a leading UTF-8 BOM (3 bytes) was skipped
 
 
 proc openBaseLexer*(L: var TBaseLexer, inputstream: PLLStream,
@@ -145,11 +146,13 @@ proc skipUTF8BOM(L: var TBaseLexer) =
   if L.buf[0] == '\xEF' and L.buf[1] == '\xBB' and L.buf[2] == '\xBF':
     inc(L.bufpos, 3)
     inc(L.lineStart, 3)
+    L.hasBom = true
 
 proc openBaseLexer(L: var TBaseLexer, inputstream: PLLStream, bufLen = 8192) =
   assert(bufLen > 0)
   L.bufpos = 0
   L.offsetBase = 0
+  L.hasBom = false
   L.bufStorage = newString(bufLen)
   L.buf = L.bufStorage.cstring
   L.bufLen = bufLen
