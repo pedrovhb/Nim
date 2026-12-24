@@ -159,6 +159,9 @@ doAssert dirtyConf.sourceLine(newLineInfo(leafIndex, 1, 0)) ==
 doAssert key(dirty) in memory.reads
 doAssert third.graph.cachedFiles[key(leaf)] ==
   $secureHash(memory.files[key(dirty)])
+when defined(nimsuggest):
+  doAssert msgs.getHash(dirtyConf, leafIndex) ==
+    $secureHash(memory.files[key(dirty)])
 third.destroyInterpreter()
 
 # Optional listing has no implicit native-directory fallback.

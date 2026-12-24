@@ -648,8 +648,11 @@ proc processPipelineModuleImpl(graph: ModuleGraph; module: PSym; idgen: IdGenera
     graph.interactive = stream.kind == llsStdIn
 
   when defined(nimsuggest):
-    let filename = toFullPathConsiderDirty(graph.config, fileIdx).string
-    msgs.setHash(graph.config, fileIdx, $sha1.secureHashFile(filename))
+    let filename = toFullPathConsiderDirty(graph.config, fileIdx)
+    if graph.config.sourceProvider == nil:
+      msgs.setHash(graph.config, fileIdx, $sha1.secureHashFile(filename.string))
+    elif graph.config.sourceExists(filename):
+      msgs.setHash(graph.config, fileIdx, $sha1.secureHash(graph.config.readSource(filename)))
 
   var topLevelStmts = newTopLevelStmts(graph, module)
   while true:
