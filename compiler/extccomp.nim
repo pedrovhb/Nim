@@ -1144,6 +1144,28 @@ proc preventLinkCmdMaxCmdLen(conf: ConfigRef, linkCmd: string) =
   else:
     execLinkCmd(conf, linkCmd)
 
+proc compileSize(path: string): BiggestInt =
+  # Size is only a scheduling hint. Let the C compiler diagnose missing inputs.
+  try: getFileSize(path)
+  except OSError: 0
+
+proc scheduleCompiles(conf: ConfigRef; cmds, prettyCmds: var TStringSeq;
+                      sizes: seq[BiggestInt]) =
+  # Start long jobs early on both the in-process and JSON paths. File size
+  # approximates compile time. Keep progress paired with its command, and
+  # leave the link inputs and serial build order alone.
+  if conf.numberOfProcessors == 1 or cmds.len < 2: return
+  var order = newSeq[int](cmds.len)
+  for i in 0 ..< order.len: order[i] = i
+  order.sort(proc (a, b: int): int = cmp(sizes[b], sizes[a]))
+  var sortedCmds = newSeq[string](cmds.len)
+  var sortedPretty = newSeq[string](cmds.len)
+  for i, j in order:
+    sortedCmds[i] = move cmds[j]
+    sortedPretty[i] = move prettyCmds[j]
+  cmds = move sortedCmds
+  prettyCmds = move sortedPretty
+
 proc callCCompiler*(conf: ConfigRef) =
   var
     linkCmd: string = ""
@@ -1165,28 +1187,13 @@ proc callCCompiler*(conf: ConfigRef) =
     if optCompileOnly notin conf.globalOptions:
       cmds.add(compileCmd)
       prettyCmds.add displayProgressCC(conf, $it.cname, compileCmd)
-      cmdSizes.add(try: getFileSize(it.cname.string) except OSError: 0)
+      cmdSizes.add compileSize(it.cname.string)
     if optGenScript in conf.globalOptions:
       script.add(compileCmd)
       script.add("\n")
 
-  if optCompileOnly notin conf.globalOptions and conf.numberOfProcessors != 1:
-    # Longest job first: the build ends when the slowest C file does, so
-    # starting it last (module order puts `sem.nim`'s near the end) leaves
-    # every other core idle while it finishes. File size is a good enough
-    # proxy for compile time.
-    var order = newSeq[int](cmds.len)
-    for i in 0 ..< order.len: order[i] = i
-    order.sort(proc (a, b: int): int = cmp(cmdSizes[b], cmdSizes[a]))
-    var sortedCmds = newSeq[string](cmds.len)
-    var sortedPretty = newSeq[string](cmds.len)
-    for i, j in order:
-      sortedCmds[i] = cmds[j]
-      sortedPretty[i] = prettyCmds[j]
-    cmds = sortedCmds
-    prettyCmds = sortedPretty
-
   if optCompileOnly notin conf.globalOptions:
+    scheduleCompiles(conf, cmds, prettyCmds, cmdSizes)
     execCmdsInParallel(conf, cmds, prettyCb)
   if optNoLinking notin conf.globalOptions:
     # call the linker:
@@ -1432,9 +1439,12 @@ proc runJsonBuildInstructions*(conf: ConfigRef; jsonFile: AbsoluteFile) =
   var cmds: TStringSeq = default(TStringSeq)
   var prettyCmds: TStringSeq = default(TStringSeq)
   let prettyCb = proc (idx: int) = writePrettyCmdsStderr(prettyCmds[idx])
+  var cmdSizes: seq[BiggestInt] = @[]
   for (name, cmd) in bcache.compile:
     cmds.add cmd
     prettyCmds.add displayProgressCC(conf, name, cmd)
+    cmdSizes.add compileSize(name)
+  scheduleCompiles(conf, cmds, prettyCmds, cmdSizes)
   execCmdsInParallel(conf, cmds, prettyCb)
   if optNoLinking notin conf.globalOptions:
     preventLinkCmdMaxCmdLen(conf, bcache.linkcmd)
