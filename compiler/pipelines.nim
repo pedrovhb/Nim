@@ -396,6 +396,9 @@ proc finishPipelineModule(graph: ModuleGraph; module: PSym; idgen: IdGenerator;
       var semDepPaths: seq[string] = @[]
       for f in resolvedImportDeps:
         semDepPaths.add toFullPath(graph.config, f)
+      let sourcePath = toFullPath(graph.config, module.fileIdx)
+      if graph.config.cmd == cmdM and graph.cachedFiles.hasKey(sourcePath):
+        graph.config.recordIcRead(module.position.int32, sourcePath, graph.cachedFiles[sourcePath])
       writeSemDeps(graph.config, module.position.int32, semDepPaths)
 
 proc withoutCyclicPragma(n: PNode; cyclic: var bool): PNode =

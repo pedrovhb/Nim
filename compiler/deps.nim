@@ -12,7 +12,7 @@
 
 import std / [os, tables, sets, times, osproc, algorithm, strtabs, strutils, syncio]
 from std / terminal import isatty
-from std/sha1 import secureHash, `$`
+from ../dist/checksums/src/checksums/sha1 import secureHash, secureHashFile, `$`
 import options, msgs, lineinfos, pathutils, condsyms,
   modulepaths, extccomp, cnif, platform
 import ast, idents, syntaxes
@@ -53,6 +53,7 @@ type
     argsFile: string     # effective settings, stable within the configuration directory
     backendDir: string  # outputs for this backend and entry point
     nifler: string
+    inputDigests: TableRef[string, string] # one filesystem snapshot per driver invocation
     nodes: seq[Node]
     processedModules: Table[string, int]  # modname -> node index
     includeStack: seq[string]
@@ -131,21 +132,17 @@ proc semDeps(c: DepContext; f: FilePair): SemDeps =
   ## semmed) -> `exists` is false.
   loadSemDeps(c.semDepsFile(f))
 
-proc newerThan(path: string; t: Time): bool =
-  ## `path` exists and was modified after `t` (one stat).
-  try: result = getLastModificationTime(path) > t
-  except OSError: result = false
+proc inputDigest(c: DepContext; path: string): string =
+  if not c.inputDigests.hasKey(path):
+    # A missing file cannot match any digest recorded by a successful read.
+    c.inputDigests[path] = if fileExists(path): $secureHashFile(path) else: ""
+  result = c.inputDigests[path]
 
-proc semDepsAreCurrent(node: Node; deps: SemDeps): bool =
-  ## A `.s.deps` sidecar describes the sources it was produced from. Once the
-  ## module or one of its includes has changed, the imports it lists may no
-  ## longer be taken (an edited `when`, a removed `import`). A file read by
-  ## `staticRead` can steer a `when` that guards an import, too.
-  if not deps.exists: return false
-  for f in node.files:
-    if newerThan(f.nimFile, deps.written): return false
-  for f in deps.slurps:
-    if newerThan(f, deps.written): return false
+proc semDepsAreCurrent(c: DepContext; deps: SemDeps): bool =
+  ## Even a compile-time file read can steer an import through `when`.
+  if not deps.exists or deps.reads.len == 0: return false
+  for input in deps.reads:
+    if c.inputDigest(input.path) != input.digest: return false
   result = true
 
 proc findNifler(): string =
@@ -171,18 +168,15 @@ proc programStamp(file: string): string =
     " " & $info.size
 
 proc runNifler(c: DepContext; nimFile: string): bool =
-  ## Run nifler deps on a file if needed. Returns true on success.
-  ## NOTE: the `setLastModificationTime` coordination below is a known hack; its
-  ## clean removal lands with the Phase 2 frontend/backend split, which redefines
-  ## this pre-scan's role. (A naive switch to keying on the parsed file produced
-  ## a stale warm rebuild, so it's left intact until the restructure.)
+  ## Source scans are shared between semantic configurations. Pin the scan
+  ## to bytes even when an editor, archive or source checkout restores mtimes.
   let pair = c.toPair(nimFile)
   let depsPath = c.depsFile(pair)
-
-  # Check if deps file is up-to-date
-  if fileExists(depsPath) and fileExists(nimFile):
-    if getLastModificationTime(depsPath) > getLastModificationTime(nimFile):
-      return true  # Already up-to-date
+  let stamp = depsPath & ".source"
+  let digest = c.inputDigest(nimFile)
+  if digest.len > 0 and fileExists(depsPath) and fileExists(stamp) and
+      readFile(stamp) == digest:
+    return true
 
   # Create output directory if needed
   createDir(parentDir(depsPath))
@@ -192,26 +186,10 @@ proc runNifler(c: DepContext; nimFile: string): bool =
   let exitCode = execShellCmd(cmd)
   result = exitCode == 0
   if result:
-    # The build graph's `nifler parse --deps` rule outputs BOTH the parsed
-    # file and the deps file. Refreshing the deps file here would MASK that
-    # rule: nifmake's `needsRebuild` takes the freshest output as proof of
-    # "ran since the inputs changed", so the rule never re-fires and the
-    # parsed file goes stale. For an import-cycle group that loses the edit
-    # entirely — a non-representative member's source is not a direct input
-    # of the group's `nim_m` rule; its only build-graph connection is the
-    # (now stale) parsed file. Drop a genuinely stale parsed file so the
-    # nifler rule re-fires on the missing output.
-    let parsedPath = c.parsedFile(pair)
-    if fileExists(parsedPath) and
-       getLastModificationTime(parsedPath) < getLastModificationTime(nimFile):
-      removeFile(parsedPath)
-    # nifler writes OnlyIfChanged: after an edit that leaves the import set
-    # unchanged the deps file keeps its old mtime and would stay older than
-    # the source forever, re-running this scan (and re-deleting the parsed
-    # file) on every warm build. Bump it explicitly: it is the scan's own
-    # up-to-date marker.
-    if getLastModificationTime(depsPath) < getLastModificationTime(nimFile):
-      setLastModificationTime(depsPath, getTime())
+    # A missing output forces the separate `nifler parse` rule even for a
+    # non-representative member of a cycle with an unchanged source mtime.
+    removeFile(c.parsedFile(pair))
+    writeFile(stamp, digest)
 
 proc expandPathSubs(c: DepContext; origin, path: string): string =
   ## String-literal import/include paths support `$nim`-style substitutions
@@ -1016,7 +994,7 @@ proc pruneDeadSpeculative(c: var DepContext) =
     if alive[i] or wasDeferred: continue
     # Preserve current semantics shared by other entry points. A stale module
     # must stop an importer for discovery before it can consume outdated code.
-    if not semDepsAreCurrent(c.nodes[i], semDeps(c, c.nodes[i].files[0])):
+    if not c.semDepsAreCurrent(semDeps(c, c.nodes[i].files[0])):
       let f = c.nodes[i].files[0]
       removeFile(c.semmedFile(f))
       removeFile(c.ifaceFile(f))
@@ -1380,14 +1358,6 @@ proc generateFrontendBuildFile(c: DepContext; forwardedArgs: seq[string]): strin
         b.addTree "input"
         b.addStrLit c.parsedFile(f)
         b.endTree()
-    # Files read at compile time via `staticRead`/`slurp` (#26614).
-    var seenSlurp = initHashSet[string]()
-    for m in members:
-      for f in semDeps(c, c.nodes[m].files[0]).slurps:
-        if fileExists(f) and not seenSlurp.containsOrIncl(f):
-          b.addTree "input"
-          b.addStrLit f
-          b.endTree()
     # Depend on the dependencies *outside* this component — on their interface
     # COOKIE sidecars, not the semmed NIFs themselves: the sidecar's mtime only
     # moves when the dep's importer-visible surface (or, via hash chaining, any
@@ -1456,6 +1426,16 @@ proc generateFrontendBuildFile(c: DepContext; forwardedArgs: seq[string]): strin
         b.endTree()
     # Output: one semmed NIF (plus its cookie/edge sidecars) per member.
     for m in members:
+      # `nifmake` ignores missing inputs. Treat the semantic input record as
+      # a mandatory output and invalidate it on any changed or vanished read.
+      # A failed check cannot certify the old result on the next invocation.
+      let source = c.nodes[m].files[0]
+      let proof = c.semDepsFile(source)
+      if not c.semDepsAreCurrent(c.semDeps(source)):
+        removeFile(proof)
+      b.addTree "output"
+      b.addStrLit proof
+      b.endTree()
       b.addTree "output"
       b.addStrLit c.semmedFile(c.nodes[m].files[0])
       b.endTree()
@@ -1978,7 +1958,7 @@ proc deriveFromSemDeps(c: var DepContext; afterRound: bool): bool =
     if c.nodes[ni].deferred: continue
     let deps = semDeps(c, c.nodes[ni].files[0])
     let confirmed = (afterRound and ni < scheduledNodes) or
-      semDepsAreCurrent(c.nodes[ni], deps)
+      c.semDepsAreCurrent(deps)
     if confirmed and c.nodes[ni].specDeps.len > 0 and
         fileExists(c.semmedFile(c.nodes[ni].files[0])):
       # Sem finished, so the sidecar is the module's complete import set: a
@@ -2074,6 +2054,7 @@ proc commandIc*(conf: ConfigRef; frontendOnly = false) =
 
     var c = DepContext(
       config: conf,
+      inputDigests: newTable[string, string](),
       linkArgsFile: cacheDir / "ic_link_args.txt",
       nifler: nifler,
       nodes: @[],

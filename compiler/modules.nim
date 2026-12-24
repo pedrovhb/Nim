@@ -50,6 +50,8 @@ proc includeModule*(graph: ModuleGraph; s: PSym, fileIdx: FileIndex): PNode =
       $secureHashFile(path)
     else:
       $secureHash(graph.config.readSource(toFullPathConsiderDirty(graph.config, fileIdx)))
+  if graph.config.cmd == cmdM:
+    graph.config.recordIcRead(s.position.int32, path, graph.cachedFiles[path])
 
 proc wantMainModule*(conf: ConfigRef) =
   if conf.projectFull.isEmpty:

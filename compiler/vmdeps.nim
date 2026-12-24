@@ -10,7 +10,8 @@
 import ast, types, msgs, options, idents, lineinfos
 from pathutils import AbsoluteFile
 
-import std/[os, tables]
+import std/os
+import ../dist/checksums/src/checksums/sha1
 
 when defined(nimPreviewSlimSystem):
   import std/syncio
@@ -26,10 +27,9 @@ proc opSlurp*(file: string, info: TLineInfo, module: PSym; conf: ConfigRef): str
     # we produce a fake include statement for every slurped filename, so that
     # the module dependencies are accurate:
     discard conf.fileInfoIdx(AbsoluteFile filename)
-    if module != nil:
-      # `nim ic` must rebuild the module when the slurped file changes (#26614).
-      let deps = addr conf.slurpedFiles.mgetOrPut(module.position.int32, @[])
-      if filename notin deps[]: deps[].add filename
+    if module != nil and conf.cmd == cmdM:
+      # Keep the bytes the VM observed, even if later code rewrites the file.
+      conf.recordIcRead(module.position.int32, filename, $secureHash(result))
     appendToModule(module, newTreeI(nkIncludeStmt, info, newStrNode(nkStrLit, filename)))
   except IOError:
     localError(conf, info, "cannot open file: " & file)

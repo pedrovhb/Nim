@@ -23,8 +23,7 @@
 ## still-old-API `ast2nif.nim` during the migration.
 
 import std / [syncio, algorithm, tables]
-from std / os import removeFile, moveFile, getFileInfo
-import std / times
+from std / os import removeFile, moveFile
 import options, pathutils, typekeys
 import "../dist/nimony/src/lib" / [nifcore, nifcoreparse, nifreader, bif]
 
@@ -251,20 +250,17 @@ type
   SemDeps* = object
     ## A `.s.deps` sidecar written by `writeSemDeps`.
     exists*: bool                ## false: no sidecar (module not semmed yet)
-    written*: Time               ## the sidecar's mtime
     imports*: seq[string]        ## the module's direct imports
-    slurps*: seq[string]         ## files it read via `staticRead`/`slurp`
+    reads*: seq[tuple[path, digest: string]]
 
 proc loadSemDeps*(path: string): SemDeps =
-  ## Reads a `.s.deps` sidecar with a single open: no separate existence check,
-  ## and the mtime comes from the open handle. Reads into owned memory and
+  ## Reads a `.s.deps` sidecar with a single open. Reads into owned memory and
   ## closes the handle, like `readIcEdges` and for the same Windows reason.
   result = SemDeps()
   var f: File = nil
   if not open(f, path, fmRead): return
   var m: BifModule = default(BifModule)
   try:
-    result.written = getFileInfo(f).lastWriteTime
     m = bif.loadFromFile(f)
   finally:
     close(f)
@@ -278,37 +274,37 @@ proc loadSemDeps*(path: string): SemDeps =
         result.imports.add strVal(c)
         inc c
       of TagLit:
-        if m.buf.tags.tagName(c.cursorTagId) == "slurps":
+        if m.buf.tags.tagName(c.cursorTagId) == "reads":
           c.into:
             while c.hasMore:
-              if c.kind == StrLit: result.slurps.add strVal(c)
-              skip c
+              if c.kind != StrLit: return SemDeps()
+              let name = strVal(c)
+              inc c
+              if not c.hasMore or c.kind != StrLit: return SemDeps()
+              result.reads.add (name, strVal(c))
+              inc c
         else:
           skip c
       else:
         skip c
 
 proc writeSemDeps*(config: ConfigRef; thisModule: int32; importPaths: seq[string]) =
-  ## Stage 1 spike: the nifcore port of `ast2nif.writeSemDeps`. Serializes the
-  ## module's resolved direct imports as `(semdeps "path" ... (slurps "file" ...))`.
-  ## The `slurps` section lists the files `staticRead`/`slurp` read while semming
-  ## the module (`config.slurpedFiles`); `nim ic` makes them inputs of the
-  ## module's `nim m` rule so editing such a file re-sems it (#26614). It is
-  ## omitted when empty, keeping the sidecar byte-identical for every module
-  ## that slurps nothing.
+  ## `(semdeps "import" ... (reads "file" "digest" ...))` ties the import list
+  ## to the contents actually read in this particular semantic configuration.
   let selfSuffix = modname(thisModule, config)
   var paths = importPaths
   sort paths
-  var slurps = config.slurpedFiles.getOrDefault(thisModule, @[])
-  sort slurps
-  var dest = newIcBuilder(6 + 2*paths.len + slurps.len)
+  var reads = config.icFileReads.getOrDefault(thisModule, @[])
+  sort reads
+  var dest = newIcBuilder(6 + 2*paths.len + 4*reads.len)
   dest.openTag "semdeps"
   for p in paths:
     dest.addStrLit p
-  if slurps.len > 0:
-    dest.openTag "slurps"
-    for f in slurps:
-      dest.addStrLit f
+  if reads.len > 0:
+    dest.openTag "reads"
+    for f in reads:
+      dest.addStrLit f.path
+      dest.addStrLit f.digest
     dest.closeTag()
   dest.closeTag()
   let path = toGeneratedFile(config, AbsoluteFile(selfSuffix), ".s.deps.bif").string

@@ -29,7 +29,8 @@ const
 
   nimEnableCovariance* = defined(nimEnableCovariance)
 
-  icFormatVersion* = "53"
+  icFormatVersion* = "54"
+    ## v54 records source, include and staticRead contents in semantic dependencies.
     ## v53 introduces `.shape.bif` and structured dependency edges.
     ## v51: the lowered `.t.bif` carries its module's `(offer)` names.
     ## v49: shared parsing, configuration semantics, and per-entry-point backend caches.
@@ -508,12 +509,9 @@ type
                               # `nim icconfig` process (see `cmdIcConfig`).
     icConfigOut*: string      # under `nim icconfig`: the path to write the
                               # precompiled config artifact to (set via `--o`).
-    slurpedFiles*: Table[int32, seq[string]]
-                              # under `nim m`: per module (keyed by its
-                              # position), the files `staticRead`/`slurp` read
-                              # while compiling it. Written to the module's
-                              # `.slurps.bif` sidecar so `nim ic` rebuilds the
-                              # module when such a file changes (#26614).
+    icFileReads*: Table[int32, seq[tuple[path, digest: string]]]
+                              # Actual input bytes consumed while checking
+                              # each module, including includes and staticRead.
     icConfigSwitches*: seq[tuple[switch, arg: string]]
                               # the config-file (`passPP`) switches applied while
                               # loading config, in order. Recorded by every nim
@@ -647,6 +645,10 @@ type
 proc assignIfDefault*[T](result: var T, val: T, def = default(T)) =
   ## if `result` was already assigned to a value (that wasn't `def`), this is a noop.
   if result == def: result = val
+
+proc recordIcRead*(conf: ConfigRef; module: int32; path, digest: string) =
+  let files = addr conf.icFileReads.mgetOrPut(module, @[])
+  if (path, digest) notin files[]: files[].add (path, digest)
 
 template setErrorMaxHighMaybe*(conf: ConfigRef) =
   ## do not stop after first error (but honor --errorMax if provided)
