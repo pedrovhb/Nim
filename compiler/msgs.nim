@@ -509,6 +509,8 @@ proc writeContext(conf: ConfigRef; lastinfo: TLineInfo) =
       if conf.structuredErrorHook != nil:
         conf.structuredErrorHook(conf, context.info, instantiationFrom,
                                  Severity.Hint)
+      elif conf.structuredErrorHookEx != nil:
+        discard # callers inspect conf.m.msgContext inside structuredErrorHookEx
       else:
         let message =
           if context.detail == "":
@@ -584,7 +586,9 @@ proc liMessage*(conf: ConfigRef; info: TLineInfo, msg: TMsgKind, arg: string,
     ignoreMsg = false
     sev: Severity
   let errorOutputsOld = conf.m.errorOutputs
-  if msg in fatalMsgs:
+  let overrideFatalOutputs = msg in fatalMsgs and
+    conf.structuredErrorHook == nil and conf.structuredErrorHookEx == nil
+  if overrideFatalOutputs:
     # don't gag, refs bug #7080, bug #18278; this can happen with `{.fatal.}`
     # or inside a `tryConstExpr`.
     conf.m.errorOutputs = {eStdOut, eStdErr}
@@ -606,6 +610,7 @@ proc liMessage*(conf: ConfigRef; info: TLineInfo, msg: TMsgKind, arg: string,
     sev = Severity.Warning
     ignoreMsg = not conf.hasWarn(msg)
     if not ignoreMsg and msg in conf.warningAsErrors:
+      sev = Severity.Error
       title = ErrorTitle
       color = ErrorColor
     else:
@@ -617,6 +622,7 @@ proc liMessage*(conf: ConfigRef; info: TLineInfo, msg: TMsgKind, arg: string,
     sev = Severity.Hint
     ignoreMsg = not conf.hasHint(msg)
     if not ignoreMsg and msg in conf.warningAsErrors:
+      sev = Severity.Error
       title = ErrorTitle
       color = ErrorColor
     else:
@@ -631,6 +637,8 @@ proc liMessage*(conf: ConfigRef; info: TLineInfo, msg: TMsgKind, arg: string,
     var kindmsg = if kind.len > 0: KindFormat % kind else: ""
     if conf.structuredErrorHook != nil:
       conf.structuredErrorHook(conf, info, s & kindmsg, sev)
+    if conf.structuredErrorHookEx != nil:
+      conf.structuredErrorHookEx(conf, info, msg, s, sev)
     if not ignoreMsgBecauseOfIdeTools(conf, msg):
       if msg == hintProcessing and conf.hintProcessingDots:
         msgWrite(conf, ".")
@@ -645,7 +653,7 @@ proc liMessage*(conf: ConfigRef; info: TLineInfo, msg: TMsgKind, arg: string,
             resetStyle, conf.unitSep)
   if not ignoreError:
     handleError(conf, msg, eh, s, ignoreMsg)
-  if msg in fatalMsgs:
+  if overrideFatalOutputs:
     # most likely would have died here but just in case, we restore state
     conf.m.errorOutputs = errorOutputsOld
 

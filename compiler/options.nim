@@ -635,6 +635,8 @@ type
     writelnHook*: proc (output: string) {.closure, gcsafe.}
     structuredErrorHook*: proc (config: ConfigRef; info: TLineInfo; msg: string;
                                 severity: Severity) {.closure, gcsafe.}
+    structuredErrorHookEx*: proc (config: ConfigRef; info: TLineInfo; msgKind: TMsgKind;
+                                  msg: string; severity: Severity) {.closure, gcsafe.}
     cppCustomNamespace*: string
     nimMainPrefix*: string
     vmProfileData*: ProfileData
