@@ -175,16 +175,29 @@ proc checkEligibility(c: var DepContext; pair: FilePair) =
   if c.wholeProgram.len > 0: return
   let stamp = c.config.icSemDir.string / (pair.modname & ".eligibility")
   let digest = c.inputDigest(pair.nimFile)
+  var candidates: seq[string] = @[]
   if fileExists(stamp):
     let saved = readFile(stamp)
     if saved == digest & " modular": return
     if saved == digest & " whole":
       c.wholeProgram = pair.nimFile
       return
-  let idx = fileInfoIdx(c.config, AbsoluteFile pair.nimFile)
-  let whole = requiresWholeProgram(c.config, parseFile(idx, newIdentCache(), c.config))
-  if whole: c.wholeProgram = pair.nimFile
-  writeFile(stamp, digest & (if whole: " whole" else: " modular"))
+    if saved.startsWith(digest & " headers\n"):
+      candidates = saved.splitLines()[1..^1]
+  if candidates.len == 0:
+    let idx = fileInfoIdx(c.config, AbsoluteFile pair.nimFile)
+    let syntax = parseFile(idx, newIdentCache(), c.config)
+    if requiresWholeProgram(c.config, syntax, candidates):
+      c.wholeProgram = pair.nimFile
+      writeFile(stamp, digest & " whole")
+      return
+    let mode = if candidates.len > 0: " headers\n" & candidates.join("\n")
+               else: " modular"
+    writeFile(stamp, digest & mode)
+  for header in candidates:
+    if fileExists(headerCandidate(c.config, header)):
+      c.wholeProgram = pair.nimFile
+      return
 
 proc runNifler(c: DepContext; nimFile: string): bool =
   ## Source scans are shared between semantic configurations. Pin the scan

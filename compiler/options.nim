@@ -29,7 +29,8 @@ const
 
   nimEnableCovariance* = defined(nimEnableCovariance)
 
-  icFormatVersion* = "57"
+  icFormatVersion* = "58"
+    ## v58 requires local C headers to use fresh native objects.
     ## v57 records environment reads made during semantic evaluation.
     ## v56 requires the term-rewrite eligibility check.
     ## v55 excludes snapshots with unreplayable compile-time globals.

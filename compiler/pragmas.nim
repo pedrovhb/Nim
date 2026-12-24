@@ -15,6 +15,7 @@ import
   types, lookups, lineinfos, pathutils, linter, modulepaths
 
 from sigmatch import trySuggestPragmas
+from ic/eligibility import requiresWholeHeader, headerCandidate, needsFreshIncludes
 
 import std/[os, math, strutils]
 
@@ -1021,7 +1022,18 @@ proc singlePragma(c: PContext, sym: PSym, n: PNode, i: var int,
           sym.flagsImpl.incl {sfExportc, sfMangleCpp}
           sym.typ.callConv = ccNoConvention
       of wHeader:
-        var lib = getLib(c, libHeader, getStrLitNode(c, it))
+        let header = getStrLitNode(c, it)
+        if c.config.cmd == cmdM and c.config.icProject.len > 0:
+          var candidates: seq[string] = @[]
+          var requiresFresh = requiresWholeHeader(c.config, c.module.fileIdx, header, candidates)
+          for name in candidates:
+            let candidate = headerCandidate(c.config, name)
+            if fileExists(candidate): requiresFresh = true
+            else: c.config.recordIcRead(c.module.position.int32, candidate, "")
+          if requiresFresh:
+            globalError(c.config, it.info, "incremental compilation cannot track " &
+              "a generated local C header. Compile with --ic:off.")
+        var lib = getLib(c, libHeader, header)
         addToLib(lib, sym)
         incl(sym, sfImportc)
         incl(sym.locImpl.flags, lfHeader)
@@ -1170,11 +1182,17 @@ proc singlePragma(c: PContext, sym: PSym, n: PNode, i: var int,
         let m = sym.getModule()
         incl(m.flagsImpl, sfUsed)
         let s = expectStrLit(c, it)
+        if c.config.cmd == cmdM and c.config.icProject.len > 0 and
+            needsFreshIncludes(c.config, c.module.fileIdx, s):
+          globalError(c.config, it.info, "generated C include flags require --ic:off")
         extccomp.addCompileOption(c.config, s)
         recordPragma(c, it, "passc", s)
       of wLocalPassc:
         assert sym != nil and sym.kind == skModule
         let s = expectStrLit(c, it)
+        if c.config.cmd == cmdM and c.config.icProject.len > 0 and
+            needsFreshIncludes(c.config, c.module.fileIdx, s):
+          globalError(c.config, it.info, "generated C include flags require --ic:off")
         appendToModule(sym, n)
         extccomp.addLocalCompileOption(c.config, s, toFullPathConsiderDirty(c.config, sym.info.fileIndex))
         recordPragma(c, it, "localpassc", s)
