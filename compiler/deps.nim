@@ -142,7 +142,7 @@ proc inputDigest(c: DepContext; path: string): string =
 
 proc semDepsAreCurrent(c: DepContext; deps: SemDeps): bool =
   ## Even a compile-time file read can steer an import through `when`.
-  if not deps.exists or deps.reads.len == 0: return false
+  if not deps.exists or deps.reads.len == 0 or deps.readsEnv: return false
   for input in deps.reads:
     if c.inputDigest(input.path) != input.digest: return false
   result = true

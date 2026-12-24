@@ -252,6 +252,7 @@ type
     exists*: bool                ## false: no sidecar (module not semmed yet)
     imports*: seq[string]        ## the module's direct imports
     reads*: seq[tuple[path, digest: string]]
+    readsEnv*: bool
 
 proc loadSemDeps*(path: string): SemDeps =
   ## Reads a `.s.deps` sidecar with a single open. Reads into owned memory and
@@ -274,7 +275,11 @@ proc loadSemDeps*(path: string): SemDeps =
         result.imports.add strVal(c)
         inc c
       of TagLit:
-        if m.buf.tags.tagName(c.cursorTagId) == "reads":
+        case m.buf.tags.tagName(c.cursorTagId)
+        of "environment":
+          result.readsEnv = true
+          skip c
+        of "reads":
           c.into:
             while c.hasMore:
               if c.kind != StrLit: return SemDeps()
@@ -288,7 +293,8 @@ proc loadSemDeps*(path: string): SemDeps =
       else:
         skip c
 
-proc writeSemDeps*(config: ConfigRef; thisModule: int32; importPaths: seq[string]) =
+proc writeSemDeps*(config: ConfigRef; thisModule: int32; importPaths: seq[string];
+                   readsEnv: bool) =
   ## `(semdeps "import" ... (reads "file" "digest" ...))` ties the import list
   ## to the contents actually read in this particular semantic configuration.
   let selfSuffix = modname(thisModule, config)
@@ -300,6 +306,9 @@ proc writeSemDeps*(config: ConfigRef; thisModule: int32; importPaths: seq[string
   dest.openTag "semdeps"
   for p in paths:
     dest.addStrLit p
+  if readsEnv:
+    dest.openTag "environment"
+    dest.closeTag()
   if reads.len > 0:
     dest.openTag "reads"
     for f in reads:

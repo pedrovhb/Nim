@@ -2269,18 +2269,13 @@ proc writeEdgesFile(config: ConfigRef; thisModule: int32;
   # edit was reverted). Nimony's analog is its always-written `.s.bif`.
   storeBif(b, path, "." & extractModuleSuffix(path))
 
-proc writeSemDeps*(config: ConfigRef; thisModule: int32; importPaths: seq[string]) =
+proc writeSemDeps*(config: ConfigRef; thisModule: int32; importPaths: seq[string];
+                   readsEnv = false) =
   ## The module's REAL direct imports as `nim m` sem resolved them — static
   ## plus any a macro generated — recorded as full source paths. `nim ic` reads
-  ## this `.s.deps.nif` to re-derive the build graph: imports the static scanner
-  ## missed become new nodes (replacing the old build-failure discovery loop),
-  ## and `when false` imports the scanner over-included are pruned. Always
-  ## written so it is current after every successful sem (like `.edges`).
-  ##
-  ## Ported to nifcore: delegates to `icnifcore.writeSemDeps` (Stage 1 of the
-  ## NIF-stack migration; see doc/ic_nifcore_port.md). Output is byte-identical
-  ## to the previous `nifstreams` writer.
-  icnifcore.writeSemDeps(config, thisModule, importPaths)
+  ## this `.s.deps.bif` to recover dynamically discovered imports and verify
+  ## that the input observations behind them are still applicable.
+  icnifcore.writeSemDeps(config, thisModule, importPaths, readsEnv)
 
 proc writeInterface(w: var Writer; dest: var IcBuilder; syms: openArray[PSym];
                     hidden: bool) =

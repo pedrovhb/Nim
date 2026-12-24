@@ -29,7 +29,8 @@ const
 
   nimEnableCovariance* = defined(nimEnableCovariance)
 
-  icFormatVersion* = "56"
+  icFormatVersion* = "57"
+    ## v57 records environment reads made during semantic evaluation.
     ## v56 requires the term-rewrite eligibility check.
     ## v55 excludes snapshots with unreplayable compile-time globals.
     ## v54 records source, include and staticRead contents in semantic dependencies.

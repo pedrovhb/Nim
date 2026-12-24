@@ -98,11 +98,6 @@ template wrap1s(op, modop) {.dirty.} =
     setResult(a, op(getString(a, 0)))
   modop op
 
-template wrap2s(op, modop) {.dirty.} =
-  proc `op Wrapper`(a: VmArgs) {.nimcall.} =
-    setResult(a, op(getString(a, 0), getString(a, 1)))
-  modop op
-
 template wrap2si(op, modop) {.dirty.} =
   proc `op Wrapper`(a: VmArgs) {.nimcall.} =
     setResult(a, op(getString(a, 0), getInt(a, 1)))
@@ -397,18 +392,20 @@ proc registerAdditionalOps*(c: PCtx) =
   registerPureVmOps(c)
 
   when not defined(nimNoVmOsOps):
-    template wrapIterator(fqname: string, iter: untyped) =
-      registerCallback c, fqname, proc(a: VmArgs) =
-        setResult(a, toLit(toSeq(iter)))
-
     proc gorgeExWrapper(a: VmArgs) =
       let ret = opGorge(getString(a, 0), getString(a, 1), getString(a, 2),
                            a.currentLineInfo, c.config)
       setResult a, ret.toLit
 
     when defined(nimcore):
-      wrap2s(getEnv, envvarsop)
-      wrap1s(existsEnv, envvarsop)
+      # Mark actual VM observations. Merely importing `envvars` or calling
+      # it at runtime does not make the semantic result volatile.
+      registerCallback c, "stdlib.envvars.getEnv", proc (a: VmArgs) {.nimcall.} =
+        a.ctx.icReadsEnvironment = true
+        setResult(a, getEnv(getString(a, 0), getString(a, 1)))
+      registerCallback c, "stdlib.envvars.existsEnv", proc (a: VmArgs) {.nimcall.} =
+        a.ctx.icReadsEnvironment = true
+        setResult(a, existsEnv(getString(a, 0)))
       wrap2svoid(putEnv, envvarsop)
       wrap1svoid(delEnv, envvarsop)
       wrap1s(dirExists, oscommonop)
@@ -456,4 +453,6 @@ proc registerAdditionalOps*(c: PCtx) =
         let obj = a.getNode(0).typ.n
         setResult(a, times.getTime().toTimeLit(c, obj, a.currentLineInfo))
 
-    wrapIterator("stdlib.envvars.envPairsImplSeq"): envPairs()
+    registerCallback c, "stdlib.envvars.envPairsImplSeq", proc (a: VmArgs) {.nimcall.} =
+      a.ctx.icReadsEnvironment = true
+      setResult(a, toLit(toSeq(envPairs())))

@@ -399,7 +399,10 @@ proc finishPipelineModule(graph: ModuleGraph; module: PSym; idgen: IdGenerator;
       let sourcePath = toFullPath(graph.config, module.fileIdx)
       if graph.config.cmd == cmdM and graph.cachedFiles.hasKey(sourcePath):
         graph.config.recordIcRead(module.position.int32, sourcePath, graph.cachedFiles[sourcePath])
-      writeSemDeps(graph.config, module.position.int32, semDepPaths)
+      # All members in a cycle are one scheduling unit. A read in any member
+      # requires the group to run again without persisting environment values.
+      let readsEnv = graph.vm != nil and PCtx(graph.vm).icReadsEnvironment
+      writeSemDeps(graph.config, module.position.int32, semDepPaths, readsEnv)
 
 proc withoutCyclicPragma(n: PNode; cyclic: var bool): PNode =
   ## The module path of an import, without its pragmas. Like
