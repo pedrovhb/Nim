@@ -1059,12 +1059,30 @@ proc processSwitch*(switch, arg: string, pass: TCmdLinePass, info: TLineInfo;
     processOnOffSwitchG(conf, {optGenMapping}, arg, pass, info)
   of "os":
     expectArg(conf, switch, arg, pass, info)
+    let isWasip2Preset = cmpIgnoreStyle(arg, "wasip2") == 0
     let theOS = platform.nameToOS(arg)
     if theOS == osNone:
       let osList = platform.listOSnames().join(", ")
       localError(conf, info, "unknown OS: '$1'. Available options are: $2" % [arg, $osList])
     else:
-      setTarget(conf.target, theOS, conf.target.targetCPU)
+      if isWasip2Preset:
+        let targetCpu =
+          if conf.target.targetCPU in {cpuWasm32, cpuWasm64}: conf.target.targetCPU
+          else: cpuWasm32
+        setTarget(conf.target, osWasi, targetCpu)
+        defineSymbol(conf.symbols, "wasip2")
+        defineSymbol(conf.symbols, "noSignalHandler")
+        undefSymbol(conf.symbols, "wasiPreview1")
+        undefSymbol(conf.symbols, "wasiPreview3")
+      elif theOS == osWasmBrowser:
+        let targetCpu =
+          if conf.target.targetCPU in {cpuWasm32, cpuWasm64}: conf.target.targetCPU
+          else: cpuWasm32
+        setTarget(conf.target, osWasmBrowser, targetCpu)
+        defineSymbol(conf.symbols, "noSignalHandler")
+        defineSymbol(conf.symbols, "useMalloc")
+      else:
+        setTarget(conf.target, theOS, conf.target.targetCPU)
   of "cpu":
     expectArg(conf, switch, arg, pass, info)
     let cpu = platform.nameToCPU(arg)

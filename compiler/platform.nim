@@ -27,7 +27,7 @@ type
     osIrix, osNetbsd, osFreebsd, osOpenbsd, osDragonfly, osCrossos, osAix, osPalmos, osQnx,
     osAmiga, osAtari, osNetware, osMacos, osMacosx, osIos, osHaiku, osAndroid, osVxWorks
     osGenode, osJS, osNimVM, osStandalone, osNintendoSwitch, osFreeRTOS, osZephyr,
-    osNuttX, osAny, osIllumos, osWasi
+    osNuttX, osAny, osIllumos, osWasi, osWasmBrowser
 
 type
   TInfoOSProp* = enum
@@ -210,6 +210,10 @@ const
       objExt: ".o", newLine: "\x0A", pathSep: ":", dirSep: "/",
       scriptExt: ".sh", curDir: ".", exeExt: ".wasm", extSep: ".",
       props: {ospPosix}),
+     (name: "WasmBrowser", parDir: "..", dllFrmt: "$1.wasm", altDirSep: "/",
+      objExt: ".o", newLine: "\x0A", pathSep: ":", dirSep: "/",
+      scriptExt: ".sh", curDir: ".", exeExt: ".wasm", extSep: ".",
+      props: {}),
      ]
 
 type
@@ -281,6 +285,8 @@ proc setTarget*(t: var Target; o: TSystemOS, c: TSystemCPU) =
   t.tnl = OS[o].newLine
 
 proc nameToOS*(name: string): TSystemOS =
+  if cmpIgnoreStyle(name, "wasip2") == 0:
+    return osWasi
   for i in succ(osNone)..high(TSystemOS):
     if cmpIgnoreStyle(name, OS[i].name) == 0:
       return i

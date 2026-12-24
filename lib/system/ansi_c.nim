@@ -29,8 +29,13 @@ proc c_strlen*(a: cstring): csize_t {.
   importc: "strlen", header: "<string.h>", noSideEffect.}
 proc c_strstr*(haystack, needle: cstring): cstring {.
     importc: "strstr", header: "<string.h>", noSideEffect.}
-proc c_abort*() {.
-  importc: "abort", header: "<stdlib.h>", noSideEffect, noreturn.}
+when defined(wasm_browser):
+  proc wasmBrowserAbortTrap() {.importc: "__builtin_trap", nodecl, noSideEffect, noreturn.}
+  proc c_abort*() {.inline, noSideEffect, noreturn.} =
+    wasmBrowserAbortTrap()
+else:
+  proc c_abort*() {.
+    importc: "abort", header: "<stdlib.h>", noSideEffect, noreturn.}
 
 
 when defined(nimBuiltinSetjmp):
@@ -191,7 +196,81 @@ proc c_sprintf*(buf, frmt: cstring): cint {.
 proc c_snprintf*(buf: cstring, n: csize_t, frmt: cstring): cint {.
   importc: "snprintf", header: "<stdio.h>", varargs, noSideEffect.}
 
-when defined(zephyr) and not defined(zephyrUseLibcMalloc):
+when defined(wasm_browser):
+  # Freestanding zero-import WebAssembly linear-memory free-list allocator
+  # backed by native `memory.grow` (no WASI / host imports).
+  type
+    WasmAllocHdr = object
+      size: uint
+      nextFree: ptr WasmAllocHdr
+
+  var
+    gWasmHeapCur: uint = 0
+    gWasmHeapEnd: uint = 0
+    gWasmFreeList: ptr WasmAllocHdr = nil
+
+  proc wasmMemoryGrow(mem: cint, delta: csize_t): int {.
+    importc: "__builtin_wasm_memory_grow", nodecl.}
+
+  proc c_malloc*(size: csize_t): pointer =
+    var aligned = (uint(size) + 15'u) and not 15'u
+    if aligned == 0'u:
+      aligned = 16'u
+    var prev: ptr WasmAllocHdr = nil
+    var cur = gWasmFreeList
+    while cur != nil:
+      if cur.size >= aligned:
+        if prev == nil:
+          gWasmFreeList = cur.nextFree
+        else:
+          prev.nextFree = cur.nextFree
+        cur.nextFree = nil
+        return cast[pointer](cast[uint](cur) + uint(sizeof(WasmAllocHdr)))
+      prev = cur
+      cur = cur.nextFree
+    let total = aligned + uint(sizeof(WasmAllocHdr))
+    if gWasmHeapCur + total > gWasmHeapEnd:
+      let pages = (total + 65535'u) shr 16
+      let prevPages = wasmMemoryGrow(0'i32, csize_t(pages))
+      if prevPages < 0:
+        return nil
+      let base = uint(prevPages) shl 16
+      if gWasmHeapCur == 0'u or gWasmHeapCur != gWasmHeapEnd:
+        gWasmHeapCur = base
+      gWasmHeapEnd = base + (pages shl 16)
+    let hdr = cast[ptr WasmAllocHdr](gWasmHeapCur)
+    hdr.size = aligned
+    hdr.nextFree = nil
+    gWasmHeapCur += total
+    result = cast[pointer](cast[uint](hdr) + uint(sizeof(WasmAllocHdr)))
+
+  proc c_calloc*(nmemb, size: csize_t): pointer =
+    let total = csize_t(uint(nmemb) * uint(size))
+    result = c_malloc(total)
+    if result != nil and total > 0:
+      discard c_memset(result, 0'i32, total)
+
+  proc c_free*(p: pointer) =
+    if p == nil: return
+    let hdr = cast[ptr WasmAllocHdr](cast[uint](p) - uint(sizeof(WasmAllocHdr)))
+    hdr.nextFree = gWasmFreeList
+    gWasmFreeList = hdr
+
+  proc c_realloc*(p: pointer, newsize: csize_t): pointer =
+    if p == nil:
+      return c_malloc(newsize)
+    if newsize == 0:
+      c_free(p)
+      return nil
+    let hdr = cast[ptr WasmAllocHdr](cast[uint](p) - uint(sizeof(WasmAllocHdr)))
+    if hdr.size >= uint(newsize):
+      return p
+    result = c_malloc(newsize)
+    if result != nil:
+      discard c_memcpy(result, p, csize_t(hdr.size))
+      c_free(p)
+
+elif defined(zephyr) and not defined(zephyrUseLibcMalloc):
   proc c_malloc*(size: csize_t): pointer {.
     importc: "k_malloc", header: "<kernel.h>".}
   proc c_calloc*(nmemb, size: csize_t): pointer {.
@@ -221,14 +300,21 @@ proc c_fwrite*(buf: pointer, size, n: csize_t, f: CFilePtr): csize_t {.
 proc c_fflush*(f: CFilePtr): cint {.
   importc: "fflush", header: "<stdio.h>".}
 
-proc rawWriteString*(f: CFilePtr, s: cstring, length: int) {.compilerproc, nonReloadable, inline.} =
-  # we cannot throw an exception here!
-  discard c_fwrite(s, 1, cast[csize_t](length), f)
-  discard c_fflush(f)
+when defined(wasm_browser):
+  proc rawWriteString*(f: CFilePtr, s: cstring, length: int) {.compilerproc, nonReloadable, inline.} =
+    discard
 
-proc rawWrite*(f: CFilePtr, s: cstring) {.compilerproc, nonReloadable, inline.} =
-  # we cannot throw an exception here!
-  discard c_fwrite(s, 1, c_strlen(s), f)
-  discard c_fflush(f)
+  proc rawWrite*(f: CFilePtr, s: cstring) {.compilerproc, nonReloadable, inline.} =
+    discard
+else:
+  proc rawWriteString*(f: CFilePtr, s: cstring, length: int) {.compilerproc, nonReloadable, inline.} =
+    # we cannot throw an exception here!
+    discard c_fwrite(s, 1, cast[csize_t](length), f)
+    discard c_fflush(f)
+
+  proc rawWrite*(f: CFilePtr, s: cstring) {.compilerproc, nonReloadable, inline.} =
+    # we cannot throw an exception here!
+    discard c_fwrite(s, 1, c_strlen(s), f)
+    discard c_fflush(f)
 
 {.pop.}

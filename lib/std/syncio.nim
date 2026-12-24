@@ -388,7 +388,7 @@ when defined(nimdoc) or (defined(posix) and not defined(nimscript)) or defined(w
     ## availability with `declared() <system.html#declared,untyped>`_.
     when SupportIoctlInheritCtl:
       result = c_ioctl(f, if inheritable: FIONCLEX else: FIOCLEX) != -1
-    elif defined(freertos) or defined(zephyr) or defined(wasi):
+    elif defined(freertos) or defined(zephyr) or defined(wasi) or defined(wasm_browser):
       result = true
     elif defined(posix):
       var flags = fcntl(f, F_GETFD)

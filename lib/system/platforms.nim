@@ -46,7 +46,7 @@ type
   OsPlatform* {.pure.} = enum ## the OS this program will run on.
     none, dos, windows, os2, linux, morphos, skyos, solaris,
     irix, netbsd, freebsd, openbsd, aix, palmos, qnx, amiga,
-    atari, netware, macos, macosx, haiku, android, js, standalone, nintendoswitch, illumos, wasi
+    atari, netware, macos, macosx, haiku, android, js, standalone, nintendoswitch, illumos, wasi, wasmbrowser
 
 const
   targetOS* = when defined(windows): OsPlatform.windows
@@ -75,6 +75,7 @@ const
               elif defined(standalone): OsPlatform.standalone
               elif defined(nintendoswitch): OsPlatform.nintendoswitch
               elif defined(wasi): OsPlatform.wasi
+              elif defined(wasm_browser): OsPlatform.wasmbrowser
               else: OsPlatform.none
     ## the OS this program will run on.
 

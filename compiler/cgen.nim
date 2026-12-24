@@ -2542,11 +2542,12 @@ proc initStackBottom(m: BModule): bool =
   not (m.config.target.targetOS == osStandalone or m.config.selectedGC in {gcNone, gcArc, gcAtomicArc, gcOrc, gcYrc})
 
 proc genNimMainProc(m: BModule, preMainCode: Snippet) =
-  let idempotentInit = m.config.target.targetOS == osWasi and
-    (optNoMain in m.config.globalOptions or
-     optGenDynLib in m.config.globalOptions or
-     optGenStaticLib in m.config.globalOptions or
-     m.config.isDefined("wasiReactor"))
+  let idempotentInit = m.config.target.targetOS == osWasmBrowser or
+    (m.config.target.targetOS == osWasi and
+      (optNoMain in m.config.globalOptions or
+       optGenDynLib in m.config.globalOptions or
+       optGenStaticLib in m.config.globalOptions or
+       m.config.isDefined("wasiReactor")))
   m.s[cfsProcs].addProcHeader(ccCDecl, m.config.nimMainPrefix & "NimMain", CVoid, cProcParams())
   m.s[cfsProcs].finishProcHeaderWithBody():
     if idempotentInit:
@@ -2715,7 +2716,8 @@ proc genMainProc(m: BModule) =
       genWinNimDllMain(m, preMainCode)
   elif m.config.target.targetOS == osGenode:
     genGenodeNimMain(m, preMainCode)
-  elif optGenDynLib in m.config.globalOptions or isWasiReactor(m.config):
+  elif optGenDynLib in m.config.globalOptions or isWasiReactor(m.config) or
+      m.config.target.targetOS == osWasmBrowser:
     genPosixNimDllMain(m, preMainCode)
   else:
     genNimMainBody(m, preMainCode)

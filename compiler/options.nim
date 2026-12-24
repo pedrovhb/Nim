@@ -881,6 +881,10 @@ proc isDefined*(conf: ConfigRef; symbol: string): bool =
       result = conf.target.targetOS == osNuttX
     of "wasi":
       result = conf.target.targetOS == osWasi
+    of "wasip2":
+      result = conf.target.targetOS == osWasi and
+               not conf.symbols.hasKey("wasiPreview1") and
+               not conf.symbols.hasKey("wasiPreview3")
     of "littleendian": result = CPU[conf.target.targetCPU].endian == littleEndian
     of "bigendian": result = CPU[conf.target.targetCPU].endian == bigEndian
     of "cpu8": result = CPU[conf.target.targetCPU].bit == 8

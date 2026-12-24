@@ -510,10 +510,57 @@ proc wasiReactorMode(conf: ConfigRef): bool {.inline.} =
      optGenDynLib in conf.globalOptions or
      conf.isDefined("wasiReactor"))
 
+proc wasiSysrootPath(conf: ConfigRef): string =
+  let sysroot = getEnv("WASI_SYSROOT")
+  if sysroot.len > 0:
+    return sysroot
+  let sdkPath = getEnv("WASI_SDK_PATH")
+  if sdkPath.len > 0:
+    let sdkSysroot = sdkPath / "share" / "wasi-sysroot"
+    if dirExists(sdkSysroot):
+      return sdkSysroot
+  result = ""
+
+proc wasmBrowserTargetTriple(conf: ConfigRef): string =
+  let custom = conf.symbols.getOrDefault("wasmBrowserTarget")
+  if custom.len > 0 and custom != "true":
+    return custom
+  let arch = if conf.target.targetCPU == cpuWasm64: "wasm64" else: "wasm32"
+  if wasiSysrootPath(conf).len > 0:
+    # Compile against wasi-sysroot C headers (`<math.h>`, `<string.h>`, etc.)
+    # and link with `-nostdlib -Wl,--no-entry -Wl,--gc-sections` + pure-compute
+    # archives so the emitted browser `.wasm` has zero WASI/host imports.
+    result = arch & "-wasip1"
+  else:
+    result = arch & "-unknown-unknown"
+
+proc wasmBrowserRuntimeLibs(conf: ConfigRef): seq[string] =
+  result = @[]
+  let arch = if conf.target.targetCPU == cpuWasm64: "wasm64" else: "wasm32"
+  let sysroot = wasiSysrootPath(conf)
+  if sysroot.len > 0:
+    let libcA = sysroot / "lib" / (arch & "-wasip1") / "libc.a"
+    if fileExists(libcA):
+      result.add libcA
+    else:
+      let fallback = sysroot / "lib" / (arch & "-wasip2") / "libc.a"
+      if fileExists(fallback):
+        result.add fallback
+  let sdkPath = getEnv("WASI_SDK_PATH")
+  if sdkPath.len > 0:
+    let clangLibDir = sdkPath / "lib" / "clang"
+    if dirExists(clangLibDir):
+      for kind, verDir in walkDir(clangLibDir):
+        if kind == pcDir:
+          let rtA = verDir / "lib" / (arch & "-unknown-wasip1") / "libclang_rt.builtins.a"
+          if fileExists(rtA):
+            result.add rtA
+            break
+
 proc resolveCompilerPath(conf: ConfigRef): string =
   if conf.cCompilerPath.len > 0:
     return conf.cCompilerPath
-  if conf.target.targetOS == osWasi and conf.cCompiler == ccCLang:
+  if conf.target.targetOS in {osWasi, osWasmBrowser} and conf.cCompiler == ccCLang:
     let sdkPath = getEnv("WASI_SDK_PATH")
     if sdkPath.len > 0:
       let binDir = sdkPath / "bin"
@@ -533,15 +580,15 @@ proc targetOptions(conf: ConfigRef): string =
   elif conf.target.targetOS == osWasi and
       conf.cCompiler in {ccCLang, ccGcc}:
     result = "--target=" & wasiTargetTriple(conf)
-    let sysroot = getEnv("WASI_SYSROOT")
+    let sysroot = wasiSysrootPath(conf)
     if sysroot.len > 0:
       addOpt(result, "--sysroot=" & quoteShell(sysroot))
-    elif conf.cCompilerPath.len == 0:
-      let sdkPath = getEnv("WASI_SDK_PATH")
-      if sdkPath.len > 0 and not dirExists(sdkPath / "bin"):
-        let sdkSysroot = sdkPath / "share" / "wasi-sysroot"
-        if dirExists(sdkSysroot):
-          addOpt(result, "--sysroot=" & quoteShell(sdkSysroot))
+  elif conf.target.targetOS == osWasmBrowser and
+      conf.cCompiler in {ccCLang, ccGcc}:
+    result = "--target=" & wasmBrowserTargetTriple(conf)
+    let sysroot = wasiSysrootPath(conf)
+    if sysroot.len > 0:
+      addOpt(result, "--sysroot=" & quoteShell(sysroot))
   else:
     result = ""
 
@@ -607,6 +654,18 @@ proc getLinkOptions(conf: ConfigRef): string =
       addOpt(result, "-Wl,-z,stack-size=" & quoteShell(stackSize))
     if conf.isDefined("wasiEmulatedGetpid"):
       addOpt(result, "-lwasi-emulated-getpid")
+  elif conf.target.targetOS == osWasmBrowser and conf.cCompiler in {ccCLang, ccGcc}:
+    addOpt(result, "-nostdlib")
+    addOpt(result, "-Wl,--no-entry")
+    addOpt(result, "-Wl,--gc-sections")
+    addOpt(result, "-Wl,--export-dynamic")
+    addOpt(result, "-Wl,--export-memory")
+    addOpt(result, "-Wl,--allow-multiple-definition")
+    let stackSize = conf.symbols.getOrDefault("wasmStackSize")
+    if stackSize.len > 0 and stackSize != "true":
+      addOpt(result, "-Wl,-z,stack-size=" & quoteShell(stackSize))
+    for rtLib in wasmBrowserRuntimeLibs(conf):
+      addOpt(result, quoteShell(rtLib))
   addOpt(result, conf.linkOptions & " " & conf.linkOptionsCmd & " ")
   for linkedLib in items(conf.cLinkedLibs):
     result.add(CC[conf.cCompiler].linkLibCmd % linkedLib.quoteShell)
@@ -818,7 +877,7 @@ proc getLinkCmd(conf: ConfigRef; output: AbsoluteFile,
     if removeStaticFile:
       removeFile output # fixes: bug #16947
     var buildLib = CC[conf.cCompiler].buildLib
-    if not noAbsolutePaths(conf) and conf.target.targetOS == osWasi and
+    if not noAbsolutePaths(conf) and conf.target.targetOS in {osWasi, osWasmBrowser} and
         buildLib.startsWith("llvm-ar "):
       let ccPath = resolveCompilerPath(conf)
       if ccPath.len > 0 and fileExists(ccPath / "llvm-ar"):
@@ -837,7 +896,7 @@ proc getLinkCmd(conf: ConfigRef; output: AbsoluteFile,
                      CC[conf.cCompiler].buildGui
                    else:
                      ""
-    let builddll = if isDllBuild and conf.target.targetOS != osWasi: CC[conf.cCompiler].buildDll else: ""
+    let builddll = if isDllBuild and conf.target.targetOS notin {osWasi, osWasmBrowser}: CC[conf.cCompiler].buildDll else: ""
     let exefile = quoteShell(output)
 
     when false:

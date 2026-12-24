@@ -25,7 +25,10 @@ var
     ## instead of `stdmsg.write` when printing stacktrace.
     ## Unstable API.
 
-when not defined(windows) or not defined(guiapp):
+when defined(wasm_browser):
+  proc writeToStdErr(msg: cstring) = discard
+  proc writeToStdErr(msg: cstring, length: int) = discard
+elif not defined(windows) or not defined(guiapp):
   proc writeToStdErr(msg: cstring) = rawWrite(cstderr, msg)
   proc writeToStdErr(msg: cstring, length: int) =
     rawWriteString(cstderr, msg, length)
@@ -696,7 +699,7 @@ when cppExceptions and appType != "lib" and
 
     rawQuit 1
 
-when not defined(noSignalHandler) and not defined(useNimRtl) and not defined(wasi):
+when not defined(noSignalHandler) and not defined(useNimRtl) and not defined(wasi) and not defined(wasm_browser):
   type Sighandler = proc (a: cint) {.noconv, gcsafe.}
     # xxx factor with ansi_c.CSighandlerT, posix.Sighandler
 
@@ -797,7 +800,7 @@ proc setControlCHook(hook: proc () {.noconv.}) =
   when declared(Sighandler):
     c_signal(SIGINT, cast[Sighandler](hook))
 
-when not defined(noSignalHandler) and not defined(useNimRtl) and not defined(wasi):
+when not defined(noSignalHandler) and not defined(useNimRtl) and not defined(wasi) and not defined(wasm_browser):
   proc unsetControlCHook() =
     # proc to unset a hook set by setControlCHook
     {.gcsafe.}: # Work around -d:laxEffects bugs

@@ -1998,7 +1998,7 @@ when notJSnotNims:
     ##     sleep(1000)
     ##   ```
 
-  when not defined(noSignalHandler) and not defined(useNimRtl) and not defined(wasi):
+  when not defined(noSignalHandler) and not defined(useNimRtl) and not defined(wasi) and not defined(wasm_browser):
     proc unsetControlCHook*()
       ## Reverts a call to setControlCHook.
 
@@ -3247,9 +3247,12 @@ when notJSnotNims:
                     not defined(zephyr) and
                     not defined(nuttx) and
                     not defined(wasi) and
+                    not defined(wasm_browser) and
                     hostOS != "any"
 
   proc echoBinSafe(args: openArray[string]) {.compilerproc, raises: [].} =
+    when defined(wasm_browser):
+      return
     when defined(androidNDK):
       # When running nim in android app, stdout goes nowhere, so echo gets ignored
       # To redirect echo to the android logcat, use -d:androidNDK

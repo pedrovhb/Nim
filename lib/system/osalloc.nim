@@ -53,7 +53,7 @@ when defined(nimAllocPagesViaMalloc):
     let offset = cast[ptr uint32](p -! sizeof(uint32))[]
     c_free(p -! offset)
 
-elif defined(wasi) and not defined(StandaloneHeapSize):
+elif (defined(wasi) or defined(wasm_browser)) and not defined(StandaloneHeapSize):
   proc osTryAllocPages(size: int): pointer {.inline.} =
     let base = c_malloc(csize_t(size + PageSize + sizeof(uint32)))
     if base == nil: return nil

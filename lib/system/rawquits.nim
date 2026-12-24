@@ -1,6 +1,11 @@
 when defined(nimNoQuit):
   proc rawQuit(errorcode: int = QuitSuccess) = discard "ignoring quit"
 
+elif defined(wasm_browser):
+  proc wasmBrowserTrap() {.importc: "__builtin_trap", nodecl, noreturn.}
+  proc rawQuit(errorcode: int = QuitSuccess) {.inline, noreturn.} =
+    wasmBrowserTrap()
+
 elif defined(genode):
   import genode/env
 
