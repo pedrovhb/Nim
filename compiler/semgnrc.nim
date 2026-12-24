@@ -470,7 +470,7 @@ proc semGenericStmt(c: PContext, n: PNode,
     var mixinContext = false
     if s != nil:
       incl(s.flagsImpl, sfUsed)
-      mixinContext = s.magic in {mDefined, mDeclared, mDeclaredInScope, mCompiles, mAstToStr}
+      mixinContext = s.magic in {mDefined, mDeclared, mDeclaredInScope, mCompiles, mDefinedHook, mAstToStr}
       let whichChoice = if withinBind in flags or s.id in ctx.toBind: scClosed
                         elif s.isMixedIn: scForceOpen
                         else: scOpen
@@ -602,13 +602,38 @@ proc semGenericStmt(c: PContext, n: PNode,
     for i in 0..<n.len:
       n[i] = semGenericStmtScope(c, n[i], flags, ctx)
   of nkWhenStmt:
+    proc collectDefinedHookIdents(c: PContext; cond: PNode; dst: var seq[int]) =
+      if cond == nil: return
+      if cond.kind in nkCallKinds and cond.len == 3:
+        let head = cond[0]
+        var isHookMagic = false
+        if head.kind == nkSym and head.sym.magic == mDefinedHook:
+          isHookMagic = true
+        elif head.kind in nkSymChoices and head.len > 0 and
+            head[0].kind == nkSym and head[0].sym.magic == mDefinedHook:
+          isHookMagic = true
+        if isHookMagic and cond[2].kind in {nkIdent, nkAccQuoted}:
+          let id = considerQuotedIdent(c, cond[2]).id
+          dst.add id
+      for j in 0..<cond.safeLen:
+        collectDefinedHookIdents(c, cond[j], dst)
+
     for i in 0..<n.len:
       # bug #8603: conditions of 'when' statements are not
       # in a 'mixin' context:
       let it = n[i]
       if it.kind in {nkElifExpr, nkElifBranch}:
         n[i][0] = semGenericStmt(c, it[0], flags, ctx)
+        var addedHooks: seq[int] = @[]
+        collectDefinedHookIdents(c, n[i][0], addedHooks)
+        var newlyAdded: seq[int] = @[]
+        for hid in addedHooks:
+          if hid notin ctx.conceptOps:
+            ctx.conceptOps.incl hid
+            newlyAdded.add hid
         n[i][1] = semGenericStmt(c, it[1], flags+{withinMixin}, ctx)
+        for hid in newlyAdded:
+          ctx.conceptOps.excl hid
       else:
         n[i] = semGenericStmt(c, it, flags+{withinMixin}, ctx)
   of nkWhileStmt:

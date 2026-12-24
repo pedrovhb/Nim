@@ -84,6 +84,16 @@ proc compiles*(x: untyped): bool {.magic: "Compiles", noSideEffect, compileTime.
   ##   ```
   discard
 
+proc definedHook*(T: untyped; hook: untyped): bool {.magic: "DefinedHook", noSideEffect, compileTime.}
+  ## Special compile-time predicate that checks whether a routine overload named
+  ## `hook` exists in scope (including `typeBoundOps` when enabled) whose first
+  ## parameter type matches `T`, without instantiating or typechecking the
+  ## hook's body or secondary parameters.
+  ##
+  ## Prefer `when definedHook(T, myHook): myHook(x, ...)` over
+  ## `when compiles(myHook(x, ...)):` so typos or type errors inside a user's
+  ## hook report real compile errors instead of silently falling back.
+
 proc astToStr*[T](x: T): string {.magic: "AstToStr", noSideEffect.}
   ## Converts the AST of `x` into a string representation. This is very useful
   ## for debugging.

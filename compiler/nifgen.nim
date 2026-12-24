@@ -226,6 +226,7 @@ proc magicToNifTag(s: TMagic): (string, int) =
   of mDeclared: ("declared", 0)
   of mDeclaredInScope: ("declaredinscope", NoMagic)
   of mCompiles: ("compiles", 0)
+  of mDefinedHook: ("definedhook", 0)
   of mArrGet: ("arrat", 0)
   of mArrPut: ("arrat", 0)
   of mAsgn: ("asgn", 0)

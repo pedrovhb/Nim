@@ -115,7 +115,7 @@ proc substConceptDef(c: PContext; fdef: PNode; invocation: PType; info: TLineInf
 proc collectParentDefs(c: PContext; concpt, ptyp: PType; pinfo: TLineInfo;
                        body: PNode; visited: var IntSet;
                        needsForwardUpdate: var bool;
-                       outerInvocation: PType = nil) =
+                       outerInvocations: seq[PType] = @[]) =
   if ptyp.isNil: return
   let t = ptyp.skipTypes({tyAlias})
   case t.kind
@@ -154,15 +154,21 @@ proc collectParentDefs(c: PContext; concpt, ptyp: PType; pinfo: TLineInfo;
     return
 
   visited.incl baseConcept.id
+  var nextInvocations: seq[PType] = @[]
+  if invocation != nil:
+    nextInvocations.add invocation
+  for inv in outerInvocations:
+    nextInvocations.add inv
   if baseConcept.n.len >= 3 and baseConcept.n[2].kind == nkOfInherit:
     for grandNode in baseConcept.n[2]:
       collectParentDefs(c, concpt, grandNode.typ, pinfo, body, visited,
-                        needsForwardUpdate, invocation)
+                        needsForwardUpdate, nextInvocations)
 
   let pbody = baseConcept.conceptBody
   for fdef in pbody:
-    var d = substConceptDef(c, fdef, invocation, pinfo)
-    d = substConceptDef(c, d, outerInvocation, pinfo)
+    var d = fdef
+    for inv in nextInvocations:
+      d = substConceptDef(c, d, inv, pinfo)
     addConceptDef(body, d)
   visited.excl baseConcept.id
 
@@ -464,22 +470,27 @@ proc cmpConceptDefs(c: PContext, fn, an: PNode, m: var MatchCon): bool=
     return false
   result = true
 
-proc conceptsMatch(c: PContext, fc, ac: PType; m: var MatchCon): MatchKind =
-  # XXX: In the future this may need extra parameters to carry info for container types
-  if fc.n == ac.n:
-    # This will have to take generic parameters into account at some point
+proc conceptsMatch(c: PContext, fc, ac: PType; m: var MatchCon;
+                   fInv: PType = nil, aInv: PType = nil): MatchKind =
+  let hasFInv = fInv != nil and fInv.kind in {tyGenericInvocation, tyGenericInst}
+  let hasAInv = aInv != nil and aInv.kind in {tyGenericInvocation, tyGenericInst}
+  if fc.n == ac.n and not hasFInv and not hasAInv:
     return mkSame
   let
     fn = fc.conceptBody
     an = ac.conceptBody
   for fdef in fn:
+    let fSub = if hasFInv: substConceptDef(c, fdef, fInv, fdef.info) else: fdef
     var match = false
     for ia, ndef in an:
-      match = cmpConceptDefs(c, fdef, ndef, m)
+      let aSub = if hasAInv: substConceptDef(c, ndef, aInv, ndef.info) else: ndef
+      match = cmpConceptDefs(c, fSub, aSub, m)
       if match:
         break
     if not match:
       return mkNoMatch
+  if fc.n == ac.n:
+    return mkSame
   return mkSubset
 
 proc isObjectSubtype(f, a: PType): bool =
@@ -520,9 +531,12 @@ proc matchType(c: PContext; fo, ao: PType; m: var MatchCon): bool =
   if f.isConcept:
     if a.acceptsAllTypes:
       return false
-    if a.skipTypes(ignorableForArgType).isConcept:
+    let aSkipped = a.skipTypes(ignorableForArgType)
+    if aSkipped.isConcept:
       # if f is a subset of a then any match to a will also match f. Not the other way around
-      return conceptsMatch(c, a.reduceToBase, f.reduceToBase, m) >= mkSubset
+      let fInv = if aSkipped.kind in {tyGenericInvocation, tyGenericInst}: aSkipped else: nil
+      let aInv = if f.kind in {tyGenericInvocation, tyGenericInst}: f else: nil
+      return conceptsMatch(c, aSkipped.reduceToBase, f.reduceToBase, m, fInv, aInv) >= mkSubset
     else:
       return matchConceptToImpl(c, f, a, m)
   
@@ -916,7 +930,9 @@ proc conceptMatch*(c: PContext; concpt, arg: PType; bindings: var LayeredIdTable
   ## we do not add any bindings at all on an unsuccessful match!
   var m = MatchCon(bindings: bindings, potentialImplementation: arg, concpt: concpt, flags: flags, marker: initHashSet[ConceptTypePair]())
   if arg.isConcept:
-    result = conceptsMatch(c, concpt.reduceToBase, arg.reduceToBase, m) >= mkSubset
+    let argSkipped = arg.skipTypes(ignorableForArgType)
+    let aInv = if argSkipped.kind in {tyGenericInvocation, tyGenericInst}: argSkipped else: nil
+    result = conceptsMatch(c, concpt.reduceToBase, argSkipped.reduceToBase, m, invocation, aInv) >= mkSubset
   elif arg.acceptsAllTypes:
     # XXX: I think this is wrong, or at least partially wrong. Can still test ambiguous types
     result = false

@@ -2884,6 +2884,116 @@ proc semCompiles(c: PContext, n: PNode, flags: TExprFlags): PNode =
   result.info = n.info
   result.typ = getSysType(c.graph, n.info, tyBool)
 
+proc semDefinedHook(c: PContext, n: PNode, flags: TExprFlags): PNode =
+  ## Evaluates `definedHook(T, hookName)` at compile time: returns `true` iff
+  ## at least one routine overload named `hookName` visible in scope (or via
+  ## `typeBoundOps` when enabled) matches `T` as its first parameter type,
+  ## without typechecking or instantiating the hook body or remaining arguments.
+  if n.len != 3: return semDirectOp(c, n, flags)
+  result = newIntNode(nkIntLit, 0)
+  result.info = n.info
+  result.typ = getSysType(c.graph, n.info, tyBool)
+
+  var explicitTypeDesc = false
+  if n[1].kind == nkBracketExpr and n[1].len >= 1:
+    let headSym = qualifiedLookUp(c, n[1][0], {})
+    if headSym != nil and headSym.kind == skType and headSym.typ != nil and
+        headSym.typ.skipTypes({tyAlias}).kind == tyTypeDesc:
+      explicitTypeDesc = true
+  let targetNode = semExprWithType(c, n[1], {efDetermineType})
+  if targetNode == nil or targetNode.typ == nil or targetNode.typ.kind == tyError:
+    return
+  var targetTyp = targetNode.typ.skipTypes({tyAlias})
+  if targetTyp.kind == tyTypeDesc:
+    if not explicitTypeDesc:
+      if targetTyp.hasElementType:
+        targetTyp = targetTyp.elementType.skipTypes({tyAlias})
+      else:
+        return
+  else:
+    targetTyp = targetTyp.skipTypes({tyVar, tyLent, tySink, tyOwned, tyStatic, tyAlias})
+  if targetTyp == nil or targetTyp.kind in {tyError, tyNone, tyEmpty}:
+    return
+
+  const hookKinds = {skProc, skFunc, skMethod, skIterator, skConverter, skTemplate, skMacro}
+  var candidates: seq[PSym] = @[]
+  var marker = initIntSet()
+  var closedOnly = false
+  var hookName: PIdent = nil
+
+  let hookNode = n[2]
+  case hookNode.kind
+  of nkIdent, nkAccQuoted:
+    hookName = considerQuotedIdent(c, hookNode, n)
+  of nkSym:
+    if hookNode.sym.kind in hookKinds:
+      if not containsOrIncl(marker, hookNode.sym.id):
+        candidates.add hookNode.sym
+      hookName = hookNode.sym.name
+  of nkOpenSymChoice, nkOpenSym:
+    if hookNode.len > 0 and hookNode[0].kind == nkSym:
+      hookName = hookNode[0].sym.name
+      for child in hookNode:
+        if child.kind == nkSym and child.sym.kind in hookKinds:
+          if not containsOrIncl(marker, child.sym.id):
+            candidates.add child.sym
+  of nkClosedSymChoice:
+    closedOnly = true
+    for child in hookNode:
+      if child.kind == nkSym and child.sym.kind in hookKinds:
+        if not containsOrIncl(marker, child.sym.id):
+          candidates.add child.sym
+  of nkDotExpr:
+    closedOnly = true
+    checkSonsLen(hookNode, 2, c.config)
+    let m = lookUpForDeclared(c, hookNode[0], false)
+    if m != nil and m.kind == skModule:
+      let ident = considerQuotedIdent(c, hookNode[1], hookNode)
+      var iter = default(ModuleIter)
+      var sym = initModuleIter(iter, c.graph, m, ident)
+      while sym != nil:
+        if sym.kind in hookKinds and not containsOrIncl(marker, sym.id):
+          candidates.add sym
+        sym = nextModuleIter(iter, c.graph)
+  else:
+    localError(c.config, hookNode.info, "identifier expected, but got: " & renderTree(hookNode))
+    return
+
+  if not closedOnly and hookName != nil:
+    for s in searchScopes(c, hookName, hookKinds):
+      if not containsOrIncl(marker, s.id):
+        candidates.add s
+    var imported: seq[PSym] = @[]
+    searchImportsAll(c, hookName, hookKinds, imported)
+    for s in imported:
+      if not containsOrIncl(marker, s.id):
+        candidates.add s
+    if typeBoundOps in c.features:
+      let tbTarget =
+        if targetTyp.kind == tyTypeDesc and targetTyp.hasElementType:
+          targetTyp.elementType
+        else:
+          targetTyp
+      addTypeBoundSyms(c.graph, tbTarget, hookName, hookKinds, marker, candidates)
+
+  for cand in candidates:
+    determineType(c, cand)
+    if cand.typ == nil or cand.typ.kind != tyProc:
+      continue
+    if cand.typ.signatureLen < 2:
+      continue
+    var formal = cand.typ[1]
+    if formal == nil:
+      continue
+    formal = formal.skipTypes({tyVar, tySink, tyLent, tyOwned, tyAlias})
+    if formal.kind in {tyUntyped, tyTyped}:
+      continue
+    var candState = initCandidate(c, cand, nil)
+    let rel = typeRel(candState, formal, targetTyp, {})
+    if rel in {isEqual, isGeneric, isSubtype}:
+      result.intVal = 1
+      return
+
 proc semShallowCopy(c: PContext, n: PNode, flags: TExprFlags): PNode =
   if n.len == 3:
     # XXX ugh this is really a hack: shallowCopy() can be overloaded only
@@ -2954,6 +3064,9 @@ proc semMagic(c: PContext, n: PNode, s: PSym, flags: TExprFlags; expectedType: P
   of mCompiles:
     markUsed(c, n.info, s)
     result = semCompiles(c, setMs(n, s), flags)
+  of mDefinedHook:
+    markUsed(c, n.info, s)
+    result = semDefinedHook(c, setMs(n, s), flags)
   of mIs:
     markUsed(c, n.info, s)
     result = semIs(c, setMs(n, s), flags)

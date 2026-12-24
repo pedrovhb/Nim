@@ -612,6 +612,7 @@ proc toNifTag*(s: TMagic): string =
   of mDeclared: "declared"
   of mDeclaredInScope: "declaredinscope"
   of mCompiles: "compiles"
+  of mDefinedHook: "definedhook"
   of mArrGet: "arrget"
   of mArrPut: "arrput"
   of mAsgn: "asgnm"
@@ -895,6 +896,7 @@ proc parse*(t: typedesc[TMagic]; s: string): TMagic =
   of "declared": mDeclared
   of "declaredinscope": mDeclaredInScope
   of "compiles": mCompiles
+  of "definedhook": mDefinedHook
   of "arrget": mArrGet
   of "arrput": mArrPut
   of "asgnm": mAsgn

@@ -2290,8 +2290,8 @@ proc parseTypeClass(p: var Parser): PNode =
   if p.tok.tokType == tkComment:
     skipComment(p, result)
 
-  if p.tok.tokType == tkOf and p.tok.indent < 0:
-    # new-styled `concept of A, B` on the same line as `concept`
+  if p.tok.tokType in {tkOf, tkCurlyDotLe} and p.tok.indent < 0:
+    # new-styled `concept of A, B` or `concept {.pragma.} of A, B`
     result.add(p.emptyNode)
   elif p.tok.indent < 0:
     var args = newNodeP(nkArgList, p)
@@ -2309,11 +2309,13 @@ proc parseTypeClass(p: var Parser): PNode =
   if p.tok.tokType == tkOf and p.tok.indent < 0:
     var a = newNodeP(nkOfInherit, p)
     getTok(p)
+    optInd(p, a)
     # progress guaranteed
     while true:
       a.add(parseTypeDesc(p))
       if p.tok.tokType != tkComma: break
       getTok(p)
+      optInd(p, a)
     result.add(a)
   else:
     result.add(p.emptyNode)
