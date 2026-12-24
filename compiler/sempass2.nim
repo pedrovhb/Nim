@@ -541,6 +541,21 @@ proc createTag(g: ModuleGraph; n: PNode): PNode =
   result.typ = g.sysTypeFromName(n.info, "RootEffect")
   if not n.isNil: result.info = n.info
 
+proc createDebugIOTag(g: ModuleGraph; info: TLineInfo): PNode =
+  result = newNodeI(nkType, info)
+  var sym = systemModuleSym(g, getIdent(g.cache, "DebugIOEffect"))
+  if sym == nil:
+    sym = systemModuleSym(g, getIdent(g.cache, "WriteIOEffect"))
+  if sym == nil:
+    result.typ = g.sysTypeFromName(info, "RootEffect")
+  else:
+    result.typ = sym.typ
+
+proc strictEchoEffectEnabled(conf: ConfigRef; features: set[Feature]): bool {.inline.} =
+  conf.isDefined("nimStrictEchoEffect") or
+    strictEchoEffect in features or
+    strictEchoEffect in conf.features
+
 proc addRaiseEffect(a: PEffects, e, comesFrom: PNode) =
   #assert e.kind != nkRaiseStmt
   var aa = a.exc
@@ -1335,6 +1350,10 @@ proc trackCall(tracked: PEffects; n: PNode) =
       else:
         mergeRaises(tracked, effectList[exceptionEffects], n)
         mergeTags(tracked, effectList[tagEffects], n)
+        if a.kind == nkSym and a.sym.magic == mEcho and
+            sfNoSideEffect notin a.sym.flags and tfNoSideEffect notin op.flags and
+            strictEchoEffectEnabled(tracked.config, tracked.c.features):
+          addTag(tracked, createDebugIOTag(tracked.graph, n.info), n)
         gcsafeAndSideeffectCheck()
     if a.kind != nkSym or a.sym.magic notin {mNBindSym, mFinished, mExpandToAst, mQuoteAst}:
       for i in 1..<n.len:
@@ -1950,6 +1969,10 @@ proc setEffectsForProcType*(g: ModuleGraph; t: PType, n: PNode; s: PSym = nil) =
       # Leaving this as nil would mean "unknown tags", which later widens
       # indirect calls to `RootEffect`.
       effects[tagEffects] = newNodeI(nkArgList, effects.info)
+    elif s != nil and s.magic == mEcho and sfNoSideEffect notin s.flags and
+        strictEchoEffectEnabled(g.config, g.config.features):
+      effects[tagEffects] = newNodeI(nkArgList, effects.info)
+      effects[tagEffects].add createDebugIOTag(g, effects.info)
     elif s != nil and (s.magic != mNone or (sfImportc in s.flags and (sfExportc notin s.flags or sfCompilerProc in s.flags))):
       effects[tagEffects] = newNodeI(nkArgList, effects.info)
 

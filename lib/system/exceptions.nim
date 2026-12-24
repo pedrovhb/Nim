@@ -6,6 +6,7 @@ type
   ReadIOEffect* = object of IOEffect   ## Effect describing a read IO operation.
   WriteIOEffect* = object of IOEffect  ## Effect describing a write IO operation.
   ExecIOEffect* = object of IOEffect   ## Effect describing an executing IO operation.
+  DebugIOEffect* = object of WriteIOEffect ## Effect describing a debug/stdout `echo` IO operation.
 
 type
   IOError* = object of CatchableError ## \

@@ -299,6 +299,10 @@ type
     ownedRefs
       ## `owned ref T` / `owned proc` as a statically checked unique
       ## ownership annotation on top of ARC/ORC/YRC (RFC #575).
+    strictEchoEffect
+      ## Tag `system.echo` with `DebugIOEffect` (`<: WriteIOEffect <: IOEffect`)
+      ## so `.forbids: [IOEffect]` / `.forbids: [WriteIOEffect]` / `.forbids: [DebugIOEffect]`
+      ## statically reject `echo` while leaving `debugEcho` (`tags: []`) available.
 
   LegacyFeature* = enum
     allowSemcheckedAstModification,

@@ -1900,7 +1900,11 @@ when notJSnotNims and defined(nimSeqsV2) and hostOS == "standalone":
     # `sysFatal` does not raise under `--os:standalone`, it ends in `panic`
     sysFatal(OverflowDefect, "string or seq size overflows the address space")
 
-proc echo*(x: varargs[typed, `$`]) {.magic: "Echo", gcsafe, sideEffect.}
+when defined(nimStrictEchoEffect):
+  proc echo*(x: varargs[typed, `$`]) {.magic: "Echo", gcsafe, sideEffect,
+                                       tags: [DebugIOEffect].}
+else:
+  proc echo*(x: varargs[typed, `$`]) {.magic: "Echo", gcsafe, sideEffect.}
   ## Writes and flushes the parameters to the standard output.
   ##
   ## Special built-in that takes a variable number of arguments. Each argument
