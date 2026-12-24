@@ -2197,8 +2197,20 @@ proc writeImplCookies(config: ConfigRef; thisModule: int32; flat: seq[CookieTok]
   var shape = newSha1State()
   let literals = literalDigests(flat, w.literalTypes)
   var bodyStart, bodyEnd, keepUntil, literalEnd = 0
+  var depth, expansionEnd = 0
   for i, t in flat:
     updateImplToken(impl, t)
+    case t.kind
+    of ckParLe: inc depth
+    of ckParRi: dec depth
+    else: discard
+    # The top-level (expansion <symbol>) index describes IDE occurrences,
+    # including uses inside private bodies. Keep it in the BIF and the full
+    # digest. Structural readers never consume this index (see ttExpansion).
+    if depth == 2 and t.kind == ckParLe and t.tag == "expansion" and
+        i+2 < flat.len and flat[i+1].kind == ckSym and flat[i+2].kind == ckParRi:
+      expansionEnd = i+3
+    if i < expansionEnd: continue
     if i < literalEnd: continue
     if t.kind == ckParLe and t.tag == typeDefTagName and
         flat[i+1].kind == ckSymDef and flat[i+1].sym in literals:
