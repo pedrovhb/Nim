@@ -58,6 +58,8 @@ type
     Docgen2JsonPass
     Docgen2Pass
 
+  CheckModuleEntry* = tuple[module: PSym, idgen: IdGenerator, stmts: PNode]
+
   ModuleGraph* {.acyclic.} = ref object
     ifaces*: seq[Iface]  ## indexed by int32 fileIdx
 
@@ -184,6 +186,7 @@ type
     onDefinitionResolveForward*: proc (graph: ModuleGraph; s: PSym; info: TLineInfo) {.nimcall.}
     onUsage*: proc (graph: ModuleGraph; s: PSym; info: TLineInfo) {.nimcall.}
     globalDestructors*: seq[PNode]
+    checkModuleEntries*: seq[CheckModuleEntry]
     icModuleDtors*: seq[string]   # per-module backend: the C names of the
                                   # other modules' global-destructor procs
                                   # (`genIcModuleDestroyGlobals`), already in

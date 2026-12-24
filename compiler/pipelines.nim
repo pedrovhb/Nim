@@ -21,12 +21,6 @@ import std/[syncio, objectdollar, assertions, tables, strutils, strtabs, sets, i
 import renderer
 import ic/replayer
 
-type
-  CheckModuleEntry = tuple[module: PSym, idgen: IdGenerator, stmts: PNode]
-
-var
-  checkModuleEntries: seq[CheckModuleEntry]
-
 proc setPipeLinePass*(graph: ModuleGraph; pass: PipelinePass) =
   graph.pipelinePass = pass
 
@@ -613,7 +607,7 @@ proc semCycleGroup(graph: ModuleGraph; root: var CycleMember): PNode =
       if graph.pipelinePass == SemPass and graph.config.cmd == cmdCheck and
           not graph.config.ideActive and optWasNimscript notin graph.config.globalOptions and
           (graph.config.belongsToProjectPackage(m.module) or sfMainModule in m.module.flags):
-        checkModuleEntries.add (m.module, m.idgen, semNode)
+        graph.checkModuleEntries.add (m.module, m.idgen, semNode)
       let top = processPipeline(graph, semNode, m.bModule)
       if top != nil and m.topLevelStmts != nil:
         m.topLevelStmts.add top
@@ -695,7 +689,7 @@ proc processPipelineModuleImpl(graph: ModuleGraph; module: PSym; idgen: IdGenera
       if graph.pipelinePass == SemPass and graph.config.cmd == cmdCheck and
           not graph.config.ideActive and optWasNimscript notin graph.config.globalOptions and
           (graph.config.belongsToProjectPackage(module) or sfMainModule in module.flags):
-        checkModuleEntries.add (module, idgen, semNode)
+        graph.checkModuleEntries.add (module, idgen, semNode)
       let top = processPipeline(graph, semNode, bModule)
       if top != nil and topLevelStmts != nil:
         topLevelStmts.add top
@@ -946,9 +940,9 @@ proc compilePipelineProject*(graph: ModuleGraph; projectFileIdx = InvalidFileIdx
   graph.config.mainPackageId = packSym.getPackageId
   graph.importStack.add projectFile
 
-  let prevCheckEntries = move checkModuleEntries
+  let prevCheckEntries = move graph.checkModuleEntries
   defer:
-    checkModuleEntries = prevCheckEntries
+    graph.checkModuleEntries = prevCheckEntries
   if projectFile == systemFileIdx:
     graph.withinSystem = true
     discard graph.compilePipelineModule(projectFile, {sfMainModule, sfSystemModule})
@@ -988,4 +982,4 @@ proc compilePipelineProject*(graph: ModuleGraph; projectFileIdx = InvalidFileIdx
     discard graph.compilePipelineModule(projectFile, {sfMainModule})
   if graph.pipelinePass == SemPass and graph.config.cmd == cmdCheck and
       not graph.config.ideActive and optWasNimscript notin graph.config.globalOptions:
-    runCheckDestructors(graph, checkModuleEntries)
+    runCheckDestructors(graph, graph.checkModuleEntries)
