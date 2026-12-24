@@ -627,10 +627,11 @@ proc ensureSeq[T](x: var seq[T]) =
 proc suggestSym*(g: ModuleGraph; info: TLineInfo; s: PSym; usageSym: var PSym; isDecl=true; isGenericInstance=false) {.inline.} =
   ## misnamed: should be 'symDeclared'
   let conf = g.config
-  when defined(nimsuggest):
+  if (conf.ideActive or defined(nimsuggest)) and s != nil:
     if optIdeExceptionInlayHints in conf.globalOptions or not isGenericInstance:
-      g.suggestSymbols.add SymInfoPair(sym: s, info: info, isDecl: isDecl, isGenericInstance: isGenericInstance), optIdeExceptionInlayHints in g.config.globalOptions
+      g.suggestSymbols.add SymInfoPair(sym: s, info: info, isDecl: isDecl, isGenericInstance: isGenericInstance), optIdeExceptionInlayHints in conf.globalOptions
 
+  when defined(nimsuggest):
     if not isGenericInstance:
       if conf.suggestVersion == 0:
         if s.allUsages.len == 0:
@@ -720,7 +721,7 @@ proc markUsed(c: PContext; info: TLineInfo; s: PSym; checkStyle = true; isGeneri
           c.lastTLineInfo = info
 
       if sfError in s.flags: userError(conf, info, s)
-  when defined(nimsuggest):
+  if c.config.ideActive or defined(nimsuggest):
     suggestSym(c.graph, info, s, c.graph.usageSym, isDecl = false, isGenericInstance = isGenericInstance)
   if not isGenericInstance:
     if checkStyle:
@@ -972,15 +973,15 @@ proc suggestSentinel*(c: PContext) =
   dec(c.compilesContextId)
   produceOutput(outputs, c.config)
 
-when defined(nimsuggest):
-  proc onDef(graph: ModuleGraph, s: PSym, info: TLineInfo) =
-    if graph.config.suggestVersion >= 3 and info.exactEquals(s.info):
-       suggestSym(graph, info, s, graph.usageSym)
+proc onDef(graph: ModuleGraph, s: PSym, info: TLineInfo) {.inline.} =
+  if (graph.config.ideActive or defined(nimsuggest)) and
+      graph.config.suggestVersion >= 3 and info.exactEquals(s.info):
+    suggestSym(graph, info, s, graph.usageSym)
 
-  template getPContext(): untyped =
-    when c is PContext: c
-    else: c.c
+template getPContext(): untyped =
+  when c is PContext: c
+  else: c.c
 
-  template onDef*(info: TLineInfo; s: PSym) =
-    let c = getPContext()
-    onDef(c.graph, s, info)
+template onDef*(info: TLineInfo; s: PSym) =
+  let c = getPContext()
+  onDef(c.graph, s, info)

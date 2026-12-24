@@ -290,7 +290,7 @@ proc semTemplSymbol(c: var TemplCtx, n: PNode, s: PSym; isField, isAmbiguous: bo
           result.flags.incl nfDisabledOpenSym
           result.typ = nil
     # Issue #12832
-    when defined(nimsuggest):
+    if c.c.config.ideActive or defined(nimsuggest):
       suggestSym(c.c.graph, n.info, s, c.c.graph.usageSym, false)
     # field access (dot expr) will be handled by builtinFieldAccess
     if not isField:

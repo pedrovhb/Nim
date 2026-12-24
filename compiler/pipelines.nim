@@ -641,10 +641,11 @@ proc processPipelineModuleImpl(graph: ModuleGraph; module: PSym; idgen: IdGenera
     s = stream
     graph.interactive = stream.kind == llsStdIn
 
-  when defined(nimsuggest):
+  if graph.config.ideActive or defined(nimsuggest):
     let filename = toFullPathConsiderDirty(graph.config, fileIdx)
     if graph.config.sourceProvider == nil:
-      msgs.setHash(graph.config, fileIdx, $sha1.secureHashFile(filename.string))
+      if fileExists(filename):
+        msgs.setHash(graph.config, fileIdx, $sha1.secureHashFile(filename.string))
     elif graph.config.sourceExists(filename):
       msgs.setHash(graph.config, fileIdx, $sha1.secureHash(graph.config.readSource(filename)))
 
@@ -796,10 +797,9 @@ proc compilePipelineModule*(graph: ModuleGraph; fileIdx: FileIndex; flags: TSymF
       if graph.config.projectIsStdin: s = stdin.llStreamOpen
       elif graph.config.projectIsCmd: s = llStreamOpen(graph.config.cmdInput)
     discard processPipelineModule(graph, result, idGeneratorFromModule(result), s)
-    when defined(nimsuggest):
-      if graph.config.ideActive:
-        graph.setSuggestDataComplete(fileIdx, not (graph.config.ideCmd in {ideSug, ideCon} and
-          fileIdx == graph.config.m.trackPos.fileIndex))
+    if graph.config.ideActive:
+      graph.setSuggestDataComplete(fileIdx, not (graph.config.ideCmd in {ideSug, ideCon} and
+        fileIdx == graph.config.m.trackPos.fileIndex))
   if result == nil:
     when not defined(nimKochBootstrap):
       # For cmdM: load imports from NIF files (but compile the main module from

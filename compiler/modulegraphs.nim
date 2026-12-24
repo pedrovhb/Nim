@@ -961,13 +961,8 @@ proc hash*(u: SigHash): Hash =
 
 proc hash*(x: FileIndex): Hash {.borrow.}
 
-when defined(nimsuggest):
-  template onUse*(info: TLineInfo; s: PSym; isGenericInstance = false) = discard
-  template onDefResolveForward*(info: TLineInfo; s: PSym) = discard
-else:
-  template onUse*(info: TLineInfo; s: PSym; isGenericInstance = false) = discard
-  template onDef*(info: TLineInfo; s: PSym) = discard
-  template onDefResolveForward*(info: TLineInfo; s: PSym) = discard
+template onUse*(info: TLineInfo; s: PSym; isGenericInstance = false) = discard
+template onDefResolveForward*(info: TLineInfo; s: PSym) = discard
 
 proc stopCompile*(g: ModuleGraph): bool {.inline.} =
   result = g.doStopCompile != nil and g.doStopCompile()

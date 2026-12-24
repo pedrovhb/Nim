@@ -74,7 +74,9 @@ proc semOperandForTypeBoundSeed(c: PContext, n: PNode): PNode =
   ## attached to it, rolling back cleanly without leaking errors if typing fails.
   result = nil
   let tempHook = c.graph.config.structuredErrorHook
+  let tempHookEx = c.graph.config.structuredErrorHookEx
   c.graph.config.structuredErrorHook = nil
+  c.graph.config.structuredErrorHookEx = nil
   let oldErrorCount = c.config.errorCounter
   let oldErrorMax = c.config.errorMax
   let oldErrorOutputs = c.config.m.errorOutputs
@@ -110,6 +112,7 @@ proc semOperandForTypeBoundSeed(c: PContext, n: PNode): PNode =
   c.config.m.errorOutputs = oldErrorOutputs
   c.config.errorMax = oldErrorMax
   c.graph.config.structuredErrorHook = tempHook
+  c.graph.config.structuredErrorHookEx = tempHookEx
 
 proc argTypeOfCallSon(arg: PNode): PType {.inline.} =
   if arg.kind == nkExprEqExpr and arg.len >= 2: arg[1].typ

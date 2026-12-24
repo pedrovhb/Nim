@@ -896,6 +896,32 @@ proc singlePragma(c: PContext, sym: PSym, n: PNode, i: var int,
     if keyDeep:
       localError(c.config, it.info, "user pragma cannot have arguments")
 
+    if c.config.expandCaptureActive and not c.config.expandCaptureMatched:
+      let target = c.config.expandCaptureTarget
+      let nameLen = max(userPragma.name.s.len, 1)
+      let matched = key.info.fileIndex == target.fileIndex and key.info.line == target.line and
+        (target.col < 0 or (target.col >= key.info.col and target.col < key.info.col + nameLen))
+      if matched:
+        let beforeStr = renderTree(it, {renderNoComments})
+        let afterStr = renderTree(userPragma.ast, {renderNoComments})
+        c.config.expandCaptureMatched = true
+        c.config.expandCaptureCallee = userPragma.name.s
+        c.config.expandCaptureSymKind = "pragma"
+        c.config.expandCaptureLine = int(key.info.line)
+        c.config.expandCaptureCol = int(key.info.col)
+        c.config.expandCaptureFileIndex = key.info.fileIndex
+        c.config.expandCaptureBefore = beforeStr
+        c.config.expandCaptureAfter = afterStr
+        c.config.expandCaptureSteps.add ExpandCaptureStep(
+          callee: userPragma.name.s,
+          symKind: "pragma",
+          beforeCode: beforeStr,
+          afterCode: afterStr,
+          line: int(key.info.line),
+          col: int(key.info.col),
+          fileIndex: key.info.fileIndex,
+          depth: 0
+        )
     pragma(c, sym, userPragma.ast, validPragmas, isStatement, comesFromPush)
     n.sons[i..i] = userPragma.ast.sons # expand user pragma with its content
     i.inc(userPragma.ast.len - 1) # inc by -1 is ok, user pragmas was empty

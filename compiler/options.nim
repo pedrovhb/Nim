@@ -429,6 +429,16 @@ type
     mfmStd ## standard Nim style: `file(line, col)`
     mfmGcc ## GCC/Emacs style: `file:line:col:`
 
+  ExpandCaptureStep* = object
+    callee*: string
+    symKind*: string          ## "macro", "template", or "pragma"
+    beforeCode*: string
+    afterCode*: string
+    line*: int                ## 1-based
+    col*: int                 ## 0-based
+    fileIndex*: FileIndex
+    depth*: int               ## 0-based nesting depth within target expansion
+
   SourceProvider* = ref object
     ## Source storage for one compiler graph. canonicalize maps compiler path
     ## spellings to stable absolute source IDs, including missing candidates.
@@ -645,6 +655,35 @@ type
     expandLevels*: int
     expandNodeResult*: string
     expandPosition*: TLineInfo
+
+    # Runtime-gated, non-aborting macro/template expansion capture (Defect #8)
+    expandCaptureActive*: bool
+    expandCaptureTarget*: TLineInfo
+    expandCaptureMaxLevels*: int
+    expandCaptureDepth*: int
+    expandCaptureMatched*: bool
+    expandCaptureCallee*: string
+    expandCaptureSymKind*: string
+    expandCaptureLine*: int
+    expandCaptureCol*: int
+    expandCaptureFileIndex*: FileIndex
+    expandCaptureBefore*: string
+    expandCaptureAfter*: string
+    expandCaptureSteps*: seq[ExpandCaptureStep]
+
+    # Runtime-gated expression type capture for embedded query engines
+    queryTypeActive*: bool
+    queryTypeTarget*: TLineInfo
+    queryTypeFound*: bool
+    queryTypeExpr*: string
+    queryTypeDisplay*: string
+    queryTypeResolved*: string
+    queryTypeKind*: string
+    queryTypeFields*: seq[tuple[name, typ: string]]
+    queryTypeDefFileIdx*: FileIndex
+    queryTypeDefLine*: int
+    queryTypeDefCol*: int
+    queryTypeIsGenericInst*: bool
 
     currentConfigDir*: string # used for passPP only; absolute dir
     clientProcessId*: int
@@ -1427,6 +1466,35 @@ proc docRawOutput*(conf: ConfigRef) =
 
 proc expandDone*(conf: ConfigRef): bool =
   result = conf.ideCmd == ideExpand and conf.expandLevels == 0 and conf.expandProgress
+
+proc resetExpandCapture*(conf: ConfigRef) =
+  conf.expandCaptureActive = false
+  conf.expandCaptureTarget = unknownLineInfo
+  conf.expandCaptureMaxLevels = 1
+  conf.expandCaptureDepth = 0
+  conf.expandCaptureMatched = false
+  conf.expandCaptureCallee = ""
+  conf.expandCaptureSymKind = ""
+  conf.expandCaptureLine = 0
+  conf.expandCaptureCol = 0
+  conf.expandCaptureFileIndex = InvalidFileIdx
+  conf.expandCaptureBefore = ""
+  conf.expandCaptureAfter = ""
+  conf.expandCaptureSteps.setLen(0)
+
+proc resetQueryType*(conf: ConfigRef) =
+  conf.queryTypeActive = false
+  conf.queryTypeTarget = unknownLineInfo
+  conf.queryTypeFound = false
+  conf.queryTypeExpr = ""
+  conf.queryTypeDisplay = ""
+  conf.queryTypeResolved = ""
+  conf.queryTypeKind = ""
+  conf.queryTypeFields.setLen(0)
+  conf.queryTypeDefFileIdx = InvalidFileIdx
+  conf.queryTypeDefLine = 0
+  conf.queryTypeDefCol = 0
+  conf.queryTypeIsGenericInst = false
 
 proc parseIdeCmd*(s: string): IdeCmd =
   case s:

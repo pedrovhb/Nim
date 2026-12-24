@@ -34,13 +34,26 @@ proc semTemplateExpr(c: PContext, n: PNode, s: PSym,
   recordIcShapeDep(c.graph, s.itemId)
   markUsed(c, info, s)
   onUse(info, s)
+  var startedRoot = false
+  var capturingStep = false
+  if c.config.expandCaptureActive:
+    beginExpandCapture(c.config, n, n, s, startedRoot, capturingStep)
+  defer:
+    if capturingStep and c.config.expandCaptureDepth > 0:
+      dec c.config.expandCaptureDepth
   # Note: This is n.info on purpose. It prevents template from creating an info
   # context when called from an another template
   pushInfoContext(c.config, n.info, s.detailedInfo)
   result = evalTemplate(n, s, getCurrOwner(c), c.config, c.cache,
                         c.templInstCounter, c.idgen, efFromHlo in flags)
+  if capturingStep:
+    maybeCaptureMacroExpansion(c.config, n, n, result, s, isAfterSem = false,
+                               startedRoot = startedRoot, capturingStep = capturingStep)
   if efNoSemCheck notin flags:
     result = semAfterMacroCall(c, n, result, s, flags, expectedType)
+  if capturingStep:
+    maybeCaptureMacroExpansion(c.config, n, n, result, s, isAfterSem = true,
+                               startedRoot = startedRoot, capturingStep = capturingStep)
   popInfoContext(c.config)
 
   # XXX: A more elaborate line info rewrite might be needed
@@ -2814,8 +2827,10 @@ proc tryExpr(c: PContext, n: PNode, flags: TExprFlags = {};
   # Suppress structuredErrorHook during speculative `tryExpr` (`compiles(...)`)
   # for all compiler-API consumers (nimsuggest, nimrepl, nimeval), not only nimsuggest.
   let tempHook = c.graph.config.structuredErrorHook
+  let tempHookEx = c.graph.config.structuredErrorHookEx
   if efExplain notin flags:
     c.graph.config.structuredErrorHook = nil
+    c.graph.config.structuredErrorHookEx = nil
   let oldErrorCount = c.config.errorCounter
   let oldErrorMax = c.config.errorMax
   let oldCompilesId = c.compilesContextId
@@ -2873,6 +2888,7 @@ proc tryExpr(c: PContext, n: PNode, flags: TExprFlags = {};
   c.config.errorCounter = oldErrorCount
   c.config.errorMax = oldErrorMax
   c.graph.config.structuredErrorHook = tempHook
+  c.graph.config.structuredErrorHookEx = tempHookEx
 
 proc semCompiles(c: PContext, n: PNode, flags: TExprFlags): PNode =
   # we replace this node by a 'true' or 'false' node:
@@ -4103,6 +4119,14 @@ proc semExpr(c: PContext, n: PNode, flags: TExprFlags = {}, expectedType: PType 
         result.typ = getSysType(c.graph, n.info, typeKind)
 
   result = n
+  let qtActive = c.config.queryTypeActive
+  let qtOrigInfo = if qtActive: n.info else: unknownLineInfo
+  let qtOrigExpr =
+    if qtActive and n.info.fileIndex == c.config.queryTypeTarget.fileIndex and
+        n.info.line == c.config.queryTypeTarget.line:
+      renderTree(n, {renderNoComments})
+    else:
+      ""
   when defined(nimsuggest):
     var expandStarted = false
     if c.config.ideCmd == ideExpand and not c.config.expandProgress and
@@ -4470,6 +4494,64 @@ proc semExpr(c: PContext, n: PNode, flags: TExprFlags = {}, expectedType: PType 
     localError(c.config, n.info, "invalid expression: " &
                renderTree(n, {renderNoComments}))
   if result != nil: incl(result.flags, nfSem)
+
+  if qtActive and result != nil and result.typ != nil and
+      result.typ.kind notin {tyError, tyNone, tyEmpty}:
+    let target = c.config.queryTypeTarget
+    let matched =
+      (qtOrigInfo.fileIndex == target.fileIndex and qtOrigInfo.line == target.line and
+        (target.col < 0 or qtOrigInfo.col == target.col)) or
+      (result.info.fileIndex == target.fileIndex and result.info.line == target.line and
+        (target.col < 0 or result.info.col == target.col))
+    if matched and (not c.config.queryTypeFound or
+        (qtOrigInfo.exactEquals(target) and not result.info.exactEquals(target)) or
+        result.kind in nkCallKinds):
+      let t = result.typ
+      let resolved = t.skipTypes(abstractRange)
+      c.config.queryTypeFound = true
+      c.config.queryTypeExpr = if qtOrigExpr.len > 0: qtOrigExpr else: renderTree(result, {renderNoComments})
+      c.config.queryTypeDisplay = typeToString(t, preferMixed)
+      c.config.queryTypeResolved = typeToString(resolved, preferResolved)
+      c.config.queryTypeKind = $resolved.kind
+      c.config.queryTypeIsGenericInst = t.kind == tyGenericInst or
+        (result.kind == nkSym and result.sym != nil and sfFromGeneric in result.sym.flags) or
+        (result.kind in nkCallKinds and result.len > 0 and result[0].kind == nkSym and
+          result[0].sym != nil and sfFromGeneric in result[0].sym.flags)
+      c.config.queryTypeFields.setLen(0)
+      let baseObj = t.skipTypes(skipPtrs + abstractInst + abstractRange)
+      if baseObj.kind == tyObject and baseObj.n != nil:
+        proc collectRecFields(rec: PNode; outFields: var seq[tuple[name, typ: string]]) =
+          if rec == nil: return
+          case rec.kind
+          of nkSym:
+            if rec.sym != nil:
+              outFields.add (rec.sym.name.s,
+                if rec.sym.typ != nil: typeToString(rec.sym.typ, preferMixed) else: "")
+          of nkRecList, nkRecCase, nkOfBranch, nkElse:
+            for ch in rec:
+              collectRecFields(ch, outFields)
+          else:
+            discard
+        collectRecFields(baseObj.n, c.config.queryTypeFields)
+      elif baseObj.kind == tyTuple:
+        if baseObj.n != nil and baseObj.n.len == baseObj.len:
+          for fi in 0 ..< baseObj.len:
+            let fn = if baseObj.n[fi].kind == nkSym: baseObj.n[fi].sym.name.s else: "Field" & $fi
+            c.config.queryTypeFields.add (fn, typeToString(baseObj[fi], preferMixed))
+        else:
+          for fi in 0 ..< baseObj.len:
+            c.config.queryTypeFields.add ("Field" & $fi, typeToString(baseObj[fi], preferMixed))
+      var defSym = t.sym
+      if defSym == nil and resolved.sym != nil: defSym = resolved.sym
+      if defSym == nil and baseObj.sym != nil: defSym = baseObj.sym
+      if defSym != nil and defSym.info != unknownLineInfo:
+        c.config.queryTypeDefFileIdx = defSym.info.fileIndex
+        c.config.queryTypeDefLine = int(defSym.info.line)
+        c.config.queryTypeDefCol = int(defSym.info.col)
+      else:
+        c.config.queryTypeDefFileIdx = InvalidFileIdx
+        c.config.queryTypeDefLine = 0
+        c.config.queryTypeDefCol = 0
 
   when defined(nimsuggest):
     if expandStarted:

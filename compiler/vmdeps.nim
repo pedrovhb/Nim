@@ -27,7 +27,7 @@ proc opSlurp*(file: string, info: TLineInfo, module: PSym; conf: ConfigRef): str
     # we produce a fake include statement for every slurped filename, so that
     # the module dependencies are accurate:
     discard conf.fileInfoIdx(AbsoluteFile filename)
-    if module != nil and conf.cmd == cmdM:
+    if module != nil and (conf.cmd == cmdM or conf.ideActive):
       # Keep the bytes the VM observed, even if later code rewrites the file.
       conf.recordIcRead(module.position.int32, filename, $secureHash(result))
     appendToModule(module, newTreeI(nkIncludeStmt, info, newStrNode(nkStrLit, filename)))

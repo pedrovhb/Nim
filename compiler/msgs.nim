@@ -472,18 +472,26 @@ To create a stacktrace, rerun compilation with './koch temp $1 <file>', see $2 f
   quit 1
 
 proc handleError(conf: ConfigRef; msg: TMsgKind, eh: TErrorHandling, s: string, ignoreMsg: bool) =
+  let hasStructuredHook = conf.structuredErrorHook != nil or conf.structuredErrorHookEx != nil
   if msg in fatalMsgs:
-    if conf.ideActive: log(s)
+    if conf.ideActive and not hasStructuredHook: log(s)
     if not conf.ideActive or msg != errFatal:
-      quit(conf, msg)
+      if conf.ideActive and hasStructuredHook:
+        inc(conf.errorCounter)
+        conf.exitcode = 1'i8
+        raiseRecoverableError(s)
+      else:
+        quit(conf, msg)
   if msg >= errMin and msg <= errMax or
       (msg in warnMin..hintMax and msg in conf.warningAsErrors and not ignoreMsg):
     inc(conf.errorCounter)
     conf.exitcode = 1'i8
+    if msg == errFatal and conf.ideActive and hasStructuredHook:
+      raiseRecoverableError(s)
     if conf.errorCounter >= conf.errorMax:
       # only really quit when we're not in the new 'nim check --def' mode:
       if conf.ideCmd == ideNone:
-        when defined(nimsuggest):
+        if defined(nimsuggest) or conf.ideActive:
           #we need to inform the user that something went wrong when initializing NimSuggest
           raiseRecoverableError(s)
         else:
@@ -695,7 +703,7 @@ proc warningDeprecated*(conf: ConfigRef, info: TLineInfo = gCmdLineInfo, msg = "
   message(conf, info, warnDeprecated, msg)
 
 proc internalErrorImpl(conf: ConfigRef; info: TLineInfo, errMsg: string, info2: InstantiationInfo) =
-  if (conf.ideActive or conf.cmd == cmdCheck) and conf.structuredErrorHook.isNil: return
+  if (conf.ideActive or conf.cmd == cmdCheck) and conf.structuredErrorHook.isNil and conf.structuredErrorHookEx.isNil: return
   writeContext(conf, info)
   liMessage(conf, info, errInternal, errMsg, doAbort, info2)
 

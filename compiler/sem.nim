@@ -464,7 +464,9 @@ proc tryConstExpr(c: PContext, n: PNode; expectedType: PType = nil): PNode =
   c.config.errorMax = high(int) # `setErrorMaxHighMaybe` not appropriate here
 
   let tempHook = c.graph.config.structuredErrorHook
+  let tempHookEx = c.graph.config.structuredErrorHookEx
   c.graph.config.structuredErrorHook = nil
+  c.graph.config.structuredErrorHookEx = nil
 
   try:
     result = evalConstExpr(c.module, c.idgen, c.graph, e, c)
@@ -480,6 +482,7 @@ proc tryConstExpr(c: PContext, n: PNode; expectedType: PType = nil): PNode =
     result = nil
 
   c.graph.config.structuredErrorHook = tempHook
+  c.graph.config.structuredErrorHookEx = tempHookEx
 
   resetEvalPosition(n)
 
@@ -636,6 +639,106 @@ proc getLineInfo(n: PNode): TLineInfo =
 const
   errMissingGenericParamsForTemplate = "'$1' has unspecified generic parameters"
 
+proc matchesExpandTarget(conf: ConfigRef; n, nOrig: PNode; sym: PSym): bool =
+  let target = conf.expandCaptureTarget
+  if target.fileIndex == InvalidFileIdx:
+    return false
+  let calleeInfo = getCallLineInfo(n)
+  let nameLen = if sym != nil and sym.name != nil: max(sym.name.s.len, 1) else: 1
+  if target.col < 0:
+    if calleeInfo.fileIndex == target.fileIndex and calleeInfo.line == target.line:
+      return true
+    if nOrig != nil and nOrig.info.fileIndex == target.fileIndex and nOrig.info.line == target.line:
+      return true
+    return false
+  if isTracked(calleeInfo, target, nameLen):
+    return true
+  if nOrig != nil:
+    let origCallee = getCallLineInfo(nOrig)
+    if isTracked(origCallee, target, nameLen):
+      return true
+    if exactEquals(nOrig.info, target) or exactEquals(n.info, target):
+      return true
+    if nOrig.kind == nkDotExpr and nOrig.len >= 2:
+      if exactEquals(nOrig.info, target) or isTracked(nOrig[1].info, target, nameLen):
+        return true
+    elif nOrig.safeLen > 0 and nOrig[0].kind == nkDotExpr and nOrig[0].safeLen >= 2:
+      if exactEquals(nOrig[0].info, target) or isTracked(nOrig[0][1].info, target, nameLen):
+        return true
+  elif exactEquals(n.info, target):
+    return true
+  # UFCS `x.myMacro(y)` / infix `a | b`: allow cursor on receiver/lhs on same line before callee
+  if n != nil and n.safeLen >= 2 and calleeInfo.fileIndex == target.fileIndex and
+      calleeInfo.line == target.line and n[1].info.fileIndex == target.fileIndex and
+      n[1].info.line == target.line and n[1].info.col < calleeInfo.col and
+      target.col >= n[1].info.col and target.col <= calleeInfo.col + nameLen:
+    return true
+  # Routine macro pragma: `nkCall(pragmaSym, ..., procDef)` when cursor sits on routine header
+  if n != nil and n.safeLen >= 2:
+    let lastArg = n[^1]
+    if lastArg != nil and lastArg.kind in routineDefs:
+      if exactEquals(lastArg.info, target):
+        return true
+      if lastArg.len > namePos:
+        var nm = lastArg[namePos]
+        if nm.kind == nkPostfix and nm.len >= 2: nm = nm[1]
+        if nm.kind == nkPragmaExpr and nm.len >= 1: nm = nm[0]
+        if nm.kind == nkPostfix and nm.len >= 2: nm = nm[1]
+        let nmLen = if nm.kind == nkIdent and nm.ident != nil: max(nm.ident.s.len, 1) else: 1
+        if isTracked(nm.info, target, nmLen):
+          return true
+  result = false
+
+proc beginExpandCapture(conf: ConfigRef; n, nOrig: PNode; sym: PSym;
+                        startedRoot, capturingStep: var bool) =
+  startedRoot = false
+  capturingStep = false
+  if not conf.expandCaptureActive:
+    return
+  if conf.expandCaptureDepth == 0:
+    if not conf.expandCaptureMatched and matchesExpandTarget(conf, n, nOrig, sym):
+      let info = getCallLineInfo(n)
+      startedRoot = true
+      capturingStep = true
+      conf.expandCaptureMatched = true
+      conf.expandCaptureDepth = 1
+      conf.expandCaptureCallee = if sym != nil and sym.name != nil: sym.name.s else: ""
+      conf.expandCaptureSymKind = if sym != nil and sym.kind == skMacro: "macro" else: "template"
+      conf.expandCaptureLine = int(info.line)
+      conf.expandCaptureCol = int(info.col)
+      conf.expandCaptureFileIndex = info.fileIndex
+      let srcNode = if nOrig != nil: nOrig else: n
+      conf.expandCaptureBefore = renderTree(srcNode, {renderNoComments})
+  else:
+    if conf.expandCaptureMaxLevels <= 0 or conf.expandCaptureDepth < conf.expandCaptureMaxLevels:
+      capturingStep = true
+      inc conf.expandCaptureDepth
+
+proc maybeCaptureMacroExpansion(conf: ConfigRef; callNode, nOrig, expanded: PNode;
+                                sym: PSym; isAfterSem: bool;
+                                startedRoot, capturingStep: bool) =
+  if not conf.expandCaptureActive or not capturingStep:
+    return
+  let rendered = if expanded != nil: renderTree(expanded, {renderNoComments}) else: ""
+  if not isAfterSem:
+    let info = getCallLineInfo(callNode)
+    let srcNode = if nOrig != nil: nOrig else: callNode
+    conf.expandCaptureSteps.add ExpandCaptureStep(
+      callee: if sym != nil and sym.name != nil: sym.name.s else: "",
+      symKind: if sym != nil and sym.kind == skMacro: "macro" else: "template",
+      beforeCode: renderTree(srcNode, {renderNoComments}),
+      afterCode: rendered,
+      line: int(info.line),
+      col: int(info.col),
+      fileIndex: info.fileIndex,
+      depth: max(conf.expandCaptureDepth - 1, 0)
+    )
+    if startedRoot and conf.expandCaptureMaxLevels == 1:
+      conf.expandCaptureAfter = rendered
+  else:
+    if startedRoot and conf.expandCaptureMaxLevels != 1:
+      conf.expandCaptureAfter = rendered
+
 proc semMacroExpr(c: PContext, n, nOrig: PNode, sym: PSym,
                   flags: TExprFlags = {}; expectedType: PType = nil): PNode =
   let info = getCallLineInfo(n)
@@ -655,11 +758,25 @@ proc semMacroExpr(c: PContext, n, nOrig: PNode, sym: PSym,
   if suppliedParams < genericParams:
     globalError(c.config, info, errMissingGenericParamsForTemplate % n.renderTree)
 
+  var startedRoot = false
+  var capturingStep = false
+  if c.config.expandCaptureActive:
+    beginExpandCapture(c.config, n, nOrig, sym, startedRoot, capturingStep)
+  defer:
+    if capturingStep and c.config.expandCaptureDepth > 0:
+      dec c.config.expandCaptureDepth
+
   #if c.evalContext == nil:
   #  c.evalContext = c.createEvalContext(emStatic)
   result = evalMacroCall(c.module, c.idgen, c.graph, c.templInstCounter, n, nOrig, sym, c)
+  if capturingStep:
+    maybeCaptureMacroExpansion(c.config, n, nOrig, result, sym, isAfterSem = false,
+                               startedRoot = startedRoot, capturingStep = capturingStep)
   if efNoSemCheck notin flags:
     result = semAfterMacroCall(c, n, result, sym, flags, expectedType)
+  if capturingStep:
+    maybeCaptureMacroExpansion(c.config, n, nOrig, result, sym, isAfterSem = true,
+                               startedRoot = startedRoot, capturingStep = capturingStep)
   if c.config.macrosToExpand.hasKey(sym.name.s):
     message(c.config, nOrig.info, hintExpandMacro, renderTree(result, {
       renderNonExportedFields, renderDocComments, renderNoComments
