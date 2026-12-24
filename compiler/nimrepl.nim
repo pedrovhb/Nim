@@ -1519,9 +1519,84 @@ proc formatScalar(n: PNode; t: PType; maxChars: int): string =
   else:
     result = renderTree(n)
 
+proc pragmaNodeHasSecret(n: PNode): bool =
+  if n == nil:
+    return false
+  for i in 0 ..< n.safeLen:
+    let it = n[i]
+    let callee = if it.kind in nkPragmaCallKinds and it.len > 0: it[0] else: it
+    case callee.kind
+    of nkSym:
+      if cmpIgnoreStyle(callee.sym.name.s, "secret") == 0:
+        return true
+    of nkIdent:
+      if cmpIgnoreStyle(callee.ident.s, "secret") == 0:
+        return true
+    of nkOpenSymChoice, nkClosedSymChoice:
+      if callee.len > 0 and callee[0].kind == nkSym and
+          cmpIgnoreStyle(callee[0].sym.name.s, "secret") == 0:
+        return true
+    of nkDotExpr:
+      if callee.len >= 2:
+        let rhs = callee[1]
+        if rhs.kind == nkSym and cmpIgnoreStyle(rhs.sym.name.s, "secret") == 0:
+          return true
+        elif rhs.kind == nkIdent and cmpIgnoreStyle(rhs.ident.s, "secret") == 0:
+          return true
+    else:
+      discard
+  false
+
+proc symHasSecretPragma(s: PSym): bool =
+  if s == nil:
+    return false
+  if s.kind == skField and s.customPragmas != nil and pragmaNodeHasSecret(s.customPragmas):
+    return true
+  let a = s.ast
+  if a == nil:
+    return false
+  case a.kind
+  of nkPragma:
+    return pragmaNodeHasSecret(a)
+  of nkPragmaExpr:
+    return a.len >= 2 and pragmaNodeHasSecret(a[1])
+  of nkTypeDef, nkIdentDefs, nkConstDef:
+    if a.len > 0 and a[0].kind == nkPragmaExpr and a[0].len >= 2:
+      return pragmaNodeHasSecret(a[0][1])
+  else:
+    discard
+  false
+
+proc typeHasSecretPragma(t: PType): bool =
+  var cur = t
+  var steps = 0
+  while cur != nil and steps < 16:
+    inc steps
+    if cur.sym != nil and symHasSecretPragma(cur.sym):
+      return true
+    case cur.kind
+    of tyGenericInst:
+      if cur.len > 0 and cur[0] != nil and cur[0].sym != nil and
+          symHasSecretPragma(cur[0].sym):
+        return true
+      if cur.len > 0:
+        cur = cur[cur.len - 1]
+      else:
+        break
+    of tyAlias, tyDistinct, tyRef, tyPtr, tySink, tyLent, tyVar, tyOwned, tyRange:
+      if cur.len > 0:
+        cur = cur[cur.len - 1]
+      else:
+        break
+    else:
+      break
+  false
+
 proc formatValueAux(n: PNode; t: PType; maxItems, maxChars, depth: int): string =
   if n == nil or n.kind == nkEmpty:
     return ""
+  if typeHasSecretPragma(t) or (n.typ != nil and typeHasSecretPragma(n.typ)):
+    return "[redacted]"
   if depth > 6:
     return "..."
 
@@ -1647,9 +1722,13 @@ proc formatValueAux(n: PNode; t: PType; maxItems, maxChars, depth: int): string 
       let remBudget = max(maxChars - used - 24, 24)
       let itemStr =
         if ch.kind == nkExprColonExpr and ch.len == 2:
-          let fieldName = if ch[0].kind == nkSym: ch[0].sym.name.s else: renderTree(ch[0])
-          let fieldType = if ch[0].kind == nkSym: ch[0].sym.typ else: ch[1].typ
-          fieldName & ": " & formatValueAux(ch[1], fieldType, maxItems, remBudget, depth + 1)
+          let fieldSym = if ch[0].kind == nkSym: ch[0].sym else: nil
+          let fieldName = if fieldSym != nil: fieldSym.name.s else: renderTree(ch[0])
+          let fieldType = if fieldSym != nil: fieldSym.typ else: ch[1].typ
+          if symHasSecretPragma(fieldSym) or typeHasSecretPragma(fieldType):
+            fieldName & ": [redacted]"
+          else:
+            fieldName & ": " & formatValueAux(ch[1], fieldType, maxItems, remBudget, depth + 1)
         else:
           formatValueAux(ch, ch.typ, maxItems, remBudget, depth + 1)
       if shown > 0 and used + 2 + itemStr.len + 24 > maxChars:
@@ -1706,6 +1785,8 @@ proc formatSymEffects(sym: PSym): string =
 proc formatSymValue(vmCtx: PCtx; sym: PSym; maxItems, maxChars: int): string =
   if sym == nil:
     return ""
+  if symHasSecretPragma(sym) or typeHasSecretPragma(sym.typ):
+    return "[redacted]"
   try:
     case sym.kind
     of skVar, skLet:

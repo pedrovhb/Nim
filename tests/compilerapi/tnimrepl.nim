@@ -1198,4 +1198,58 @@ seen
   doAssert r.valueNode[0].strVal == "first.nim"
   doAssert r.valueNode[1].strVal == "second.nim"
 
+block:
+  # Regression: `{.secret.}` custom pragma redaction in listSymbols/inspectSymbol
+  let sess = createReplSession("repl_secret_redaction.nim", [stdLib])
+  defer: sess.destroyReplSession()
+
+  let r = sess.evalChunk("""
+template secret() {.pragma.}
+
+type
+  ApiToken {.secret.} = object
+    raw: string
+  Credentials = object
+    user: string
+    password {.secret.}: string
+    token: ApiToken
+
+let creds = Credentials(
+  user: "alice",
+  password: "s3cr3t-password-value",
+  token: ApiToken(raw: "tok-super-secret-999")
+)
+let directTok = ApiToken(raw: "direct-secret-token")
+""")
+  doAssert r.status == tsOk, $r.diagnostics
+
+  let cInfo = sess.inspectSymbol("creds")
+  doAssert cInfo.found
+  doAssert "alice" in cInfo.valueRepr, "expected non-secret field visible: " & cInfo.valueRepr
+  doAssert "password: [redacted]" in cInfo.valueRepr, "expected secret field redacted: " & cInfo.valueRepr
+  doAssert "token: [redacted]" in cInfo.valueRepr, "expected secret-typed field redacted: " & cInfo.valueRepr
+  doAssert "s3cr3t-password-value" notin cInfo.valueRepr
+  doAssert "tok-super-secret-999" notin cInfo.valueRepr
+
+  let tInfo = sess.inspectSymbol("directTok")
+  doAssert tInfo.found
+  doAssert tInfo.valueRepr == "[redacted]", "expected secret object type redacted: " & tInfo.valueRepr
+  doAssert "direct-secret-token" notin tInfo.valueRepr
+
+  let syms = sess.listSymbols()
+  var sawCreds = false
+  var sawTok = false
+  for sym in syms:
+    doAssert "s3cr3t-password-value" notin sym.valueRepr
+    doAssert "tok-super-secret-999" notin sym.valueRepr
+    doAssert "direct-secret-token" notin sym.valueRepr
+    if sym.name == "creds":
+      sawCreds = true
+      doAssert "password: [redacted]" in sym.valueRepr
+      doAssert "token: [redacted]" in sym.valueRepr
+    elif sym.name == "directTok":
+      sawTok = true
+      doAssert sym.valueRepr == "[redacted]"
+  doAssert sawCreds and sawTok
+
 echo "nimrepl passed"
