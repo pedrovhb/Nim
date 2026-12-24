@@ -29,7 +29,8 @@ const
 
   nimEnableCovariance* = defined(nimEnableCovariance)
 
-  icFormatVersion* = "55"
+  icFormatVersion* = "56"
+    ## v56 requires the term-rewrite eligibility check.
     ## v55 excludes snapshots with unreplayable compile-time globals.
     ## v54 records source, include and staticRead contents in semantic dependencies.
     ## v53 introduces `.shape.bif` and structured dependency edges.

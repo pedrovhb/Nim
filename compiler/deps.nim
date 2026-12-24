@@ -169,19 +169,33 @@ proc programStamp(file: string): string =
   result = $info.lastWriteTime.toUnix & "." & $info.lastWriteTime.nanosecond &
     " " & $info.size
 
-proc runNifler(c: var DepContext; nimFile: string): bool =
+proc checkEligibility(c: var DepContext; pair: FilePair) =
+  # `when defined` depends on effective flags. Only share the raw dependency
+  # scan across configurations, never its whole-program decision.
+  if c.wholeProgram.len > 0: return
+  let stamp = c.config.icSemDir.string / (pair.modname & ".eligibility")
+  let digest = c.inputDigest(pair.nimFile)
+  if fileExists(stamp):
+    let saved = readFile(stamp)
+    if saved == digest & " modular": return
+    if saved == digest & " whole":
+      c.wholeProgram = pair.nimFile
+      return
+  let idx = fileInfoIdx(c.config, AbsoluteFile pair.nimFile)
+  let whole = requiresWholeProgram(c.config, parseFile(idx, newIdentCache(), c.config))
+  if whole: c.wholeProgram = pair.nimFile
+  writeFile(stamp, digest & (if whole: " whole" else: " modular"))
+
+proc runNifler(c: DepContext; nimFile: string): bool =
   ## Source scans are shared between semantic configurations. Pin the scan
   ## to bytes even when an editor, archive or source checkout restores mtimes.
   let pair = c.toPair(nimFile)
   let depsPath = c.depsFile(pair)
   let stamp = depsPath & ".source"
   let digest = c.inputDigest(nimFile)
-  if digest.len > 0 and fileExists(depsPath) and fileExists(stamp):
-    let saved = readFile(stamp)
-    if saved == digest & " modular": return true
-    if saved == digest & " whole":
-      if c.wholeProgram.len == 0: c.wholeProgram = nimFile
-      return true
+  if digest.len > 0 and fileExists(depsPath) and fileExists(stamp) and
+      readFile(stamp) == digest:
+    return true
 
   # Create output directory if needed
   createDir(parentDir(depsPath))
@@ -194,10 +208,7 @@ proc runNifler(c: var DepContext; nimFile: string): bool =
     # A missing output forces the separate `nifler parse` rule even for a
     # non-representative member of a cycle with an unchanged source mtime.
     removeFile(c.parsedFile(pair))
-    let idx = fileInfoIdx(c.config, AbsoluteFile nimFile)
-    let whole = requiresWholeProgram(parseFile(idx, newIdentCache(), c.config))
-    if whole and c.wholeProgram.len == 0: c.wholeProgram = nimFile
-    writeFile(stamp, digest & (if whole: " whole" else: " modular"))
+    writeFile(stamp, digest)
 
 proc expandPathSubs(c: DepContext; origin, path: string): string =
   ## String-literal import/include paths support `$nim`-style substitutions
@@ -339,37 +350,6 @@ proc skipSubtree(s: var Stream; first: PackedToken) =
     if t.kind == ParLe: inc depth
     elif t.kind == ParRi: dec depth
     elif t.kind == EofToken: return
-
-type
-  CondVal = enum
-    ## Tri-state truth of a `when` condition as the static scanner sees it.
-    ## `cvUnknown` is the crucial state: the scanner can't determine the value
-    ## (an arbitrary call like `compiles`/`tryImport`, an unknown const ident,
-    ## an unresolvable comparison). A dependency scanner must NEVER drop a real
-    ## import, so callers treat `cvUnknown` as "keep the dependency". The bug
-    ## this replaces: everything-unknown collapsed to `true`, and `not true`
-    ## is `false`, so an `else:` branch (emitted as `when (not COND)`) silently
-    ## dropped its imports (e.g. `when tryImport x: ... else: import x`, or
-    ## system's `else: include excpt` hiding `import stacktraces`).
-    cvFalse, cvTrue, cvUnknown
-
-proc toCondVal(b: bool): CondVal = (if b: cvTrue else: cvFalse)
-
-proc condNot(a: CondVal): CondVal =
-  case a
-  of cvFalse: cvTrue
-  of cvTrue: cvFalse
-  of cvUnknown: cvUnknown
-
-proc condAnd(a, b: CondVal): CondVal =
-  if a == cvFalse or b == cvFalse: cvFalse
-  elif a == cvTrue and b == cvTrue: cvTrue
-  else: cvUnknown
-
-proc condOr(a, b: CondVal): CondVal =
-  if a == cvTrue or b == cvTrue: cvTrue
-  elif a == cvFalse and b == cvFalse: cvFalse
-  else: cvUnknown
 
 proc evalCondIdent(c: DepContext; v: string): CondVal =
   ## Truth value of a bare identifier appearing in a `when` condition. Unknown
@@ -811,6 +791,7 @@ proc traverseDeps(c: var DepContext; pair: FilePair; current: Node) =
   if not runNifler(c, pair.nimFile):
     rawMessage(c.config, errGenerated, "nifler failed for: " & pair.nimFile)
     return
+  c.checkEligibility(pair)
   readDepsFile(c, pair, current)
 
 proc importPathsOf(n: PNode; res: var seq[string]) =

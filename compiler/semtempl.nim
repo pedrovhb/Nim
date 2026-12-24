@@ -936,6 +936,9 @@ proc semPatternBody(c: var TemplCtx, n: PNode): PNode =
       result[i] = semPatternBody(c, n[i])
 
 proc semPattern(c: PContext, n: PNode; s: PSym): PNode =
+  if c.config.cmd == cmdM and c.config.icProject.len > 0:
+    globalError(c.config, n.info, "incremental compilation cannot replay " &
+      "a generated term rewrite. Compile with --ic:off.")
   openScope(c)
   var ctx = TemplCtx(
     toBind: initIntSet(),
