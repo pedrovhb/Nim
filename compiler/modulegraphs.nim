@@ -86,26 +86,12 @@ type
     pendingMethodReplays*: seq[PSym] # method registrations loaded under
                                   # `nim nifc`, bucketed only after every
                                   # module is loaded (`flushMethodReplays`)
-    icImplDeps*: IntSet           # NeedsImpl edge tracking under `nim m`:
-                                  # module ids (FileIndex) whose routine bodies
-                                  # or generic type instances this compilation
-                                  # consumed at compile time.
-                                  # Written to the `.edges` sidecar; deps.nim
-                                  # then gates the dependent on those modules'
-                                  # IMPL cookie instead of the iface cookie, so
-                                  # e.g. `const x = dep.foo()` re-sems when foo's
-                                  # body changes. Uniform across body-access
-                                  # kinds — the iface cookie hashes signatures
-                                  # ONLY (see ast2nif.cookieSd), so every body
-                                  # consumer records an edge here: VM-compiled /
-                                  # getImpl'ed bodies (recordIcImplDep from vm/
-                                  # vmgen), expanded templates (semTemplateExpr)
-                                  # and instantiated generics (generateInstance,
-                                  # searchInstTypes).
-                                  # Inline iterators / `inline` procs are NOT
-                                  # tracked: they are inlined by the backend,
-                                  # whose `lower`/`cg` rules depend on the
-                                  # bodies they read (see `icBodyDeps`).
+    icImplDeps*: IntSet           # Under `nim m`, modules whose bodies were
+                                  # read by VM/getImpl, generic procedure
+                                  # instantiation or hidden interface lookup.
+    icShapeDeps*: IntSet          # Template expansion and generic type reuse
+                                  # need templates and exact type identities.
+                                  # A full read of the same module wins.
     icBodyDeps*: IntSet           # backend `lower`/`cg` stages: module ids whose
                                   # routine BODIES this process read (inlined
                                   # iterators, embedded foreign definitions).
@@ -1155,12 +1141,10 @@ proc recordIcImplDep*(g: ModuleGraph; s: PSym) =
      s.itemId.module >= 0 and not isBackendMinted(s.itemId):
     g.icImplDeps.incl module(s.itemId).int
 
-proc recordIcImplDep*(g: ModuleGraph; t: PType) =
-  ## Reusing a generic type instance embeds its defining module's type ID.
-  ## A body edit can change that ID without changing the interface cookie.
-  if g.config.cmd == cmdM and t != nil and t.itemId.module >= 0 and
-     not isBackendMinted(t.itemId):
-    g.icImplDeps.incl module(t.itemId).int
+proc recordIcShapeDep*(g: ModuleGraph; id: ItemId) =
+  ## The interface alone omits template bodies and the IDs of offered types.
+  if g.config.cmd == cmdM and id.module >= 0 and not isBackendMinted(id):
+    g.icShapeDeps.incl module(id).int
 
 proc dependsOn(a, b: int): int {.inline.} = (a shl 15) + b
 

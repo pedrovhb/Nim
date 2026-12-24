@@ -215,12 +215,8 @@ proc flattenForCookie*(b: var IcBuilder): seq[CookieTok] =
   var cur = b.buf.beginRead()
   flattenGo(cur, b.buf, result)
 
-proc collectBifStrLits*(path: string): seq[string] =
-  ## Read a small `(tag "s" "s" …)` bif sidecar (`semdeps`/`edges`) and return every
-  ## string literal it holds, in order — the binary analogue of the old nifstreams
-  ## scan that collected `StrLit`s. Keeps nifcore types out of `deps.nim`, which
-  ## only needs the recorded string list.
-  ##
+proc readIcEdges*(path: string): seq[tuple[suffix: string, shapeOnly: bool]] =
+  ## `(edges "full-reader-dependency" ... (shape "structural-dependency" ...))`
   ## Uses `loadFromFile` (a full read into owned memory) rather than the mmap-backed
   ## `bif.load`, then CLOSES the handle. `bif.load` intentionally leaves the mapping
   ## resident for the process lifetime; for the `nim ic` driver that reads these
@@ -229,13 +225,27 @@ proc collectBifStrLits*(path: string): seq[string] =
   ## `IOError: cannot open`. These sidecars are tiny, so the zero-copy mmap buys
   ## nothing here anyway.
   result = @[]
-  var f = open(path, fmRead)
+  let f = open(path, fmRead)
+  defer: close(f)
   var m = bif.loadFromFile(f)
-  close(f)
   var c = m.buf.beginRead()
-  while c.hasMore:
-    if c.kind == StrLit: result.add strVal(c)
-    inc c
+  template invalidEdge() =
+    raise newException(ValueError, "Invalid incremental dependency in " & path)
+  if not c.hasMore or c.kind != TagLit or m.buf.tags.tagName(c.cursorTagId) != "edges":
+    invalidEdge()
+  c.into:
+    while c.hasMore:
+      if c.kind == StrLit:
+        result.add (strVal(c), false)
+        inc c
+      elif c.kind == TagLit and m.buf.tags.tagName(c.cursorTagId) == "shape":
+        c.into:
+          while c.hasMore:
+            if c.kind != StrLit: invalidEdge()
+            result.add (strVal(c), true)
+            inc c
+      else:
+        invalidEdge()
 
 type
   SemDeps* = object
@@ -248,7 +258,7 @@ type
 proc loadSemDeps*(path: string): SemDeps =
   ## Reads a `.s.deps` sidecar with a single open: no separate existence check,
   ## and the mtime comes from the open handle. Reads into owned memory and
-  ## closes the handle, like `collectBifStrLits` and for the same Windows reason.
+  ## closes the handle, like `readIcEdges` and for the same Windows reason.
   result = SemDeps()
   var f: File = nil
   if not open(f, path, fmRead): return

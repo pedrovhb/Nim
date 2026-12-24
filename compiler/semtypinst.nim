@@ -65,7 +65,7 @@ proc searchInstTypes*(g: ModuleGraph; key: PType): PType =
 
   for inst in typeInstCandidates(g, genericTyp.sym, key):
     if inst.id == key.id:
-      g.recordIcImplDep(inst)
+      g.recordIcShapeDep(inst.itemId)
       return inst
     if inst.kidsLen < key.kidsLen:
       # XXX: This happens for prematurely cached
@@ -83,7 +83,7 @@ proc searchInstTypes*(g: ModuleGraph; key: PType): PType =
                             flags = {ExactGenericParams, PickyCAliases}):
           break matchType
 
-      g.recordIcImplDep(inst)
+      g.recordIcShapeDep(inst.itemId)
       return inst
 
 proc cacheTypeInst(c: PContext; inst: PType): bool =

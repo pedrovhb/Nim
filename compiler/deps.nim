@@ -98,25 +98,27 @@ proc ifaceFile(c: DepContext; f: FilePair): string =
   semanticFile(c.config, f.modname, ".iface.bif").string
 
 proc implFile(c: DepContext; suffix: string): string =
-  ## Implementation-cookie sidecar (ast2nif.writeImplCookie): flips on ANY
-  ## content change of the module (private bodies included; supersedes the
-  ## iface cookie). Used as the edge for dependents that consumed the
-  ## module's bodies at compile time (NeedsImpl edges).
+  ## Implementation cookie for clients consuming arbitrary bodies. Includes
+  ## private definitions and the chained interface fingerprint.
   semanticFile(c.config, suffix, ".impl.bif").string
+
+proc shapeFile(c: DepContext; suffix: string): string =
+  ## Template expansion and generic type identity, including the interface.
+  semanticFile(c.config, suffix, ".shape.bif").string
 
 proc edgesFile(c: DepContext; f: FilePair): string =
   semanticFile(c.config, f.modname, ".edges.bif").string
 
-proc readNeedsImpl(c: DepContext; f: FilePair): seq[string] =
-  ## Reads the module's recorded NeedsImpl edge set (module suffixes whose
-  ## bodies its last sem consumed at compile time). Missing file (never
+proc readNeedsImpl(c: DepContext; f: FilePair): seq[tuple[suffix: string, shapeOnly: bool]] =
+  ## Reads the structural and full implementation dependencies recorded by
+  ## the last semantic pass over this module. Missing file (never
   ## compiled yet) -> empty: the rule fires anyway on the first build and the
   ## recording exists from then on. Recordings are self-correcting with a
   ## one-run lag: whatever changes a module's consumption set is itself a
   ## gated input of its rule, so the rule re-fires and re-records.
   result = @[]
   if fileExists(c.edgesFile(f)):
-    result = collectBifStrLits(c.edgesFile(f))
+    result = readIcEdges(c.edgesFile(f))
 
 proc semDepsFile(c: DepContext; f: FilePair): string =
   semanticFile(c.config, f.modname, ".s.deps.bif").string
@@ -1390,13 +1392,13 @@ proc generateFrontendBuildFile(c: DepContext; forwardedArgs: seq[string]): strin
     # COOKIE sidecars, not the semmed NIFs themselves: the sidecar's mtime only
     # moves when the dep's importer-visible surface (or, via hash chaining, any
     # surface in its import closure) changed, so body-only edits stop the
-    # re-sem cascade right here. Dependencies whose BODIES the last sem of a
-    # member consumed at compile time (the recorded NeedsImpl edge set) are
-    # gated on their IMPL cookie instead, which flips on any content change:
+    # re-sem cascade right here. Recorded structural and implementation reads
+    # upgrade this input to the stronger fingerprint that covers those reads.
     # `const x = dep.foo()` then re-sems when foo's body changes.
     # `-d:icNoIfaceGate` restores the old full-NIF edges.
     let ifaceGate = not isDefined(c.config, "icNoIfaceGate")
     var needsImpl = initHashSet[string]()
+    var needsShape = initHashSet[string]()
     if ifaceGate:
       # union over the members; restricted to the group's transitive dep
       # closure: a stale recording naming a module this group no longer
@@ -1416,8 +1418,14 @@ proc generateFrontendBuildFile(c: DepContext; forwardedArgs: seq[string]): strin
         for depIdx in c.nodes[n].deps:
           if not c.nodes[depIdx].deferred: stack.add depIdx
       for m in members:
-        for suffix in readNeedsImpl(c, c.nodes[m].files[0]):
-          if suffix in reachable: needsImpl.incl suffix
+        for (suffix, shapeOnly) in readNeedsImpl(c, c.nodes[m].files[0]):
+          if suffix in reachable:
+            if shapeOnly: needsShape.incl suffix
+            else: needsImpl.incl suffix
+    # A stronger read by any cycle member wins for the whole group.
+    template bodyInput(suffix: string): string =
+      if suffix in needsImpl: c.implFile(suffix)
+      else: c.shapeFile(suffix)
     var seenDep = initHashSet[string]()
     var directDeps = initHashSet[string]()
     for m in members:
@@ -1428,7 +1436,7 @@ proc generateFrontendBuildFile(c: DepContext; forwardedArgs: seq[string]): strin
         directDeps.incl depName
         let depFile =
           if not ifaceGate: c.semmedFile(c.nodes[depIdx].files[0])
-          elif depName in needsImpl: c.implFile(depName)
+          elif depName in needsImpl or depName in needsShape: bodyInput(depName)
           else: c.ifaceFile(c.nodes[depIdx].files[0])
         if not seenDep.containsOrIncl(depFile):
           b.addTree "input"
@@ -1436,15 +1444,15 @@ proc generateFrontendBuildFile(c: DepContext; forwardedArgs: seq[string]): strin
           b.endTree()
     # NeedsImpl on modules that are not direct imports (bodies consumed via
     # re-exports or transitively, e.g. a macro's private helper two hops
-    # away): additional impl-cookie inputs.
+    # away): additional structural or implementation inputs.
     if ifaceGate:
       var extra: seq[string] = @[]
-      for suffix in needsImpl:
+      for suffix in needsImpl + needsShape:
         if suffix notin directDeps: extra.add suffix
       sort extra
       for suffix in extra:
         b.addTree "input"
-        b.addStrLit c.implFile(suffix)
+        b.addStrLit bodyInput(suffix)
         b.endTree()
     # Output: one semmed NIF (plus its cookie/edge sidecars) per member.
     for m in members:
@@ -1457,6 +1465,9 @@ proc generateFrontendBuildFile(c: DepContext; forwardedArgs: seq[string]): strin
         b.endTree()
         b.addTree "output"
         b.addStrLit c.implFile(c.nodes[m].files[0].modname)
+        b.endTree()
+        b.addTree "output"
+        b.addStrLit c.shapeFile(c.nodes[m].files[0].modname)
         b.endTree()
         b.addTree "output"
         b.addStrLit c.edgesFile(c.nodes[m].files[0])

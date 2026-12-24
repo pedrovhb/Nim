@@ -331,8 +331,10 @@ proc finishPipelineModule(graph: ModuleGraph; module: PSym; idgen: IdGenerator;
       # NeedsImpl edge recording: which modules' bodies this process consumed
       # at compile time (VM/getImpl). For an --icGroup cycle every member gets
       # the union; intra-group entries are filtered by the writer.
-      var implDeps: seq[int] = @[]
-      for id in graph.icImplDeps: implDeps.add id
+      var implDeps: seq[tuple[id: int, shapeOnly: bool]] = @[]
+      for id in graph.icImplDeps: implDeps.add (id, false)
+      for id in graph.icShapeDeps:
+        if id notin graph.icImplDeps: implDeps.add (id, true)
       # Generic-instance OFFERS: every instance THIS module created, so a
       # consumer reuses it rather than re-instantiating in its own scope (which
       # cannot see symbols visible only at the generic's definition site — e.g.

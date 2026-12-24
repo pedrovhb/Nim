@@ -67,11 +67,12 @@ under the nimcache directory:
 | ---- | -------- | ------- |
 | ``<s>.p.nif`` | nifler | parsed AST (syntactic) |
 | ``<s>.deps.nif`` | nifler | **static** import list (syntactic `import`s) |
-| ``<s>.s.deps.nif`` | `nim m` | **real** post-sem imports (incl. macro-generated); see *Discovery* |
-| ``<s>.nif`` | `nim m` | semmed module (symbols resolved, typed) |
-| ``<s>.iface.nif`` | `nim m` | **iface cookie**: hash of the importer-visible surface |
-| ``<s>.impl.nif`` | `nim m` | **impl cookie**: hash of the entire content (bodies included) |
-| ``<s>.edges.nif`` | `nim m` | **NeedsImpl edges**: modules whose bodies this sem consumed |
+| ``<s>.s.deps.bif`` | `nim m` | Resolved imports and compile-time file reads |
+| ``<s>.s.bif`` | `nim m` | Semantic module with resolved symbols and types |
+| ``<s>.iface.bif`` | `nim m` | Fingerprint of the importer-visible surface |
+| ``<s>.shape.bif`` | `nim m` | Structural fingerprint for template expansions and type reuse |
+| ``<s>.impl.bif`` | `nim m` | Fingerprint of the full implementation |
+| ``<s>.edges.bif`` | `nim m` | Recorded structural and full implementation reads |
 | ``<s>.c.nif`` | `nim nifc` | the C text as a NIF, with def/ref markers for DCE & dedup |
 | ``ic_config.cfg.nif`` | driver | precompiled config replayed by every child (`icconfig.nim`) |
 | ``ic.version`` | driver | format stamp; a mismatch wipes the cache (`icFormatVersion`) |
@@ -174,36 +175,22 @@ The driver: graph construction (`commandIc`)
 Invalidation: the cookie system
 ================================
 
-A dependent must re-sem only when a dependency's relevant surface changed. Two
-hashes per module (``ast2nif.nim``):
+`ast2nif.nim` writes three fingerprints per semantic module.
+`deps.nim` selects the strongest fingerprint needed by any member of the consuming import group.
 
-- **iface cookie** (``.iface.nif``): hashes only the *importer-visible* surface —
-  exported declarations' **signatures** (for *all* routine kinds: plain procs,
-  templates, macros, generics, `inline` procs alike), full content for
-  consts/types, plus import/export/replay/hook records. Routine **bodies are
-  excluded.** It also chains in the iface cookies of its own dependencies, so a
-  surface change anywhere in the import closure propagates. A `nim m` rule for a
-  module depends on its dependencies' iface cookies, so a body-only edit moves no
-  iface cookie and stops the re-sem cascade.
-- **impl cookie** (``.impl.nif``): hashes the *entire* serialized content (private
-  defs and bodies included), with the module's own iface mixed in.
+- Ordinary imports depend on the **interface**. This covers exported signatures, constants, types, imports, exports, replay actions and hooks.
+  It incorporates the interface fingerprints of direct imports so that a change can propagate transitively.
+- `semexprs.semTemplateExpr` and `semtypinst.searchInstTypes` request the **structural** fingerprint.
+  It retains template bodies and the precise identities of offered types.
+  A private procedure body can shift an offered type's ID even if the interface is unchanged.
+  The fingerprint therefore retains nested declarations while omitting expressions in eligible private non-generic runtime procedures and functions.
+- `seminst.generateInstance`, VM execution, `getImpl` and hidden imports depend on the **full implementation**.
+  A consumer evaluating `const x = dep.foo()` must recheck even if the edit was in a private helper called by `foo`.
 
-**NeedsImpl edges** (``.edges.nif``): if a module *consumed another module's body*
-during sem — a macro expansion, a generic instantiation, a `getImpl`, or a
-compile-time call run in the VM — it records a strong edge. The dependent is then
-gated on that dependency's **impl** cookie instead of its iface cookie, so e.g.
-`const x = dep.foo()` re-sems when `foo`'s body changes. Recording sites:
-`semExprs.semTemplateExpr` (templates), `seminst.generateInstance` (generics),
-`vmgen.genProc` (VM/macros/CT procs), `vm.opcGetImpl` (`getImpl`). Inline
-iterators and `inline` procs are *not* tracked — they are inlined at codegen,
-where the backend's NIF-mtime invalidation re-codegens their users.
-
-Reusing a generic type instance also records a NeedsImpl edge in
-`semtypinst.searchInstTypes`, to the module that instantiated the type. The
-instance's stored type ID can change after a private body edit even when that
-module's interface cookie stays unchanged. This applies to offers loaded from
-both direct and transitive imports; ordinary callers still depend on the
-interface cookie unless they consume a body or reuse an instance.
+Both stronger fingerprints include the interface chain.
+The `.edges.bif` file stores full reads as module suffixes and structural reads under `shape`.
+The driver restricts those recorded edges to reachable dependencies, including transitive reads.
+Lowering and C generation also track the foreign bodies they inline through their own `.bodydeps` files.
 
 Discovery of macro-generated imports
 ====================================

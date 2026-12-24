@@ -281,6 +281,8 @@ type
     inTypeReclist: int   # >0 while writing a type's OWN reclist: fields must be SELF-CONTAINED
                          # defs (the type can be seek-loaded in isolation), not entry-deduped uses
     emittedCanonTypes: Table[string, int32]  # canonical type name -> itemId.item of the def
+    privateBodies: HashSet[string] # plain runtime routines hidden from structural readers
+    literalTypes: HashSet[string]  # content-named literal copies emitted at first use
     extraExports: HashSet[ItemId]  # symbols made importable by an explicit `export s`
                          # rather than by a `*` on the declaration; see
                          # `modulegraphs.reexportedLocalSyms`
@@ -1053,7 +1055,11 @@ proc writeType(w: var Writer; dest: var IcBuilder; typ: PType) =
     # `pointer` type whose id had drifted away).
     typ.state = Sealed
     if restoresWrittenState(w.infos.config): w.writtenTypes.add typ
-    if isCanonType(w, typ): w.emittedCanonTypes[nifTypeName(w, typ)] = typ.itemId.item
+    if isCanonType(w, typ):
+      let name = nifTypeName(w, typ)
+      w.emittedCanonTypes[name] = typ.itemId.item
+      if not w.lowering and typ.kind in CanonLitCopyKinds:
+        w.literalTypes.incl name
     writeTypeDef(w, dest, typ)
   else:
     dest.addSymUse pool.syms.getOrIncl(nifTypeName(w, typ)), NoLineInfo
@@ -1098,7 +1104,8 @@ proc writeSymDef(w: var Writer; dest: var IcBuilder; sym: PSym) =
   let savedReclist = w.inTypeReclist
   if sym.kindImpl != skField: w.inTypeReclist = 0
   dest.addParLe sdefTag, nifLineInfoWithComment(w.infos, sym.infoImpl, docOfSym(sym))
-  dest.addSymDef pool.syms.getOrIncl(w.toNifSymName(sym)), NoLineInfo
+  let wireName = w.toNifSymName(sym)
+  dest.addSymDef pool.syms.getOrIncl(wireName), NoLineInfo
   # The index visibility marker is still used by tooling and interface
   # fingerprints. Membership and lookup order are serialized separately in
   # the authoritative interface records, so fields and pure-enum members must
@@ -1114,6 +1121,15 @@ proc writeSymDef(w: var Writer; dest: var IcBuilder; sym: PSym) =
     dest.addIdent "x"
   else:
     dest.addDotToken
+    if not w.lowering and w.inProc == 0 and sym.kindImpl in {skProc, skFunc} and
+        sym.ownerFieldImpl != nil and sym.ownerFieldImpl.kindImpl == skModule and
+        sym.magicImpl == mNone and sym.instantiatedFromImpl == nil and
+        {sfCompileTime, sfFromGeneric, sfCompilerProc, sfExportc, sfImportc,
+         sfGeneratedOp, sfForward} * sym.flagsImpl == {}:
+      let ast = sym.astImpl
+      if ast != nil and ast.kind in {nkProcDef, nkFuncDef} and ast.len > bodyPos and
+          ast[genericParamsPos].kind == nkEmpty and ast[patternPos].kind == nkEmpty:
+        w.privateBodies.incl wireName
   # field `disamb` made part of the name, so do not store it here
   dest.buildTree sym.kindImpl.toNifTag:
     case sym.kindImpl
@@ -1819,7 +1835,7 @@ proc writeOp(w: var Writer; content: var IcBuilder; op: LogEntry) =
 #
 # Port of Nimony's `processForChecksum` (dist/nimony/src/lib/nifindexes.nim):
 # ONE checksum per module over the importer-visible surface, stored in a tiny
-# `<suffix>.iface.nif` sidecar written OnlyIfChanged. deps.nim points the
+# `<suffix>.iface.bif` sidecar written OnlyIfChanged. deps.nim points the
 # dependents' `nim_m` build edges at the sidecar instead of the bulky semmed
 # NIF, so nifmake's mtime pruning stops the m-step cascade at the first
 # module whose interface did not change.
@@ -1832,12 +1848,8 @@ proc writeOp(w: var Writer; content: var IcBuilder; op: LogEntry) =
 #   EVERY routine kind (plain procs, templates, macros, iterators, generics,
 #   `inline` procs alike) only the SIGNATURE — the body is skipped. A routine
 #   body is invisible to a dependent's SEM unless the dependent expands /
-#   instantiates / VM-runs it, and each of those records a NeedsImpl (strong)
-#   edge gating the dependent on this module's IMPL cookie instead (see
-#   `cookieSd`). This keeps the iface cookie body-insensitive, so a body edit
-#   re-sems only the modules that actually consumed that body — not every
-#   importer (the old model folded inline-semantics bodies into the iface
-#   cookie, re-semming all importers on any such body edit).
+#   instantiates / VM-runs it. Such reads select a stronger fingerprint for
+#   the consuming module without invalidating all importers.
 # - nothing else: private defs and top-level init code are invisible to
 #   importers' sem (their effects on dependents' CODEGEN — and the codegen
 #   effect of inline iterator/proc body edits — are covered by the nifc
@@ -1859,10 +1871,10 @@ proc writeOp(w: var Writer; content: var IcBuilder; op: LogEntry) =
 # replay). Chaining also guarantees a fired rule refreshes its sidecar mtime,
 # which nifmake's max-output `needsRebuild` needs to not re-fire forever.
 #
-# The IMPL cookie (`<suffix>.impl.nif`) complements it: a line-info-free hash
-# of the module's ENTIRE content with the iface cookie mixed in. Dependents
-# that consumed this module's bodies at compile time (recorded in the
-# `.edges.nif` sidecar; see `ModuleGraph.icImplDeps`) are gated on it instead.
+# Both stronger fingerprints include the interface cookie. `.shape.bif`
+# omits eligible private runtime expressions for template and type readers.
+# `.impl.bif` covers the entire implementation. `.edges.bif` records which
+# dependencies require each fingerprint for the next build.
 
 type
   CookieCtx = object
@@ -2021,10 +2033,9 @@ proc cookieSd(s: var Sha1State; c: var CookieCtx; flat: seq[CookieTok]; start: i
   if kind in routineKinds:
     # Routines contribute their SIGNATURE only to the iface cookie. A routine
     # body is invisible to a dependent's SEM unless the dependent expands,
-    # instantiates, or VM-runs it — and each of those records a NeedsImpl
-    # (strong) edge that gates the dependent on this module's IMPL cookie
-    # instead (templates -> semTemplateExpr, generics -> generateInstance,
-    # macros/compile-time procs -> the VM's genProc, getImpl -> opcGetImpl).
+    # instantiates, or VM-runs it. Template expansion records a structural
+    # read. Generic routine instantiation, VM calls and getImpl record full
+    # implementation reads.
     # Inline iterators and `inline`-callconv procs are inlined at codegen; the
     # nifc backend's transitive NIF-mtime invalidation re-codegens their users.
     # So no routine body needs to live in the iface cookie.
@@ -2151,50 +2162,102 @@ proc writeIfaceCookie(config: ConfigRef; thisModule: int32; flat: seq[CookieTok]
   result = $SecureHash(s.finalize())
   writeCookieFile(config, selfSuffix, "iface", result, ".iface.bif")
 
-proc writeImplCookie(config: ConfigRef; thisModule: int32; flat: seq[CookieTok];
-                     ifaceHex: string) =
-  ## The implementation cookie: a line-info-free hash of the module's ENTIRE
-  ## serialized content (private defs and routine bodies included), with the
-  ## module's own iface cookie mixed in so impl sensitivity is a strict
-  ## superset of iface sensitivity (incl. the chained dep ifaces — a NeedsImpl
-  ## edge REPLACES the iface edge, it must not lose its triggers). Dependents
-  ## that consumed this module's bodies at compile time are gated on this file
-  ## instead of the iface cookie. Comment-only edits move neither cookie.
-  ## No id normalization here: a counter shift implies some real content
-  ## change elsewhere in the module, which flips the hash anyway — and any
-  ## body change is exactly what NeedsImpl dependents must see.
-  let selfSuffix = modname(thisModule, config)
-  var s = newSha1State()
-  for t in flat:
-    if t.kind in {ckSym, ckSymDef}:
-      s.update(if t.kind == ckSymDef: " :" else: " ")
-      s.update t.name
-    else:
-      updateAtom s, t
-  s.update "|iface:"
-  s.update ifaceHex
-  writeCookieFile(config, selfSuffix, "impl", $SecureHash(s.finalize()), ".impl.bif")
+proc updateImplToken(s: var Sha1State; t: CookieTok) =
+  if t.kind in {ckSym, ckSymDef}:
+    s.update(if t.kind == ckSymDef: " :" else: " ")
+    s.update t.name
+  else:
+    updateAtom s, t
 
-proc writeEdgesFile(config: ConfigRef; thisModule: int32; implDeps: seq[int]) =
-  ## Records which modules' bodies this compilation consumed at compile time
-  ## (`ModuleGraph.icImplDeps`): the NeedsImpl edge set. deps.nim reads this
-  ## sidecar when regenerating the build file and gates this module on those
-  ## dependencies' IMPL cookies instead of their iface cookies.
+proc literalDigests(flat: seq[CookieTok]; names: HashSet[string]): Table[uint32, string] =
+  ## A literal copy is defined inline on first use. Editing one private
+  ## expression can move that definition into a public body, replacing a bare
+  ## reference there. Represent both by the same full definition digest. If
+  ## another declaration is embedded, keep the original tokens instead.
+  result = initTable[uint32, string]()
+  if names.len == 0: return
+  for i, t in flat:
+    if t.kind == ckParLe and t.tag == typeDefTagName and
+        flat[i+1].kind == ckSymDef and flat[i+1].name in names:
+      var state = newSha1State()
+      block digest:
+        for j in i..<nextTree(flat, i):
+          if j > i+1 and flat[j].kind == ckSymDef: break digest
+          updateImplToken(state, flat[j])
+        result[flat[i+1].sym] = $SecureHash(state.finalize())
+
+proc writeImplCookies(config: ConfigRef; thisModule: int32; flat: seq[CookieTok];
+                      ifaceHex: string; w: Writer) =
+  ## Structural readers still observe every declaration, offer, binding ID and
+  ## template body, but do not consume expressions inside a private routine.
+  ## Keep nested type and symbol definitions even there: the first reference in
+  ## a body can be the only place an exported or offered type was serialized.
+  let selfSuffix = modname(thisModule, config)
+  var impl = newSha1State()
+  var shape = newSha1State()
+  let literals = literalDigests(flat, w.literalTypes)
+  var bodyStart, bodyEnd, keepUntil, literalEnd = 0
+  for i, t in flat:
+    updateImplToken(impl, t)
+    if i < literalEnd: continue
+    if t.kind == ckParLe and t.tag == typeDefTagName and
+        flat[i+1].kind == ckSymDef and flat[i+1].sym in literals:
+      literalEnd = nextTree(flat, i)
+    if i >= bodyEnd and t.kind == ckParLe and t.tag == symDefTagName and
+        flat[i+1].kind == ckSymDef and flat[i+1].name in w.privateBodies:
+      # The routine AST is field 9 of writeSymDef (see cookieSd). Its first
+      # two slots are the node flags and type, followed by the ordinary sons.
+      var pos = i+3
+      for _ in 0..<9: pos = nextTree(flat, pos)
+      if flat[pos].kind == ckParLe and flat[pos].tag in ["proc", "func"]:
+        inc pos
+        for _ in 0..<(2 + bodyPos): pos = nextTree(flat, pos)
+        bodyStart = pos
+        bodyEnd = nextTree(flat, pos)
+    if i >= bodyStart and i < bodyEnd:
+      if i >= literalEnd and i >= keepUntil and t.kind == ckParLe and
+          t.tag in [symDefTagName, typeDefTagName]:
+        keepUntil = nextTree(flat, i)
+      if i >= keepUntil: continue
+    if i < literalEnd:
+      shape.update " literal:" & literals[flat[i+1].sym]
+    elif t.kind == ckSym and t.sym in literals:
+      shape.update " literal:" & literals[t.sym]
+    else:
+      updateImplToken(shape, t)
+  # Both stronger fingerprints replace the consumer's interface input.
+  template finish(state, tag, ext: untyped) =
+    state.update "|iface:"
+    state.update ifaceHex
+    writeCookieFile(config, selfSuffix, tag, $SecureHash(state.finalize()), ext)
+  finish(impl, "impl", ".impl.bif")
+  finish(shape, "shape", ".shape.bif")
+
+proc writeEdgesFile(config: ConfigRef; thisModule: int32;
+                    implDeps: seq[tuple[id: int, shapeOnly: bool]]) =
+  ## Full readers are bare suffixes. The `shape` group records the remaining
+  ## structural readers for the next regeneration of the scheduler graph.
   let selfSuffix = modname(thisModule, config)
   let groupSuffixes = icGroupSuffixes(config)
-  var suffixes: seq[string] = @[]
-  for id in implDeps:
+  var suffixes, shapes: seq[string] = @[]
+  for (id, shapeOnly) in implDeps:
     if id == thisModule.int: continue
     let suffix = cachedModuleSuffix(config, FileIndex id)
     if suffix.len == 0 or suffix == selfSuffix or suffix in groupSuffixes:
       continue
-    if suffix notin suffixes: suffixes.add suffix
+    if shapeOnly:
+      if suffix notin shapes: shapes.add suffix
+    elif suffix notin suffixes: suffixes.add suffix
   sort suffixes
-  # Native nifcore writer (Stage 2): `(edges "suffix" ...)`, byte-identical.
-  var b = newIcBuilder(4 + 2*suffixes.len)
+  sort shapes
+  var b = newIcBuilder(6 + 2*(suffixes.len + shapes.len))
   b.openTag "edges"
   for suffix in suffixes:
     b.addStrLit suffix
+  if shapes.len > 0:
+    b.openTag "shape"
+    for suffix in shapes: b.addStrLit suffix
+    b.closeTag()
   b.closeTag()
   let path = toGeneratedFile(config, AbsoluteFile(selfSuffix), ".edges.bif").string
   # Deliberately ALWAYS written (unlike every other output of the nim_m rule):
@@ -2237,7 +2300,7 @@ proc writeInterface(w: var Writer; dest: var IcBuilder; syms: openArray[PSym];
 proc writeNifModule*(config: ConfigRef; thisModule: int32; n: PNode;
                      opsLog: seq[LogEntry];
                      replayActions: seq[PNode] = @[];
-                     implDeps: seq[int] = @[];
+                     implDeps: seq[tuple[id: int, shapeOnly: bool]] = @[];
                      genericOffers: seq[tuple[generic, inst: PSym;
                                               concreteTypes: seq[PType];
                                               genericParamsCount: int]] = @[];
@@ -2448,7 +2511,7 @@ proc writeNifModule*(config: ConfigRef; thisModule: int32; n: PNode;
   if not isDefined(config, "icNoIfaceGate"):
     var flat = flattenForCookie(dest)
     let ifaceHex = writeIfaceCookie(config, thisModule, flat)
-    writeImplCookie(config, thisModule, flat, ifaceHex)
+    writeImplCookies(config, thisModule, flat, ifaceHex, w)
     writeEdgesFile(config, thisModule, implDeps)
 
 # --------------------------- Loader (lazy!) -----------------------------------------------
