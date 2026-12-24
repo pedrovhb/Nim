@@ -1093,7 +1093,7 @@ proc parseIdentColonEquals(p: var Parser, flags: DeclaredIdentFlags): PNode =
     optInd(p, result)
     result.add(parseTypeDesc(p, fullExpr = true))
   else:
-    result.add(newNodeP(nkEmpty, p))
+    result.add(p.emptyNode)
     if p.tok.tokType != tkEquals and withBothOptional notin flags:
       parMessage(p, "':' or '=' expected, but got '$1'", p.tok)
   if p.tok.tokType == tkEquals:
@@ -1101,7 +1101,7 @@ proc parseIdentColonEquals(p: var Parser, flags: DeclaredIdentFlags): PNode =
     optInd(p, result)
     result.add(parseExpr(p))
   else:
-    result.add(newNodeP(nkEmpty, p))
+    result.add(p.emptyNode)
   setEndInfo()
 
 proc parseTuple(p: var Parser, indentAllowed = false): PNode =
