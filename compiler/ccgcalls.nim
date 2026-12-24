@@ -154,6 +154,8 @@ proc fixupCall(p: BProc, le, ri: PNode, d: var TLoc,
         result.finishCallBuilder(call)
         p.s(cpsStmts).addStmt():
           p.s(cpsStmts).add(extract(result))
+        flushStrSyncs(p, mark)
+        if canRaise: raiseExit(p)
       else:
         var tmp: TLoc = getResultTemp(p, ri, typ.returnType)
         let ratmp = addrLoc(p.config, tmp)
@@ -162,9 +164,9 @@ proc fixupCall(p: BProc, le, ri: PNode, d: var TLoc,
         result.finishCallBuilder(call)
         p.s(cpsStmts).addStmt():
           p.s(cpsStmts).add(extract(result))
+        flushStrSyncs(p, mark)
+        if canRaise: raiseExit(p)
         genAssignment(p, d, tmp, {}) # no need for deep copying
-      flushStrSyncs(p, mark)
-      if canRaise: raiseExit(p)
     else:
       result.finishCallBuilder(call)
       if p.module.compileToCpp:
