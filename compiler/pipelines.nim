@@ -30,9 +30,13 @@ var
 proc setPipeLinePass*(graph: ModuleGraph; pass: PipelinePass) =
   graph.pipelinePass = pass
 
-proc canCheckRoutineDestructors(s: PSym): bool =
+proc canQueueRoutine(s: PSym; visited: IntSet): bool =
   if s == nil or s.kind notin {skProc, skFunc, skMethod, skConverter, skIterator}:
     return false
+  # containsGenericType walks the whole signature, including object fields.
+  # Only enqueued routines are visited. An ineligible reference must leave
+  # the definition eligible for a later visit.
+  if s.id in visited: return false
   if s.kind == skIterator and isInlineIterator(s.typ):
     return false
   if s.magic != mNone:
@@ -51,16 +55,17 @@ proc collectCheckRoutines(graph: ModuleGraph; n: PNode; visited: var IntSet;
   case n.kind
   of nkSym:
     let s = n.sym
-    if canCheckRoutineDestructors(s):
+    if canQueueRoutine(s, visited):
       let m = s.getModule
       if m != nil and (sfFromGeneric in s.flags or
           graph.config.belongsToProjectPackage(m) or sfMainModule in m.flags):
-        if not visited.containsOrIncl(s.id):
-          queue.add s
+        visited.incl s.id
+        queue.add s
   of nkProcDef, nkFuncDef, nkMethodDef, nkConverterDef, nkIteratorDef, nkLambda, nkDo:
     if n.len > namePos and n[namePos].kind == nkSym:
       let s = n[namePos].sym
-      if canCheckRoutineDestructors(s) and not visited.containsOrIncl(s.id):
+      if canQueueRoutine(s, visited):
+        visited.incl s.id
         queue.add s
   of {nkNone..nkNilLit} - {nkSym}, nkTypeOfExpr, nkTypeSection,
       nkTemplateDef, nkMacroDef, nkImportStmt, nkExportStmt,
