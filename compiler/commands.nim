@@ -485,6 +485,7 @@ proc parseCommand*(command: string): Command =
   of "objc", "compiletooc": cmdCompileToOC
   of "js", "compiletojs": cmdCompileToJS
   of "nif": cmdCompileToNif
+  of "cranelift", "clif", "compiletocranelift": cmdCompileToCranelift
   of "r": cmdCrun
   of "m": cmdM
   of "run": cmdTcc
@@ -524,6 +525,7 @@ proc setCmd*(conf: ConfigRef, cmd: Command) =
   of cmdCompileToOC: conf.backend = backendObjc
   of cmdCompileToJS: conf.backend = backendJs
   of cmdCompileToNif: conf.backend = backendNif
+  of cmdCompileToCranelift: conf.backend = backendCranelift
   of cmdNifC:
     conf.backend = backendC  # NIF to C compilation
   of cmdM:
@@ -751,7 +753,10 @@ proc processSwitch*(switch, arg: string, pass: TCmdLinePass, info: TLineInfo;
   of "docroot":
     conf.docRoot = if arg.len == 0: docRootDefault else: arg
   of "backend", "b":
-    let backend = parseEnum(arg.normalize, TBackend.default)
+    let normBackend = arg.normalize
+    let backend =
+      if normBackend == "clif": backendCranelift
+      else: parseEnum(normBackend, TBackend.default)
     if backend == TBackend.default: localError(conf, info, "invalid backend: '$1'" % arg)
     if backend == backendJs: # bug #21209
       conf.globalOptions.excl {optThreadAnalysis, optThreads}
@@ -1377,6 +1382,24 @@ proc processSwitch*(switch, arg: string, pass: TCmdLinePass, info: TLineInfo;
     handleStdinInput(conf)
   of "nilseqs", "nilchecks", "symbol", "taintmode", "cs", "deadcodeelim": warningOptionNoop(switch)
   of "nimmainprefix": conf.nimMainPrefix = arg
+  of "clifmode":
+    case arg.normalize
+    of "aot": conf.clifMode = "aot"
+    of "jit": conf.clifMode = "jit"
+    else: localError(conf, info, "'--clifMode' expects 'aot' or 'jit', got: '$1'" % arg)
+  of "clifdump":
+    case arg.normalize
+    of "on", "": conf.clifDump = true
+    of "off": conf.clifDump = false
+    else: localError(conf, info, "'--clifDump' expects 'on' or 'off', got: '$1'" % arg)
+  of "clifverify":
+    case arg.normalize
+    of "on", "": conf.clifVerify = true
+    of "off": conf.clifVerify = false
+    else: localError(conf, info, "'--clifVerify' expects 'on' or 'off', got: '$1'" % arg)
+  of "clifbin":
+    expectArg(conf, switch, arg, pass, info)
+    conf.clifToolPath = arg
   else:
     if strutils.find(switch, '.') >= 0: options.setConfigVar(conf, switch, arg)
     else: invalidCmdLineOption(conf, pass, switch, info)

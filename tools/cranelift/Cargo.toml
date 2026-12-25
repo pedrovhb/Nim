@@ -1,0 +1,22 @@
+[package]
+name = "nim_cranelift"
+version = "0.1.0"
+edition = "2021"
+description = "Cranelift 0.139.1 AOT and JIT codegen engine for Nim NCLF v1 modules"
+
+[lib]
+name = "nim_cranelift"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "nimclif"
+path = "src/main.rs"
+
+[dependencies]
+cranelift-codegen = "0.139.1"
+cranelift-frontend = "0.139.1"
+cranelift-module = "0.139.1"
+cranelift-object = "0.139.1"
+cranelift-jit = "0.139.1"
+cranelift-native = "0.139.1"
+libc = "0.2"

@@ -17,7 +17,7 @@ import
   llstream, ast, lexer, syntaxes, options, msgs,
   condsyms,
   idents, extccomp,
-  cgen, nversion,
+  cgen, clifgen, nversion,
   platform, nimconf, depends,
   modules,
   modulegraphs, lineinfos, pathutils, vmprofiler
@@ -130,6 +130,30 @@ proc commandCompileToNif(graph: ModuleGraph) =
 
   setPipeLinePass(graph, NifgenPass)
   compilePipelineProject(graph)
+
+proc commandCompileToCranelift(graph: ModuleGraph) =
+  let conf = graph.config
+  if conf.target.targetOS != osLinux or conf.target.targetCPU != cpuAmd64:
+    rawMessage(conf, errGenerated,
+      "Cranelift backend currently supports Linux x86_64 only (got $1/$2); use --backend:c for other targets" %
+      [$conf.target.targetOS, $conf.target.targetCPU])
+    return
+  if conf.selectedGC notin {gcOrc, gcArc, gcAtomicArc, gcNone}:
+    rawMessage(conf, errGenerated,
+      "Cranelift backend requires --mm:orc (default), --mm:arc, --mm:atomicArc, or --mm:none (got --mm:$1); use --backend:c for other GC modes" %
+      [$conf.selectedGC])
+    return
+  if conf.exc != excGoto:
+    rawMessage(conf, errGenerated,
+      "Cranelift backend requires --exceptions:goto (default for --backend:cranelift, got --exceptions:$1)" %
+      [$conf.exc])
+    return
+  extccomp.initVars(conf)
+  setPipeLinePass(graph, ClifgenPass)
+  compilePipelineProject(graph)
+  if graph.config.errorCounter > 0:
+    return
+  finishClifProgram(graph)
 
 proc commandNifC(graph: ModuleGraph) =
   ## Generate C code from precompiled NIF files.
@@ -296,6 +320,8 @@ proc mainCommand*(graph: ModuleGraph) =
     of backendCpp:
       if conf.exc == excNone: conf.exc = excCpp
     of backendObjc, backendNif: discard
+    of backendCranelift:
+      if conf.exc == excNone: conf.exc = excGoto
     of backendJs:
       if conf.hcrOn:
         # XXX: At the moment, system.nim cannot be compiled in JS mode
@@ -336,6 +362,7 @@ proc mainCommand*(graph: ModuleGraph) =
     of backendObjc: commandCompileToC(graph)
     of backendJs: commandCompileToJS(graph)
     of backendNif: commandCompileToNif(graph)
+    of backendCranelift: commandCompileToCranelift(graph)
     of backendInvalid: raiseAssert "unreachable"
 
   template docLikeCmd(body) =

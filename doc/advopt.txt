@@ -2,6 +2,7 @@ Advanced commands:
   //compileToC, cc          compile project with C code generator
   //compileToCpp, cpp       compile project to C++ code
   //compileToOC, objc       compile project to Objective C code
+  //cranelift, clif         compile project with fast native Cranelift backend (Linux x86_64)
   //js                      compile project to Javascript
   //nif                     compile project to NIF
   //e                       run a Nimscript file
@@ -118,8 +119,13 @@ Advanced options:
                             if path == @default (the default and most useful), will use
                             best match among @pkg,@path.
                             if these are nonexistent, will use project path
-  -b, --backend:c|cpp|js|objc
+  -b, --backend:c|cpp|js|objc|cranelift|clif
                             sets backend to use with commands like `nim doc` or `nim r`
+  --clifMode:aot|jit        Cranelift output mode: native ELF64 executable (`aot`,
+                            default) or zero-linker in-memory execution (`jit`)
+  --clifVerify:on|off       run Cranelift IR verifier before codegen (default: off)
+  --clifDump:on|off         dump human-readable CLIF IR to `<nimcache>/<proj>.nclf.clif`
+  --clifBin:PATH            override path to the `nimclif` Cranelift engine binary
   --docCmd:cmd              if `cmd == skip`, skips runnableExamples
                             else, runs runnableExamples with given options, e.g.:
                             `--docCmd:"-d:foo --threads:on"`

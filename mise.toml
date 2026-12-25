@@ -10,3 +10,24 @@ exec "$bootstrap" e --hints:off --skipUserCfg --skipParentCfg --noNimblePath too
 [tasks.offline-archive]
 description = "Package the committed Nim sources and dependencies for an offline build"
 run = "bash tools/package_offline.sh"
+
+[tasks.build-cranelift]
+description = "Build tools/cranelift (nimclif + libnim_cranelift.so) and install into bin/"
+run = '''
+set -euo pipefail
+cargo build --release --manifest-path tools/cranelift/Cargo.toml
+mkdir -p bin
+cp -f tools/cranelift/target/release/nimclif bin/nimclif
+cp -f tools/cranelift/target/release/libnim_cranelift.so bin/libnim_cranelift.so
+chmod +x bin/nimclif
+echo "Installed bin/nimclif and bin/libnim_cranelift.so"
+'''
+
+[tasks.cranelift-test]
+description = "Run Cranelift Rust unit/e2e tests and the Nim differential test suite"
+run = '''
+set -euo pipefail
+cargo test --release --manifest-path tools/cranelift/Cargo.toml
+if [ -x bin/nim-local ]; then nim_bin=bin/nim-local; elif [ -x bin/nim ]; then nim_bin=bin/nim; else nim_bin=nim; fi
+python3 tests/cranelift/run_diff_suite.py --nim "$nim_bin" --verify
+'''

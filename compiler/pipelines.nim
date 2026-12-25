@@ -1,4 +1,4 @@
-import sem, cgen, modulegraphs, ast, llstream, parser, msgs,
+import sem, cgen, clifgen, modulegraphs, ast, llstream, parser, msgs,
        lineinfos, reorder, options, semdata, cgendata, modules, pathutils,
        packages, syntaxes, depends, vm, pragmas, idents, lookups, wordrecg, modulepaths,
        liftdestructors, nifgen, transf, injectdestructors, types, astalgo
@@ -118,6 +118,10 @@ proc processPipeline(graph: ModuleGraph; semNode: PNode; bModule: PPassContext):
     result = semNode
     if bModule != nil:
       genTopLevelNif(bModule, result)
+  of ClifgenPass:
+    result = semNode
+    if bModule != nil:
+      result = processClifgen(bModule, result)
   of JSgenPass:
     when not defined(leanCompiler):
       result = processJSCodeGen(bModule, semNode)
@@ -236,6 +240,8 @@ proc setupBackend(graph: ModuleGraph; module: PSym; idgen: IdGenerator): PPassCo
       nil
     of NifgenPass:
       setupNifgen(graph, module, idgen)
+    of ClifgenPass:
+      setupClifgen(graph, module, idgen)
     of NonePass:
       raiseAssert "use setPipeLinePass to set a proper PipelinePass"
 
@@ -279,6 +285,9 @@ proc finishPipelineModule(graph: ModuleGraph; module: PSym; idgen: IdGenerator;
       discard closeJson(graph, bModule, finalNode)
   of NifgenPass:
     closeNif(graph, bModule, finalNode)
+  of ClifgenPass:
+    if bModule != nil:
+      discard finalClifgen(graph, bModule, finalNode)
   of NonePass:
     raiseAssert "use setPipeLinePass to set a proper PipelinePass"
 
