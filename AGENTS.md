@@ -17,6 +17,20 @@ Pass test files or category names to the same command, for example `mise run bui
 The task runs two release stages and a smoke test, keeps logs in `build/pedro-local/`, and preserves `bin/nim`.
 See [local builds](FORK.md#local-checkout) for prerequisites and scope.
 
+## Default backend for agent development and iteration (Cranelift)
+
+On Linux x86-64, **use the native Cranelift backend (`nim clif` / `--backend:cranelift`) as the default compile-and-run workflow during agent development, prototyping, and test iteration**.
+It eliminates GCC backend bottlenecks (10x–33x faster `-d:release` codegen and 2.2x–3.5x faster cold `-d:release` builds, with optional zero-linker JIT execution) so agents spend time reasoning rather than waiting on C builds.
+
+- **One-time setup:** Run `mise run build-cranelift` to build `tools/cranelift` and install `bin/nimclif` alongside `bin/nim` / `bin/nim-local` (the Nim compiler build itself stays Rust-free).
+- **Default edit-build-test commands** (sane defaults `--mm:orc` and `--exceptions:goto` apply automatically):
+  - `nim clif -r app.nim [args]` — fast native ELF64 AOT build and run
+  - `nim clif --clifMode:jit app.nim [args]` — zero-linker in-memory JIT execution
+  - `nim r -b:clif app.nim [args]` — compile into `$nimcache` and run
+  - `nim clif -d:release -r app.nim` — optimized native iteration without GCC `-O3` compile delays
+- **When to switch to `nim c`:** Use `nim c` for final pre-push/CI verification, release shipping, Testament runs, non-Linux/ARM64/WASI targets, `--mm:refc`, closure iterators, inline `asm`, or arbitrary `{.emit.}` blocks.
+- See [`tools/cranelift/README.md`](tools/cranelift/README.md) and [`pedro_notes/rfc_cranelift_backend.md`](pedro_notes/rfc_cranelift_backend.md) for flags, benchmarks, and known v1 limits.
+
 Keep one defect fix per commit. Include the implementation, focused regression,
 and a document under `pedro_notes/defects/` in that commit. Record the symptom,
 reproducer, expected and observed behavior, cause, change, validation, and limits.

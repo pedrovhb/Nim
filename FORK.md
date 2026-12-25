@@ -218,6 +218,33 @@ lists the stage hashes and the category and focused test results.
 
 ### Faster local iteration
 
+#### Native Cranelift backend (recommended default for agent development on Linux x86-64)
+
+For rapid agent-driven development, prototyping, and test iteration on Linux x86-64, **use the native Cranelift backend (`nim clif` / `--backend:cranelift`) as your default compile-and-run workflow** instead of waiting on GCC.
+It lowers Nim's transformed ORC/goto-exceptions AST directly to compact `NCLF` v1 binary IR (`compiler/clifir.nim`, `compiler/clifabi.nim`, `compiler/clifgen.nim`) and compiles via the companion Rust engine `tools/cranelift/` (`nimclif`, Cranelift `0.139.1`) into either a native ELF64 binary (`--clifMode:aot`, default) or zero-linker in-memory JIT execution (`--clifMode:jit`).
+Because `nimclif` is a separate runtime companion binary, `mise run build`, `koch boot`, and Linux release CI builds remain completely Rust-free.
+
+Build the companion binary once (installs `bin/nimclif` beside `bin/nim` / `bin/nim-local`):
+
+```sh
+mise run build-cranelift
+```
+
+Then iterate with zero boilerplate flags (`--mm:orc`, `--exceptions:goto`, and `--clifMode:aot` apply automatically; `-d:release` / `--opt:speed` automatically enables Cranelift `--opt`):
+
+```sh
+bin/nim-local clif -r app.nim arg1 arg2          # Fast native ELF64 AOT build & run
+bin/nim-local clif --clifMode:jit app.nim arg1   # Zero-linker in-memory JIT execution
+bin/nim-local r -b:clif app.nim arg1             # Compile in $nimcache & run
+bin/nim-local clif -d:release -r app.nim         # Fast optimized iteration
+```
+
+Measured on `x86_64` Linux (GCC 12.2.0, `-d:release` compiler, median of 5 runs): `nimclif` codegen is **10.1x–32.7x faster** than GCC under `-d:release` (and **4.6x–13.3x faster** in debug), cutting full cold `-d:release` builds by **2.24x–3.45x** (e.g., `large_app` drops from 4,046 ms to 1,804 ms AOT / 1,706 ms JIT; `hello` drops from 2,710 ms to 785 ms AOT) while running `large_app` in **4.7 ms** vs **5.8 ms** (`nim c` debug) and **3.8 ms** (`nim c` `-d:release`).
+Switch back to `nim c` for final pre-push/CI verification, release shipping, non-Linux/ARM64/WASI targets, `--mm:refc`, closure iterators, inline `asm`, or arbitrary `{.emit.}` C blocks.
+See [`tools/cranelift/README.md`](tools/cranelift/README.md) for full usage and [`pedro_notes/rfc_cranelift_backend.md`](pedro_notes/rfc_cranelift_backend.md) for architecture, wire format, differential verification, and benchmark charts.
+
+#### Other C-backend iteration helpers
+
 Ordinary parallel C builds launch large translation units first, including when replaying a JSON manifest.
 Serial and link order are unchanged.
 `nim check` avoids revisiting signatures already queued for destructor analysis.
@@ -468,6 +495,16 @@ rebuild (`bin/nim-local`) and focused regressions across `tnimrepl.nim`
 (`--mm:orc`, `--mm:orc -d:nimNoVmProcesses`, and `--mm:refc`),
 `tvm_step_limit.nim`, `tvmmem_wasm32_and_limits.nim`, `twasi_target.nim`, and
 `tcompilerapi.nim`.
+
+Native Cranelift backend support (`nim clif` / `--backend:cranelift` for Linux
+x86-64, `--mm:orc`, `--exceptions:goto`, AOT ELF64 and zero-linker JIT) was
+implemented across `compiler/{clifir,clifabi,clifgen}.nim`, `tools/cranelift/`
+(Cranelift `0.139.1`), and `tests/cranelift/`. Verified via a `-d:release --mm:orc`
+compiler rebuild (`bin/nim-clif`), `cargo test --release` (**12/12** Rust engine
+tests, 0 warnings), and a 16-worker differential sweep against `nim c` across 79
+configurations (**24/24** core debug + `-d:release` AOT/JIT with `--clifVerify:on`,
+**47/52** runnable upstream Nim tests, **71/76** overall, 0 IR verifier errors,
+100% AOT/JIT parity, and 24/24 core C-backend controls passing).
 
 ## Runtime lab
 
