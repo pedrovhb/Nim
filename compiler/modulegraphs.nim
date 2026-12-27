@@ -51,7 +51,6 @@ type
     JSgenPass
     CgenPass
     NifgenPass
-    ClifgenPass
     EvalPass
     InterpreterPass
     GenDependPass

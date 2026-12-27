@@ -205,7 +205,6 @@ type
     backendJs = "js"
     backendObjc = "objc"
     backendNif = "nif"
-    backendCranelift = "cranelift"
     # backendNimscript = "nimscript" # this could actually work
     # backendLlvm = "llvm" # probably not well supported; was cmdCompileToLLVM
 
@@ -238,7 +237,6 @@ type
     cmdJsonscript # compile a .json build file
     # old unused: cmdInterpret, cmdDef: def feature (find definition for IDEs)
     cmdCompileToNif
-    cmdCompileToCranelift
     cmdNifC  # generate C code from NIF files
     cmdIc  # generate .build.nif for nifmake
     cmdIcConfig # `nim ic`'s precompiled-config producer (writes config snapshots)
@@ -246,7 +244,7 @@ type
 
 const
   cmdBackends* = {cmdCompileToC, cmdCompileToCpp, cmdCompileToOC,
-                  cmdCompileToJS, cmdCrun, cmdCompileToNif, cmdCompileToCranelift}
+                  cmdCompileToJS, cmdCrun, cmdCompileToNif}
   cmdDocLike* = {cmdDoc0, cmdDoc, cmdDoc2tex, cmdJsondoc0, cmdJsondoc,
                  cmdCtags, cmdBuildindex}
 
@@ -689,10 +687,6 @@ type
 
     currentConfigDir*: string # used for passPP only; absolute dir
     clientProcessId*: int
-    clifMode*: string # "aot" (default) or "jit"
-    clifDump*: bool
-    clifVerify*: bool
-    clifToolPath*: string
 
 
 
@@ -873,8 +867,7 @@ proc newConfigRef*(): ConfigRef =
     maxCallDepthVM: 2_000,
     vmProfileData: newProfileData(),
     spellSuggestMax: spellSuggestSecretSauce,
-    currentConfigDir: "",
-    clifMode: "aot"
+    currentConfigDir: ""
   )
   initConfigRefCommon(result)
   setTargetFromSystem(result.target)
