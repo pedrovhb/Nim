@@ -292,7 +292,7 @@ when defined(posix) and not defined(nimscript):
   from std/posix import Stat, S_ISDIR, fstat
 
 const SupportIoctlInheritCtl = (defined(linux) or defined(bsd)) and
-                              not defined(nimscript)
+                              not defined(nimscript) and not defined(ftlc)
 when SupportIoctlInheritCtl:
   var
     FIOCLEX {.importc, header: "<sys/ioctl.h>".}: cint

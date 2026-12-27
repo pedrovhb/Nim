@@ -121,7 +121,7 @@ proc hiXorLo(a, b: uint64): uint64 {.inline.} =
   else:
     when Hash.sizeof < 8:
       result = hiXorLoFallback64(a, b)
-    elif defined(gcc) or defined(llvm_gcc) or defined(clang):
+    elif defined(gcc) or defined(llvm_gcc) or defined(clang) or defined(ftlc):
       result = uint64(0)
       {.emit: """__uint128_t r = `a`; r *= `b`; `result` = (r >> 64) ^ r;""".}
     elif defined(windows) and defined(amd64) and not defined(tcc):

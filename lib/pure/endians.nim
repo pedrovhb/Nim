@@ -17,7 +17,7 @@
 ##
 ## Unstable API.
 
-when defined(gcc) or defined(llvm_gcc) or defined(clang):
+when defined(gcc) or defined(llvm_gcc) or defined(clang) or defined(ftlc):
   const useBuiltinSwap = true
   proc builtin_bswap16(a: uint16): uint16 {.
       importc: "__builtin_bswap16", nodecl, noSideEffect.}

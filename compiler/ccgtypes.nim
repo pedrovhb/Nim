@@ -682,7 +682,7 @@ proc genMemberProcParams(m: BModule; prc: PSym, superCall, rettype, name, params
 
 proc genProcParams(m: BModule; t: PType, rettype: var Rope, params: var Builder,
                    check: var IntSet, declareEnvironment=true;
-                   weakDep=false;) =
+                   weakDep=false; emitParamNames=true) =
   if t.returnType == nil or isInvalidReturnType(m.config, t):
     rettype = CVoid
   else:
@@ -725,7 +725,13 @@ proc genProcParams(m: BModule; t: PType, rettype: var Rope, params: var Builder,
         typ = (getTypeDescWeak(m, param.typ, check, descKind))
       else:
         typ = (getTypeDescAux(m, param.typ, check, descKind))
-      params.addParam(paramBuilder, param, typ = typ)
+      if emitParamNames or sfCodegenDecl in param.flags:
+        params.addParam(paramBuilder, param, typ = typ)
+      else:
+        var unnamedTyp = typ
+        if sfNoalias in param.flags:
+          unnamedTyp.add(" NIM_NOALIAS")
+        params.addUnnamedParam(paramBuilder, unnamedTyp)
       # declare the len field for open arrays:
       var arr = param.typ.skipTypes({tyGenericInst})
       if arr.kind in {tyVar, tyLent, tySink}: arr = arr.elementType
@@ -734,7 +740,10 @@ proc genProcParams(m: BModule; t: PType, rettype: var Rope, params: var Builder,
         # this fixes the 'sort' bug:
         if param.typ.kind in {tyVar, tyLent}: param.locImpl.storage = OnUnknown
         # need to pass hidden parameter:
-        params.addParam(paramBuilder, name = param.locImpl.snippet & "Len_" & $j, typ = NimInt)
+        if emitParamNames:
+          params.addParam(paramBuilder, name = param.locImpl.snippet & "Len_" & $j, typ = NimInt)
+        else:
+          params.addUnnamedParam(paramBuilder, NimInt)
         inc(j)
         arr = arr.elementType.skipTypes({tySink})
     if t.returnType != nil and isInvalidReturnType(m.config, t):
@@ -953,7 +962,7 @@ proc getOpenArrayDesc(m: BModule; t: PType, check: var IntSet; kind: TypeDescKin
       m.typeCache[sig] = result
       let elemType = getTypeDescWeak(m, t.elementType, check, kind)
       m.s[cfsTypes].addTypedef(name = result):
-        m.s[cfsTypes].addSimpleStruct(m, name = "", baseType = ""):
+        m.s[cfsTypes].addSimpleStruct(m, name = result, baseType = "", isTypedef = true):
           m.s[cfsTypes].addField(name = "Field0", typ = ptrType(elemType))
           m.s[cfsTypes].addField(name = "Field1", typ = NimInt)
 
@@ -1110,14 +1119,14 @@ proc getTypeDescAux(m: BModule; origTyp: PType, check: var IntSet; kind: TypeDes
     m.typeCache[sig] = result
     var rettype: Snippet = ""
     var desc = newBuilder("")
-    genProcParams(m, t, rettype, desc, check, true, true)
+    genProcParams(m, t, rettype, desc, check, true, true, emitParamNames = false)
     let params = extract(desc)
     if not isImportedType(t):
       if t.callConv != ccClosure: # procedure vars may need a closure!
         m.s[cfsTypes].addProcTypedef(callConv = t.callConv, name = result, rettype = rettype, params = params)
       else:
         m.s[cfsTypes].addTypedef(name = result):
-          m.s[cfsTypes].addSimpleStruct(m, name = "", baseType = ""):
+          m.s[cfsTypes].addSimpleStruct(m, name = result, baseType = "", isTypedef = true):
             m.s[cfsTypes].addProcField(name = "ClP_0", callConv = ccNimCall, rettype = rettype, params = params)
             m.s[cfsTypes].addField(name = "ClE_0", typ = CPointer)
   of tySequence:
@@ -1229,14 +1238,14 @@ proc getClosureType(m: BModule; t: PType, kind: TClosureTypeKind): Rope =
   result = getTempName(m)
   var rettype: Snippet = ""
   var desc = newBuilder("")
-  genProcParams(m, t, rettype, desc, check, declareEnvironment=kind != clHalf)
+  genProcParams(m, t, rettype, desc, check, declareEnvironment=kind != clHalf, emitParamNames = false)
   let params = extract(desc)
   if not isImportedType(t):
     if t.callConv != ccClosure or kind != clFull:
       m.s[cfsTypes].addProcTypedef(callConv = t.callConv, name = result, rettype = rettype, params = params)
     else:
       m.s[cfsTypes].addTypedef(name = result):
-        m.s[cfsTypes].addSimpleStruct(m, name = "", baseType = ""):
+        m.s[cfsTypes].addSimpleStruct(m, name = result, baseType = "", isTypedef = true):
           m.s[cfsTypes].addProcField(name = "ClP_0", callConv = ccNimCall, rettype = rettype, params = params)
           m.s[cfsTypes].addField(name = "ClE_0", typ = CPointer)
 

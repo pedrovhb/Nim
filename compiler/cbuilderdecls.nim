@@ -245,10 +245,11 @@ proc structOrUnion(t: PType): Snippet =
   if tfUnion in t.flags: "union"
   else: "struct"
 
-proc startSimpleStruct(obj: var Builder; m: BModule; name: string; baseType: Snippet): StructBuilderInfo =
-  result = StructBuilderInfo(baseKind: bcNone, named: name.len != 0)
+proc startSimpleStruct(obj: var Builder; m: BModule; name: string; baseType: Snippet;
+                       isTypedef = false): StructBuilderInfo =
+  result = StructBuilderInfo(baseKind: bcNone, named: name.len != 0 and not isTypedef)
   obj.add("struct")
-  if result.named:
+  if name.len != 0:
     obj.add(" ")
     obj.add(name)
   if baseType.len != 0:
@@ -273,12 +274,18 @@ proc finishSimpleStruct(obj: var Builder; m: BModule; info: StructBuilderInfo) =
   else:
     obj.addDedent("}")
 
+template addSimpleStruct(obj: var Builder; m: BModule; name: string; baseType: Snippet;
+                         isTypedef: bool; body: typed) =
+  ## builds a struct type not based on a Nim type with fields according to `body`;
+  ## when `isTypedef` is true, emits a named struct tag without a trailing `;`.
+  let info = startSimpleStruct(obj, m, name, baseType, isTypedef)
+  body
+  finishSimpleStruct(obj, m, info)
+
 template addSimpleStruct(obj: var Builder; m: BModule; name: string; baseType: Snippet; body: typed) =
   ## builds a struct type not based on a Nim type with fields according to `body`,
   ## `name` can be empty to build as a type expression and not a statement
-  let info = startSimpleStruct(obj, m, name, baseType)
-  body
-  finishSimpleStruct(obj, m, info)
+  addSimpleStruct(obj, m, name, baseType, isTypedef = false, body)
 
 proc startStruct(obj: var Builder; m: BModule; t: PType; name: string; baseType: Snippet): StructBuilderInfo =
   result = StructBuilderInfo(baseKind: bcNone, named: name.len != 0)
@@ -554,6 +561,11 @@ proc addProcHeader(builder: var Builder, m: BModule, prc: PSym, name: string, pa
       builder.add(" __attribute__((naked))")
     if noreturn and hasAttribute in extccomp.CC[m.config.cCompiler].props:
       builder.add(" __attribute__((noreturn))")
+    if m.config.cCompiler == ccFtlc and m.config.target.targetOS == osWasi and
+        lfExportLib in prc.loc.flags and isHeaderFile notin m.flags:
+      builder.add(" __attribute__((export_name(")
+      builder.add(makeCString(stripCnifMarks(name)))
+      builder.add(")))")
 
 proc finishProcHeaderAsProto(builder: var Builder) =
   builder.addLineEnd(";")

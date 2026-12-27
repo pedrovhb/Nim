@@ -2547,7 +2547,13 @@ proc genNimMainProc(m: BModule, preMainCode: Snippet) =
        optGenDynLib in m.config.globalOptions or
        optGenStaticLib in m.config.globalOptions or
        m.config.isDefined("wasiReactor")))
-  m.s[cfsProcs].addProcHeader(ccCDecl, m.config.nimMainPrefix & "NimMain", CVoid, cProcParams())
+  let nimMainName = m.config.nimMainPrefix & "NimMain"
+  m.s[cfsProcs].addProcHeader(ccCDecl, nimMainName, CVoid, cProcParams())
+  if m.config.cCompiler == ccFtlc and m.config.target.targetOS == osWasi and
+      (optGenDynLib in m.config.globalOptions or isWasiReactor(m.config)):
+    m.s[cfsProcs].add(" __attribute__((export_name(")
+    m.s[cfsProcs].add(makeCString(nimMainName))
+    m.s[cfsProcs].add(")))")
   m.s[cfsProcs].finishProcHeaderWithBody():
     if idempotentInit:
       m.s[cfsProcs].addVar(kind = Global, name = "nimMainInitialized", typ = NimBool, initializer = NimFalse)

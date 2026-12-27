@@ -295,6 +295,33 @@ compiler envcc:
     cppXsupport: "",
     props: {hasGnuAsm})
 
+# FTLC C/C++ compiler (whole-program native & WASI compiler)
+compiler ftlc:
+  result = (
+    name: "ftlc",
+    objExt: "o",
+    optSpeed: " -O3 -fno-ident",
+    optSize: " -Os -fno-ident",
+    compilerExe: "ftlc",
+    cppCompiler: "ftlc",
+    compileTmpl: "-c $options $include -o $objfile $file",
+    buildGui: " -mwindows",
+    buildDll: "",
+    buildLib: "ar rcs $libfile $objfiles",
+    linkerExe: "",
+    linkTmpl: "$buildgui $builddll -o $exefile $objfiles $options",
+    includeCmd: " -I",
+    linkDirCmd: " -L",
+    linkLibCmd: " -l$1",
+    debug: " -g ",
+    pic: "",
+    asmStmtFrmt: "__asm__($1);$n",
+    structStmtFmt: "$1 $3 $2 ", # struct|union [packed] $name
+    produceAsm: "",
+    cppXsupport: "-std=c++23 -funsigned-char",
+    props: {hasSwitchRange, hasComputedGoto, hasCpp, hasGcGuard, hasGnuAsm,
+            hasAttribute, hasBuiltinUnreachable})
+
 const
   CC*: array[succ(low(TSystemCC))..high(TSystemCC), TInfoCC] = [
     gcc(),
@@ -309,7 +336,8 @@ const
     icc(),
     clangcl(),
     hipcc(),
-    nvcc()]
+    nvcc(),
+    ftlc()]
 
   hExt* = ".h"
 
@@ -596,10 +624,17 @@ proc cFileSpecificOptions(conf: ConfigRef; nimname, fullNimFile: string): string
   result = targetOptions(conf)
   addOpt(result, conf.compileOptions)
 
-  if (conf.cCompiler == ccGcc or conf.cCompiler == ccCLang) and
+  if conf.cCompiler in {ccGcc, ccCLang, ccFtlc} and
        conf.selectedGC == gcRefc:
     # bug #10625
     addOpt(result, "-fno-omit-frame-pointer")
+
+  if conf.cCompiler == ccFtlc and
+      optOptimizeSpeed notin conf.options and
+      optOptimizeSize notin conf.options:
+    # FTLC defaults to -O3 when no -O flag is passed; use -O0 for debug/default
+    # builds so iteration speed stays fast while later --passC:-O* still wins.
+    addOpt(result, "-O0")
 
   for option in conf.compileOptionsCmd:
     if strutils.find(result, option, 0) < 0:
@@ -644,15 +679,15 @@ proc vccplatform(conf: ConfigRef): string =
 
 proc getLinkOptions(conf: ConfigRef): string =
   result = targetOptions(conf)
-  if wasiReactorMode(conf) and conf.cCompiler in {ccCLang, ccGcc}:
+  if wasiReactorMode(conf) and conf.cCompiler in {ccCLang, ccGcc, ccFtlc}:
     addOpt(result, "-mexec-model=reactor")
-  if conf.target.targetOS == osWasi and conf.cCompiler in {ccCLang, ccGcc}:
-    if conf.isDefined("wasiCoreModule"):
+  if conf.target.targetOS == osWasi and conf.cCompiler in {ccCLang, ccGcc, ccFtlc}:
+    if conf.cCompiler != ccFtlc and conf.isDefined("wasiCoreModule"):
       addOpt(result, "-Wl,--skip-wit-component")
     let stackSize = conf.symbols.getOrDefault("wasiStackSize")
     if stackSize.len > 0 and stackSize != "true":
       addOpt(result, "-Wl,-z,stack-size=" & quoteShell(stackSize))
-    if conf.isDefined("wasiEmulatedGetpid"):
+    if conf.cCompiler != ccFtlc and conf.isDefined("wasiEmulatedGetpid"):
       addOpt(result, "-lwasi-emulated-getpid")
   elif conf.target.targetOS == osWasmBrowser and conf.cCompiler in {ccCLang, ccGcc}:
     addOpt(result, "-nostdlib")
@@ -720,7 +755,7 @@ proc ccHasSaneOverflow*(conf: ConfigRef): bool =
         discard parseInt(s, major)
         result = major >= 5
   else:
-    result = conf.cCompiler == ccCLang
+    result = conf.cCompiler in {ccCLang, ccFtlc}
 
 proc getLinkerExe(conf: ConfigRef; compiler: TSystemCC): string =
   result = if CC[compiler].linkerExe.len > 0: CC[compiler].linkerExe
@@ -1091,7 +1126,7 @@ proc linkViaResponseFile(conf: ConfigRef; cmd: string) =
   let linkerArgs = conf.projectName & "_" & "linkerArgs.txt"
   let args = cmd.substr(i)
   # GCC's response files don't support backslashes. Junk.
-  if conf.cCompiler == ccGcc or conf.cCompiler == ccCLang:
+  if conf.cCompiler in {ccGcc, ccCLang, ccFtlc}:
     writeFile(linkerArgs, args.replace('\\', '/'))
   else:
     writeFile(linkerArgs, args)
@@ -1166,6 +1201,65 @@ proc scheduleCompiles(conf: ConfigRef; cmds, prettyCmds: var TStringSeq;
   cmds = move sortedCmds
   prettyCmds = move sortedPretty
 
+proc canSingleShotFtlc(conf: ConfigRef): bool =
+  ## FTLC is a whole-program compiler whose `-c` mode serializes sources
+  ## and defers IR lowering/codegen to link time. When all units share
+  ## uniform flags, passing every `.c`/`.cpp` file directly in one `ftlc`
+  ## invocation avoids redundant per-file parsing and `.o` serialization.
+  if conf.cCompiler != ccFtlc or conf.toCompile.len == 0 or conf.hcrOn or
+      conf.globalOptions * {optNoLinking, optGenStaticLib, optProduceAsm} != {} or
+      conf.isDefined("ftlcSeparateCompile"):
+    return false
+  let wantCpp = conf.backend == backendCpp
+  for it in conf.toCompile:
+    if it.customArgs.len > 0 or useCpp(conf, it.cname) != wantCpp:
+      return false
+    if conf.cfileSpecificOptions.getOrDefault(it.cname.changeFileExt("").string).len > 0:
+      return false
+    if existsConfigVar(conf, it.nimname & ".always") or
+        (optCDebug in conf.globalOptions and existsConfigVar(conf, it.nimname & ".debug")) or
+        (optOptimizeSpeed in conf.options and existsConfigVar(conf, it.nimname & ".speed")) or
+        (optOptimizeSize in conf.options and existsConfigVar(conf, it.nimname & ".size")):
+      return false
+  result = true
+
+proc getFtlcSingleShotCmd(conf: ConfigRef; output: AbsoluteFile): string =
+  let
+    c = ccFtlc
+    isCpp = conf.backend == backendCpp
+  var options = getCompileOptions(conf)
+  if isCpp:
+    options = CC[c].cppXsupport & ' ' & options
+  var exe = getConfigVar(conf, c, ".exe")
+  if exe.len == 0: exe = getConfigVar(conf, c, ".linkerexe")
+  if exe.len == 0: exe = getCompilerExe(conf, c, isCpp)
+  if needsExeExt(conf): exe = addFileExt(exe, "exe")
+  let exePath =
+    if noAbsolutePaths(conf): exe
+    else: joinPath(resolveCompilerPath(conf), exe)
+  var includeCmd = CC[c].includeCmd & quoteShell(conf.libpath)
+  if not noAbsolutePaths(conf):
+    for includeDir in items(conf.cIncludes):
+      includeCmd.add(join([CC[c].includeCmd, includeDir.quoteShell]))
+  includeCmd.add(join([CC[c].includeCmd, quoteShell(conf.projectPath.string)]))
+  var inputs = ""
+  for it in conf.externalToLink:
+    let objFile = if noAbsolutePaths(conf): it.extractFilename else: it
+    inputs.add(' ')
+    inputs.add(quoteShell(addFileExt(objFile, CC[c].objExt)))
+  for it in conf.toCompile:
+    let cf = if noAbsolutePaths(conf): extractFilename(it.cname.string) else: it.cname.string
+    inputs.add(' ')
+    inputs.add(quoteShell(cf))
+  let buildgui = if optGenGuiApp in conf.globalOptions and conf.target.targetOS == osWindows:
+                   CC[c].buildGui
+                 else:
+                   ""
+  let linkOptions = getLinkOptions(conf) & " " &
+                    getConfigVar(conf, c, ".options.linker")
+  result = quoteShell(exePath) & " " & options & includeCmd & buildgui &
+           " -o " & quoteShell(output) & inputs & " " & linkOptions
+
 proc callCCompiler*(conf: ConfigRef) =
   var
     linkCmd: string = ""
@@ -1173,6 +1267,21 @@ proc callCCompiler*(conf: ConfigRef) =
   if conf.globalOptions * {optCompileOnly, optGenScript} == {optCompileOnly}:
     return # speed up that call if only compiling and no script shall be
            # generated
+  if canSingleShotFtlc(conf):
+    let mainOutput = if optGenScript notin conf.globalOptions: conf.prepareToWriteOutput
+                     else: AbsoluteFile(conf.outFile)
+    linkCmd = getFtlcSingleShotCmd(conf, mainOutput)
+    extraCmds = getExtraCmds(conf, mainOutput)
+    if optCompileOnly notin conf.globalOptions:
+      preventLinkCmdMaxCmdLen(conf, linkCmd)
+      for cmd in extraCmds:
+        execExternalProgram(conf, cmd, hintExecuting)
+      when defined(macosx):
+        if conf.globalOptions * {optGenGuiApp, optGenDynLib, optGenStaticLib} == {optGenGuiApp}:
+          createMacAppBundle(conf, mainOutput)
+    if optGenScript in conf.globalOptions:
+      generateScript(conf, rope(linkCmd & "\n"))
+    return
   #var c = cCompiler
   var script: Rope = ""
   var cmds: TStringSeq = default(TStringSeq)
@@ -1363,18 +1472,21 @@ proc writeBuildState(conf: ConfigRef; bcache: BuildCache) =
     discard
 
 proc writeJsonBuildInstructions*(conf: ConfigRef; deps: StringTableRef) =
+  let singleShotFtlc = canSingleShotFtlc(conf)
   var linkFiles = collect(for it in conf.externalToLink:
     var it = it
     if conf.noAbsolutePaths: it = it.extractFilename
     it.addFileExt(CC[conf.cCompiler].objExt))
-  for it in conf.toCompile: linkFiles.add it.obj.string
+  for it in conf.toCompile:
+    linkFiles.add(if singleShotFtlc: it.cname.string else: it.obj.string)
   var bcache = BuildCache(
     cacheVersion: cacheVersion,
     outputFile: conf.absOutFile.string,
-    compile: collect(for i, it in conf.toCompile:
+    compile: if singleShotFtlc: @[] else: collect(for i, it in conf.toCompile:
       if CfileFlag.Cached notin it.flags: (it.cname.string, getCompileCFileCmd(conf, it))),
     link: linkFiles,
-    linkcmd: getLinkCmd(conf, conf.absOutFile, linkFiles.quoteShellCommand),
+    linkcmd: if singleShotFtlc: getFtlcSingleShotCmd(conf, conf.absOutFile)
+             else: getLinkCmd(conf, conf.absOutFile, linkFiles.quoteShellCommand),
     extraCmds: getExtraCmds(conf, conf.absOutFile),
     stdinInput: conf.projectIsStdin,
     projectIsCmd: conf.projectIsCmd,
