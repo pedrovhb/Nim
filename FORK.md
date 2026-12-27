@@ -218,6 +218,30 @@ lists the stage hashes and the category and focused test results.
 
 ### Faster local iteration
 
+#### FTLC C/WASI backend (recommended default for agent development)
+
+For rapid agent-driven development, prototyping, and test iteration on Linux x86-64 and WASI (`wasm32`/`wasm64`), **use the FTLC backend (`--cc:ftlc`) as your default compile-and-run workflow** instead of waiting on GCC or Clang.
+Nim invokes [FTLC](https://github.com/rysana-os/ftlc) in single-shot whole-program mode (`canSingleShotFtlc` in `compiler/extccomp.nim`, bypassing FTLC's redundant `-c` source serialization) with an explicit `-O0` default for debug builds (`-O3` for `-d:release`, `-Os` for `--opt:size`), automatic fallback to `-c` + link when per-file flags or `-d:ftlcSeparateCompile` are active, and automatic `__attribute__((export_name(...)))` emission on `{.exportc, dynlib.}` procs and reactor `NimMain` under `--os:wasi`.
+
+Put `ftlc`, `ftlc-wasm32-wasi`, and `ftlc-wasm64-wasi` on `PATH`, then iterate directly:
+
+```sh
+nim r --cc:ftlc app.nim arg1 arg2                               # Fast native single-shot -O0 build & run
+nim c --cc:ftlc -d:release -r app.nim                           # Fast optimized native iteration
+nim c --cc:ftlc -d:ftlcCache compiler/nim.nim                   # Enable FTLC --cache for 200+ TU warm edits
+nim c --cc:ftlc --os:wasi app.nim                               # WASI wasm32 command (add --cpu:wasm64 for wasm64)
+nim c --cc:ftlc --os:wasi -d:wasiReactor --app:lib reactor.nim  # WASI reactor with automatic exports
+```
+
+Head-to-head parallel benchmarks on Linux x86-64 (GCC 12.2.0, Clang 14.0.6, Clang 23.1.6 / WASI SDK 35, identical `Nim 2.4.5` `--mm:orc` frontend, median of 5 runs; `n = 3` for `compiler/nim.nim`):
+
+- **Native `-d:release`:** FTLC's C backend is **8.0x–49.7x faster** than GCC and **8.7x–30.6x faster** than Clang, cutting full cold release builds by **1.81x–3.98x** (`hello`: 846 ms vs 2,685 ms; `large_app`: 1,635 ms vs 3,756 ms; 228-TU `compiler/nim.nim`: 25.99 s vs 103.51 s GCC / 28.69 s vs 113.70 s Clang) while producing smaller binaries than GCC (`30.6 KB` vs `73.9 KB` on `hello`; `12.13 MB` vs `14.84 MB` on `compiler/nim.nim`) and running compute kernels within **1.16x of GCC `-O3`** (`102.0 ms` vs `88.3 ms`).
+- **WASI (`wasm32` / `wasm64`):** FTLC's Wasm backend is **7.3x–15.7x faster** than Clang 23 + `wasm-ld`, cutting full cold release builds by **1.75x–2.02x** (`wasm_bridge.nim` reactor: 1,782 ms vs 3,125 ms) with zero manual `-Wl,--export-dynamic` flags and Wasmtime execution within **1.35x** of Clang 23 (`114.2 ms` vs `84.7 ms`).
+- **Warm 1-line edits & limits:** On 5–19 TU apps Nim's own frontend dominates (`85%–95%` of total time); on 228-TU warm-edit loops, `-d:ftlcCache` recovers **19% (debug)** to **33% (release)** of warm rebuild time (`37.83 s -> 25.44 s`). Switch back to `--cc:gcc` or `--cc:clang` for shipping long-lived `bin/nim` binaries (GCC/Clang `-O3` runs 15%–38% faster on `nim` itself), peak production Wasm compute, shared `.so` / `dlopen`, zero-import `--os:wasm_browser`, `nim cpp --threads:on`, or full Linux DNS resolution.
+- See [`pedro_notes/ftlc_backend_benchmarks.md`](pedro_notes/ftlc_backend_benchmarks.md) for full tables and charts.
+
+#### Other C-backend iteration helpers
+
 Ordinary parallel C builds launch large translation units first, including when replaying a JSON manifest.
 Serial and link order are unchanged.
 `nim check` avoids revisiting signatures already queued for destructor analysis.
@@ -468,6 +492,18 @@ rebuild (`bin/nim-local`) and focused regressions across `tnimrepl.nim`
 (`--mm:orc`, `--mm:orc -d:nimNoVmProcesses`, and `--mm:refc`),
 `tvm_step_limit.nim`, `tvmmem_wasm32_and_limits.nim`, `twasi_target.nim`, and
 `tcompilerapi.nim`.
+
+First-class FTLC C/WASI backend support (`--cc:ftlc` for native Linux x86-64 and
+WASI `wasm32`/`wasm64` command and reactor builds) was implemented across
+`compiler/{options,extccomp,cbuilderdecls,ccgtypes,cgen}.nim`, `config/nim.cfg`,
+`lib/{std/syncio,std/sysatomics,pure/endians,pure/hashes,system/countbits_impl}.nim`,
+and `tests/misc/tftlc_backend.nim`. Verified via zero-flag debug (`-O0`) and
+release (`-O3`) `compiler/nim.nim` self-hosting, 28/28 native + WASI +
+`nim_webgpu_spike` end-to-end checks, 3/3 existing WASI compiler tests,
+`tests/misc/tftlc_backend.nim` (both with `ftlc` on `PATH` and in GCC fallback
+mode), and a two-wave parallel head-to-head benchmark suite against GCC 12.2.0,
+Clang 14.0.6, Clang 23.1.6 (WASI SDK 35), and Cranelift (which was subsequently
+reverted in favor of `--cc:ftlc`).
 
 ## Runtime lab
 

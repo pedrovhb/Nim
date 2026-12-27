@@ -17,6 +17,21 @@ Pass test files or category names to the same command, for example `mise run bui
 The task runs two release stages and a smoke test, keeps logs in `build/pedro-local/`, and preserves `bin/nim`.
 See [local builds](FORK.md#local-checkout) for prerequisites and scope.
 
+## Default backend for agent development and iteration (FTLC)
+
+On Linux x86-64 and WASI (`wasm32`/`wasm64`), **use the FTLC C/WASI backend (`--cc:ftlc`) as the default compile-and-run workflow during agent development, prototyping, and test iteration**.
+Single-shot whole-program invocation with an explicit `-O0` debug default eliminates GCC/Clang C-backend bottlenecks (**8x–50x faster** native `-d:release` backend compile+link, **1.8x–4.0x faster** cold `-d:release` builds including `compiler/nim.nim`, and **7.3x–15.7x faster** WASI backend builds than Clang 23 / WASI SDK 35) while supporting full Nim C semantics, C interop, threads, and WASI reactors without maintaining a separate compiler IR.
+
+- **One-time setup:** Put the [FTLC](https://github.com/rysana-os/ftlc) binaries (`ftlc`, `ftlc-wasm32-wasi`, `ftlc-wasm64-wasi`) on `PATH`.
+- **Default edit-build-test commands:**
+  - `nim r --cc:ftlc app.nim [args]` — fast native single-shot `-O0` build and run
+  - `nim c --cc:ftlc -d:release -r app.nim` — fast optimized native iteration without GCC `-O3` compile delays
+  - `nim c --cc:ftlc -d:ftlcCache app.nim` — enable FTLC `--cache` for warm 1-line edit loops on large (200+ TU) projects (`-19%` debug / `-33%` release on `compiler/nim.nim`)
+  - `nim c --cc:ftlc --os:wasi app.nim` (or `--cpu:wasm64`) — fast WASI command builds
+  - `nim c --cc:ftlc --os:wasi -d:wasiReactor --app:lib reactor.nim` — WASI reactor with automatic `{.exportc, dynlib.}` and `NimMain` exports
+- **When to switch to `--cc:gcc` / `--cc:clang`:** Use GCC or Clang for shipping long-lived release binaries where peak throughput matters (`bin/nim` built with GCC/Clang `-O3` runs 15%–38% faster than FTLC `-O3`), peak production Wasm compute (Clang WASI runs ~1.35x faster under Wasmtime), shared libraries (`.so` / `dlopen`), zero-import `--os:wasm_browser`, `nim cpp --threads:on`, full Linux network DNS resolution, or non-x86-64 targets.
+- See [FORK.md](FORK.md#faster-local-iteration) and [`pedro_notes/ftlc_backend_benchmarks.md`](pedro_notes/ftlc_backend_benchmarks.md) for flags, head-to-head benchmarks, and known FTLC limits.
+
 Keep one defect fix per commit. Include the implementation, focused regression,
 and a document under `pedro_notes/defects/` in that commit. Record the symptom,
 reproducer, expected and observed behavior, cause, change, validation, and limits.
