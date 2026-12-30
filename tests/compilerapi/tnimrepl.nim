@@ -1264,4 +1264,50 @@ let directTok = ApiToken(raw: "direct-secret-token")
       doAssert sym.valueRepr == "[redacted]"
   doAssert sawCreds and sawTok
 
+
+block: # selectProc / callProc direct VM invocation & containment
+  let sess = createReplSession("callproc_test.nim", searchPaths, maxSteps = 50_000)
+  defer: sess.destroyReplSession()
+
+  let r0 = sess.evalChunk("""
+var acc = 0
+proc onEvent*(kind: int; msg: string): string =
+  acc += kind
+  echo "ev:", kind, ":", msg
+  result = $acc & ":" & msg
+
+proc boom*() =
+  raise newException(ValueError, "kaboom")
+
+proc spin*() =
+  while true:
+    inc acc
+""")
+  doAssert r0.status == tsOk, $r0.diagnostics
+
+  let pOnEvent = sess.selectProc("onEvent")
+  let pBoom = sess.selectProc("boom")
+  let pSpin = sess.selectProc("spin")
+  doAssert pOnEvent != nil and pBoom != nil and pSpin != nil
+  doAssert sess.selectProc("doesNotExist") == nil
+
+  let c1 = sess.callProc(pOnEvent, [newIntNode(nkIntLit, 10), newStrNode(nkStrLit, "hello")])
+  doAssert c1.status == tsOk, $c1.diagnostics
+  doAssert c1.hasValue and c1.valueNode.strVal == "10:hello"
+  doAssert "ev:10:hello" in c1.stdoutBuf
+
+  let c2 = sess.callProc(pOnEvent, [newIntNode(nkIntLit, 5), newStrNode(nkStrLit, "world")])
+  doAssert c2.status == tsOk and c2.valueNode.strVal == "15:world"
+
+  let cBoom = sess.callProc(pBoom)
+  doAssert cBoom.status == tsRuntimeError
+  doAssert cBoom.diagnostics.len > 0 and "kaboom" in cBoom.diagnostics[0].msg
+
+  let cSpin = sess.callProc(pSpin)
+  doAssert cSpin.status == tsStepLimit
+
+  # Session remains healthy after both exception and step-limit bailout.
+  let c3 = sess.callProc(pOnEvent, [newIntNode(nkIntLit, 1), newStrNode(nkStrLit, "ok")])
+  doAssert c3.status == tsOk and c3.valueNode.strVal.endsWith(":ok")
+
 echo "nimrepl passed"

@@ -1436,6 +1436,168 @@ proc evalChunk*(s: ReplSession; code: string; chunkName = ""): TurnResult =
     result.valueType = checkedTail.typ
     result.valueTypeStr = typeToString(checkedTail.typ)
 
+proc selectProc*(s: ReplSession; name: string): PSym =
+  ## Looks up the newest live top-level `proc`/`func` symbol named `name` in
+  ## the REPL session (exact match preferred, Nim style-insensitive fallback).
+  ## Returns `nil` if not found.
+  requireSession(s)
+  if name.len == 0:
+    return nil
+  var styleMatch: PSym = nil
+  var scope = s.semantic.currentScope
+  while scope != nil:
+    for sym in scope.symbols:
+      if sym.kind notin {skProc, skFunc}: continue
+      if sfGenSym in sym.flags: continue
+      if sym.name.s == name:
+        return sym
+      if styleMatch == nil and cmpIgnoreStyle(sym.name.s, name) == 0:
+        styleMatch = sym
+    if scope == s.semantic.moduleScope:
+      break
+    scope = scope.parent
+  styleMatch
+
+proc callProc*(s: ReplSession; prc: PSym; args: openArray[PNode] = @[]): TurnResult =
+  ## Invokes a compiled VM proc directly (`vm.execProc`) with full step-limit,
+  ## memory-limit, exception, defect, stdout, and diagnostic containment —
+  ## bypassing parsing and semantic analysis for low-latency host-to-VM calls.
+  requireSession(s)
+  if prc == nil:
+    return TurnResult(
+      status: tsRuntimeError,
+      diagnostics: @[ReplDiagnostic(
+        severity: Severity.Error,
+        file: s.scriptName,
+        line: 0,
+        col: 0,
+        msg: "callProc: nil routine symbol"
+      )]
+    )
+
+  let graph = s.interp.getGraph()
+  let conf = graph.config
+  let mainMod = s.interp.getMainModule()
+  let idgen = s.interp.getIdgen()
+  let vmCtx = PCtx(graph.vm)
+  let cap = s.capture
+
+  cap.diags.setLen(0)
+  cap.stdoutLines.setLen(0)
+  cap.capturingDiags = true
+  defer:
+    cap.capturingDiags = false
+
+  proc ensureErrorDiag(fallbackMsg: string) =
+    var hasErrDiag = false
+    for d in cap.diags:
+      if d.severity == Severity.Error:
+        hasErrDiag = true
+        break
+    if not hasErrDiag and fallbackMsg.len > 0:
+      cap.diags.add ReplDiagnostic(
+        severity: Severity.Error,
+        file: s.scriptName,
+        line: 0,
+        col: 0,
+        msg: fallbackMsg
+      )
+
+  proc resetVmTransientState() =
+    if vmCtx != nil:
+      vmCtx.currentExceptionA = 0
+      vmCtx.currentExceptionB = 0
+      vmCtx.exceptionInstr = 0
+      vmCtx.loopIterations = conf.maxLoopIterationsVM
+      vmCtx.callDepth = conf.maxCallDepthVM
+      vmCtx.maxSteps = s.maxStepsVal
+      vmCtx.oldErrorCount = conf.errorCounter
+
+  let prevWritelnHook = conf.writelnHook
+  cap.capturingStdout = true
+  conf.writelnHook = proc (output: string) {.gcsafe.} =
+    if cap.capturingStdout:
+      cap.stdoutLines.add output
+  defer:
+    cap.capturingStdout = false
+    conf.writelnHook = prevWritelnHook
+
+  setupGlobalCtx(mainMod, graph, idgen)
+  resetVmTransientState()
+  if vmCtx != nil:
+    vmCtx.stepCount = 0
+
+  let errCountBeforeExec = conf.errorCounter
+  var runtimeStatus = tsOk
+  var runtimeErrMsg = ""
+  var valNode: PNode = nil
+
+  try:
+    valNode = vm.execProc(vmCtx, prc, args)
+  except VmMemLimitError as e:
+    runtimeStatus = tsMemoryLimit
+    runtimeErrMsg = e.msg
+  except VmStepLimitError as e:
+    runtimeStatus = tsStepLimit
+    runtimeErrMsg = e.msg
+  except CatchableError as e:
+    runtimeStatus = tsRuntimeError
+    runtimeErrMsg = e.msg
+  except Defect as e:
+    runtimeStatus = tsInternalError
+    runtimeErrMsg = $e.name & ": " & e.msg
+  finally:
+    resetVmTransientState()
+
+  if runtimeStatus != tsOk or conf.errorCounter > errCountBeforeExec:
+    let st = if runtimeStatus != tsOk: runtimeStatus else: tsRuntimeError
+    var cutAt = -1
+    for i in countdown(cap.stdoutLines.len - 1, 0):
+      if cap.stdoutLines[i] == StackTraceBanner:
+        cutAt = i
+        break
+    if cutAt >= 0:
+      cap.stdoutLines.setLen(cutAt)
+    ensureErrorDiag(runtimeErrMsg)
+    conf.errorCounter = errCountBeforeExec
+    conf.exitcode = 0'i8
+    if vmCtx != nil:
+      vmCtx.oldErrorCount = conf.errorCounter
+    var outBuf = ""
+    for line in cap.stdoutLines:
+      outBuf.add line
+      outBuf.add '\n'
+    return TurnResult(
+      status: st,
+      stdoutBuf: outBuf,
+      diagnostics: cap.diags,
+      vmHeapBytes: if vmCtx != nil: vmCtx.mem.bytesInUse else: 0,
+      stepsExecuted: if vmCtx != nil: vmCtx.stepCount else: 0
+    )
+
+  var outBuf = ""
+  for line in cap.stdoutLines:
+    outBuf.add line
+    outBuf.add '\n'
+
+  let retTyp =
+    if prc.typ != nil and prc.typ.len > 0: prc.typ.returnType
+    else: nil
+
+  result = TurnResult(
+    status: tsOk,
+    stdoutBuf: outBuf,
+    diagnostics: cap.diags,
+    vmHeapBytes: if vmCtx != nil: vmCtx.mem.bytesInUse else: 0,
+    stepsExecuted: if vmCtx != nil: vmCtx.stepCount else: 0
+  )
+  if retTyp != nil and not isEmptyType(retTyp) and
+      valNode != nil and valNode.kind != nkEmpty:
+    result.hasValue = true
+    result.valueNode = valNode
+    result.valueType = retTyp
+    result.valueTypeStr = typeToString(retTyp)
+
 proc symKindLabel(k: TSymKind): string =
   case k
   of skVar: "var"
