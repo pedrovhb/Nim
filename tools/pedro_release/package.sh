@@ -12,7 +12,7 @@ name=nim-linux-$arch
 mkdir -p build
 stage=$(mktemp -d build/release.XXXXXXXX)
 package=$stage/$name
-mkdir -p "$package"/{bin,dist/libffi}
+mkdir -p "$package"/{bin,dist/libffi,dist/ftlc}
 git archive "$revision" compiler lib config doc tools/dochack copying.txt nim.nimble |
   tar -xf - -C "$package"
 echo "$revision" > "$package/REVISION"
@@ -37,6 +37,11 @@ native=$root/build/libffi
 cp "$native/lib/libffi.a" "$package/dist/libffi/libnimvmffi.a"
 cp "$native/LICENSE" "$package/dist/libffi/LICENSE.native"
 echo "native libffi 3.4.8" >> "$package/DEPENDENCIES"
+
+ftlc=$root/build/ftlc
+install -m755 "$ftlc/ftlc" "$package/bin/ftlc"
+cp "$ftlc/LICENSE" "$ftlc/apache-2.0.txt" "$package/dist/ftlc/"
+cat "$ftlc/VERSION" >> "$package/DEPENDENCIES"
 
 cat >> "$package/config/nim.cfg" <<'EOF'
 

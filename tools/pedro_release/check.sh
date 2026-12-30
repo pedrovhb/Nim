@@ -10,7 +10,11 @@ mv nim-linux-* "relocated Nim"
 prefix="$PWD/relocated Nim"
 # Check every shipped tool, including the ones the smoke test doesn't run.
 for tool in "$prefix"/bin/*; do
-  required=$(readelf --version-info "$tool" | grep -oE 'GLIBC_[0-9.]+' | sort -V | tail -1)
+  required=$(readelf --version-info "$tool" | grep -oE 'GLIBC_[0-9.]+' | sort -V | tail -1 || true)
+  if [[ -z $required ]]; then
+    echo "${tool##*/} requires no GLIBC version (static)"
+    continue
+  fi
   echo "${tool##*/} requires $required"
   if ! printf '%s\n' "$required" GLIBC_2.31 | sort -VC; then
     echo "$tool exceeds the GLIBC_2.31 baseline" >&2
@@ -25,6 +29,15 @@ nim --version
 nimble --version
 nimsuggest --version
 nimpretty --version
+ftlc --version
+
+cat > check_ftlc.nim <<'EOF'
+static: doAssert defined(ftlc)
+echo "ftlc-ok:", 6 * 7
+EOF
+nim c --hints:off --skipUserCfg --skipParentCfg --cc:ftlc --noNimblePath check_ftlc.nim
+./check_ftlc > ftlc_result
+diff -u <(echo 'ftlc-ok:42') ftlc_result
 
 cat > check_ffi.nim <<'EOF'
 proc cAbs(x: cint): cint {.importc: "abs", cdecl.}
