@@ -1310,4 +1310,46 @@ proc spin*() =
   let c3 = sess.callProc(pOnEvent, [newIntNode(nkIntLit, 1), newStrNode(nkStrLit, "ok")])
   doAssert c3.status == tsOk and c3.valueNode.strVal.endsWith(":ok")
 
+block scanTopLevelStmtTests:
+  # Incomplete inputs wait for more bytes
+  doAssert scanTopLevelStmt("").status == ssIncomplete
+  doAssert scanTopLevelStmt("   # just a comment\n").status == ssIncomplete
+  doAssert scanTopLevelStmt("echo 1").status == ssIncomplete
+  doAssert scanTopLevelStmt("if true:\n  echo 1\n").status == ssIncomplete
+  doAssert scanTopLevelStmt("proc f() =\n  let s = \"a;b").status == ssIncomplete
+  doAssert scanTopLevelStmt("echo (1 + 2").status == ssIncomplete
+  # Semicolon inside string or comment must NOT flush early
+  doAssert scanTopLevelStmt("let s = \"a;b\"\n").status == ssIncomplete
+  doAssert scanTopLevelStmt("let x = 1 # ;\n").status == ssIncomplete
+
+  # Zero-lookahead semicolon flushes (even when ';' is the very last byte!)
+  let s1 = scanTopLevelStmt("echo 1;")
+  doAssert s1.status == ssComplete and s1.flushedBySemi and s1.endByte == 7 and s1.nodeKind == "nkCommand"
+
+  let s2 = scanTopLevelStmt("if true:\n  echo 1\n;")
+  doAssert s2.status == ssComplete and s2.flushedBySemi and s2.endByte == "if true:\n  echo 1\n;".len and s2.nodeKind == "nkIfStmt"
+
+  let s3 = scanTopLevelStmt("proc f(x: int): int =\n  result = x * 2\n;")
+  doAssert s3.status == ssComplete and s3.flushedBySemi and s3.nodeKind == "nkProcDef"
+
+  let s4 = scanTopLevelStmt("type E = enum a, b;")
+  doAssert s4.status == ssComplete and s4.flushedBySemi and s4.nodeKind == "nkTypeSection"
+
+  # Inline ';' inside single-line suite must not prematurely cut; column-0 ';' cuts cleanly
+  let s5 = scanTopLevelStmt("if true: discard; echo 1\n;\necho 999;")
+  doAssert s5.status == ssComplete and s5.flushedBySemi and s5.nodeKind == "nkIfStmt"
+  doAssert s5.endByte == "if true: discard; echo 1\n;".len
+
+  # Exact cut offset when speculative text follows ';' in same chunk
+  let s6 = scanTopLevelStmt("echo 1; echo 2")
+  doAssert s6.status == ssComplete and s6.flushedBySemi and s6.endByte == 7
+
+  # Next top-level statement also seals previous statement cleanly
+  let s7 = scanTopLevelStmt("let a = 1\nlet b = 2")
+  doAssert s7.status == ssComplete and not s7.flushedBySemi and s7.endByte == 10
+
+  # Hard syntax error strictly before EOF reports ssSyntaxError
+  let s8 = scanTopLevelStmt("let = = 1\n;")
+  doAssert s8.status == ssSyntaxError and s8.errorMsg.len > 0
+
 echo "nimrepl passed"

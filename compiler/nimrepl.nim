@@ -18,7 +18,7 @@
 ## - binding introspection and budgeted value formatting.
 
 import
-  ast, astalgo, idents, lineinfos, modulegraphs, msgs,
+  ast, astalgo, idents, lexer, lineinfos, llstream, modulegraphs, msgs,
   nimeval, options, parser, pathutils, pipelines, renderer, scriptconfig, sem,
   semdata, sempass2, types, vm, vmdef, vmlayout, vmmem
 
@@ -2094,3 +2094,113 @@ proc destroyReplSession*(s: ReplSession) =
   s.interp = nil
   if interp != nil:
     destroyInterpreter(interp)
+
+
+type
+  StmtScanStatus* = enum
+    ssIncomplete   ## Buffer ended before a top-level statement completed
+    ssComplete     ## One complete top-level statement parsed cleanly
+    ssSyntaxError  ## Syntax error occurred before EOF (not merely truncated)
+
+  StmtScanResult* = object
+    status*: StmtScanStatus
+    endByte*: int          ## Exact byte index in `src` where the statement ends (after `;` if flushed)
+    flushedBySemi*: bool   ## True when terminated by zero-lookahead `;`
+    nodeKind*: string      ## Parsed AST node kind (e.g. "nkIfStmt", "nkProcDef")
+    errorMsg*: string
+
+  BarrierStream = ref object of TLLStream
+    payload: string
+    pos: int
+    crossedEof: bool
+
+proc barrierRead(s: PLLStream; buf: pointer; bufLen: int): int =
+  let bs = BarrierStream(s)
+  if bs.pos < bs.payload.len:
+    let avail = min(bufLen, bs.payload.len - bs.pos)
+    copyMem(buf, unsafeAddr bs.payload[bs.pos], avail)
+    bs.pos += avail
+    return avail
+  bs.crossedEof = true
+  return 0
+
+proc lineColToOffset(src: string; line, col: int): int =
+  var curLine = 1
+  var i = 0
+  while i < src.len and curLine < line:
+    if src[i] == '\r':
+      inc i
+      if i < src.len and src[i] == '\n': inc i
+      inc curLine
+    elif src[i] == '\n':
+      inc i
+      inc curLine
+    else:
+      inc i
+  result = min(src.len, i + max(0, col))
+
+proc scanTopLevelStmt*(src: string; filename = "stream.nim"): StmtScanResult =
+  ## Compiler-exact streaming top-level statement boundary scanner backed by
+  ## `compiler/parser.parseTopLevelStmt` and zero-lookahead semicolon flushing.
+  ## Returns `ssComplete` with exact `endByte` as soon as a top-level statement
+  ## is terminated by `;` (without reading past `;`) or sealed by a following
+  ## top-level token, `ssIncomplete` when more bytes are needed, and
+  ## `ssSyntaxError` only when an error occurs strictly before EOF.
+  if src.len == 0:
+    return StmtScanResult(status: ssIncomplete)
+  let cache = newIdentCache()
+  let conf = newConfigRef()
+  let stream = BarrierStream(
+    kind: llsStdIn,
+    repl: barrierRead,
+    payload: src,
+    pos: 0,
+    crossedEof: false
+  )
+  conf.m.errorOutputs = {}
+  conf.errorMax = high(int)
+  var firstErr = ""
+  var firstErrAtEof = false
+  conf.structuredErrorHook = proc(config: ConfigRef; info: TLineInfo;
+                                  msg: string; severity: Severity) {.closure, gcsafe.} =
+    if severity == Severity.Error and firstErr.len == 0:
+      firstErr = msg
+      firstErrAtEof = stream.crossedEof or
+        (lineColToOffset(src, int(info.line), int(info.col)) >= src.len)
+
+  var p: Parser
+  openParser(p, AbsoluteFile(filename), stream, cache, conf)
+  defer: closeParser(p)
+  var n: PNode = nil
+  try:
+    n = parseTopLevelStmt(p)
+  except ERecoverableError:
+    discard
+
+  if conf.errorCounter > 0 or firstErr.len > 0:
+    if firstErrAtEof or stream.crossedEof or p.tok.tokType == tkEof:
+      return StmtScanResult(status: ssIncomplete, errorMsg: firstErr)
+    return StmtScanResult(status: ssSyntaxError, errorMsg: firstErr)
+
+  if n == nil or n.kind == nkEmpty:
+    return StmtScanResult(status: ssIncomplete)
+
+  if p.tok.tokType == tkSemiColon and not stream.crossedEof:
+    let endByte = min(src.len, lineColToOffset(src, p.tok.line, p.tok.col) + 1)
+    return StmtScanResult(
+      status: ssComplete,
+      endByte: endByte,
+      flushedBySemi: true,
+      nodeKind: $n.kind
+    )
+
+  if p.tok.tokType != tkEof and not stream.crossedEof:
+    let endByte = lineColToOffset(src, p.tok.line, p.tok.col)
+    return StmtScanResult(
+      status: ssComplete,
+      endByte: endByte,
+      flushedBySemi: false,
+      nodeKind: $n.kind
+    )
+
+  StmtScanResult(status: ssIncomplete)
