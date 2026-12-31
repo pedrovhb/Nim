@@ -2179,7 +2179,11 @@ proc typeRel(c: var TCandidate, f, aOrig: PType,
             if aa.kind in {tyGenericParam} + tyTypeClasses:
               # If the constraint is a genericParam or typeClass this isGeneric
               return isGeneric
-            result = typeRel(c, f.base, aa, flags)
+            # Match proc generic-parameter constraint handling below: keep the
+            # constraint itself unbound so distinct type parameters sharing one
+            # concept or typeclass (e.g. `Pair[A, B: Concept]`) match
+            # independently, while still propagating dependent generic params.
+            result = typeRel(c, f.base, aa, flags + {trDontBind, trBindGenericParam})
             if result > isGeneric: result = isGeneric
         elif c.isNoCall:
           if doBindGP:
