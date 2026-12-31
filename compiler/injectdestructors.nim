@@ -90,6 +90,7 @@ template dbg(body) =
       body
 
 proc hasDestructor(c: Con; t: PType): bool {.inline.} =
+  if t == nil: return false
   # A cached sink wrapper can predate its element's lifted operations. The
   # parameter still owns the element even if the wrapper's derived flags lag.
   let typ = t.skipTypes({tySink})
