@@ -859,7 +859,11 @@ proc replaceTypeVarsTAux(cl: var TReplTypeVars, t: PType, isInstValue = false): 
         return inner
       result = makeTypeDesc(cl.c, inner)
 
-  of tyUserTypeClass:
+  of tyUserTypeClass, tyConcept:
+    # Concept bodies keep their declaration AST intact and resolve generic
+    # parameters via the enclosing tyGenericInst/tyGenericInvocation during
+    # concept matching; walking result.n via replaceTypeVarsN erroneously
+    # descends into uninstantiated tyGenericBody heads of nkBracketExpr nodes.
     result = t
 
   of tyStatic:

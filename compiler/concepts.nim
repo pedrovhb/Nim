@@ -597,25 +597,61 @@ proc matchType(c: PContext; fo, ao: PType; m: var MatchCon): bool =
           result = matchKids(c, f, ak, m)
   of tyGenericInvocation, tyGenericInst:
     result = false
-    let ea = a.skipTypes(ignorableForArgType)
+    var rf = f
+    while rf.isGenericAlias:
+      rf = rf.skipGenericAlias
+    var ea = a.skipTypes(ignorableForArgType)
+    while ea.isGenericAlias:
+      ea = ea.skipGenericAlias
+    if rf.kind notin {tyGenericInvocation, tyGenericInst}:
+      return matchType(c, rf, ea, m)
     if ea.kind in {tyGenericInst, tyGenericInvocation}:
       var
-        k1 = f.kidsLen - ord(f.kind == tyGenericInst)
+        k1 = rf.kidsLen - ord(rf.kind == tyGenericInst)
         k2 = ea.kidsLen - ord(ea.kind == tyGenericInst)
-      if sameType(f.genericHead, ea.genericHead) and k1 == k2:
+      if sameType(rf.genericHead, ea.genericHead) and k1 == k2:
         result = true
         for i in 1 ..< k2:
-          if not matchType(c, f[i], ea[i], m):
+          if not matchType(c, rf[i], ea[i], m):
             result = false
             break
-    elif f.kind == tyGenericInvocation:
+      elif rf.kind == tyGenericInvocation and
+          rf.base.kind == tyGenericBody and
+          rf.base.last.kind in {tyGenericInvocation, tyGenericInst, tyAlias}:
+        # Generic type alias in a concept signature (e.g. `Slice[S]` aliasing
+        # `HSlice[T, T]`): expand into its aliased target inside a scoped layer
+        # so alias parameters do not leak, then propagate bindings back.
+        let body = rf.base
+        let savedLayer = m.bindings
+        m.bindings = m.bindings.newTypeMapLayer()
+        var ok = true
+        for i in 1 ..< len(rf):
+          if not bindParam(c, m, body[i-1], rf[i]):
+            ok = false
+            break
+        if ok:
+          result = matchType(c, body.last, ea, m)
+        if result:
+          var back: seq[(PType, PType)] = @[]
+          for i in 1 ..< len(rf):
+            let bv = m.bindings.lookup(body[i-1])
+            if bv != nil:
+              back.add (rf[i], bv)
+          m.bindings = savedLayer
+          for (param, val) in back:
+            if not matchType(c, param, val, m):
+              result = false
+              break
+        else:
+          m.bindings = savedLayer
+    elif rf.kind == tyGenericInvocation:
       # bind potential generic constraints into body
-      let body = f.base
-      for i in 1 ..< len(f):
-        bindParam(c,m,body[i-1], f[i])
+      let body = rf.base
+      for i in 1 ..< len(rf):
+        bindParam(c,m,body[i-1], rf[i])
       result = matchType(c, body, a, m)
     else: # tyGenericInst
-      result = matchType(c, f.last, a, m)
+      result = matchType(c, rf.last, a, m)
   of tyOrdinal:
     result = isOrdinalType(a, allowEnumWithHoles = false) or a.kind == tyGenericParam
   of tyStatic:
