@@ -701,6 +701,8 @@ proc deps(c: var Partitions; dest, src: PNode) =
           else:
             let srcid = variableId(c, s)
             if srcid >= 0:
+              if s.kind == skTemp and s.typ != nil and s.typ.kind == tyTuple:
+                c.s[vid].borrowsFrom.add srcid
               if s.kind notin {skResult, skParam} and
                   c.s[srcid].aliveEnd < c.s[vid].aliveEnd and
                   c.g.config.backend != backendJs:
@@ -1080,8 +1082,15 @@ proc computeCursors*(s: PSym; n: PNode; g: ModuleGraph) =
         v.sym.typ.skipTypes({tyGenericInst, tyAlias}).kind != tyOwned and
         not hasDisabledAsgn(g, v.sym.typ) and
         not hasDisabledDup(g, v.sym.typ):
+      var borrowsUnpackedTupleTemp = false
+      for srcid in v.borrowsFrom:
+        if sfCursor notin par.s[srcid].sym.flags:
+          borrowsUnpackedTupleTemp = true
+          break
       let rid = root(par, i)
-      if par.s[rid].con.kind == isRootOf and dangerousMutation(par.graphs[par.s[rid].con.graphIndex], par.s[i]):
+      if borrowsUnpackedTupleTemp:
+        discard "cannot cursor into an owning skTemp tuple whose destructor is elided"
+      elif par.s[rid].con.kind == isRootOf and dangerousMutation(par.graphs[par.s[rid].con.graphIndex], par.s[i]):
         discard "cannot cursor into a graph that is mutated"
       else:
         v.sym.flagsImpl.incl sfCursor

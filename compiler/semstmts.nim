@@ -775,6 +775,21 @@ const
   errTupleUnpackingTupleExpected = "tuple expected for tuple unpacking, but got '$1'"
   errTupleUnpackingDifferentLengths = "tuple with $1 elements expected, but got '$2' with $3 elements"
 
+proc hasDisallowedTupleUnpackPragma(n: PNode): bool =
+  case n.kind
+  of nkVarTuple:
+    for i in 0 ..< n.len - 2:
+      if hasDisallowedTupleUnpackPragma(n[i]):
+        return true
+  of nkPragmaExpr:
+    let pragmas = n[1]
+    for i in 0 ..< pragmas.len:
+      if whichPragma(pragmas[i]) in {wCursor, wGlobal, wThreadVar, wCompileTime, wNoInit}:
+        return true
+  else:
+    discard
+  result = false
+
 proc makeVarTupleSection(c: PContext, n, a, def: PNode, typ: PType, symkind: TSymKind, origResult: var PNode): PNode =
   ## expand tuple unpacking assignments into new var/let/const section
   ##
@@ -792,9 +807,13 @@ proc makeVarTupleSection(c: PContext, n, a, def: PNode, typ: PType, symkind: TSy
   # temporary not needed if not const and RHS is tuple literal
   # const breaks with seqs without temporary
   let useTemp = def.kind notin {nkPar, nkTupleConstr} or symkind == skConst
+  # Use `skTemp` for non-const exhaustive unpacking without special storage/cursor
+  # pragmas so `injectdestructors.isFullyUnpackedTuple` moves every slot out and
+  # elides destroying the temporary tuple (mirroring `makeTupleAssignments`).
+  let useUnpackedTemp = useTemp and symkind != skConst and not hasDisallowedTupleUnpackPragma(a)
   if useTemp:
-    # use same symkind for compatibility with original section
-    let temp = newSym(symkind, getIdent(c.cache, "tmpTuple"), c.idgen, getCurrOwner(c), n.info)
+    let tempKind = if useUnpackedTemp: skTemp else: symkind
+    let temp = newSym(tempKind, getIdent(c.cache, "tmpTuple"), c.idgen, getCurrOwner(c), n.info)
     temp.typ = typ
     temp.flagsImpl.incl(sfGenSym)
     lastDef = newNodeI(defkind, a.info)
@@ -809,8 +828,8 @@ proc makeVarTupleSection(c: PContext, n, a, def: PNode, typ: PType, symkind: TSy
   result = newNodeI(n.kind, a.info)
   for j in 0..<a.len-2:
     let name = a[j]
-    if useTemp and name.kind == nkIdent and name.ident.id == ord(wUnderscore):
-      # skip _ assignments if we are using a temp as they are already evaluated
+    if useTemp and not useUnpackedTemp and name.kind == nkIdent and name.ident.id == ord(wUnderscore):
+      # skip _ assignments if we are using a non-unpacked temp as they are already evaluated
       continue
     if name.kind == nkVarTuple:
       # nested tuple
