@@ -1084,7 +1084,9 @@ proc computeCursors*(s: PSym; n: PNode; g: ModuleGraph) =
         not hasDisabledDup(g, v.sym.typ):
       var borrowsUnpackedTupleTemp = false
       for srcid in v.borrowsFrom:
-        if sfCursor notin par.s[srcid].sym.flags:
+        let srcSym = par.s[srcid].sym
+        if srcSym.kind == skTemp and srcSym.typ != nil and srcSym.typ.kind == tyTuple and
+            sfCursor notin srcSym.flags:
           borrowsUnpackedTupleTemp = true
           break
       let rid = root(par, i)

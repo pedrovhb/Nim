@@ -914,6 +914,8 @@ proc candidateRelevantToImpl(candidate: PSym; m: MatchCon): bool =
 
 proc diagnoseCandidateFailure(c: PContext; candidate: PSym; n: PNode; m: var MatchCon): string =
   let formalType = defSignatureType(n)
+  if formalType == nil or formalType.n == nil or candidate.typ == nil or candidate.typ.n == nil:
+    return "signature mismatch"
   let can = candidate.typ.n
   let con = formalType.n
   let expectedParams = con.len - 1
@@ -922,7 +924,7 @@ proc diagnoseCandidateFailure(c: PContext; candidate: PSym; n: PNode; m: var Mat
     return "expected " & $expectedParams & " param(s), got " & $gotParams
   if can.len > con.len:
     for i in con.len ..< can.len:
-      if can[i].sym.ast == nil:
+      if can[i].kind == nkSym and can[i].sym.ast == nil:
         return "expected " & $expectedParams & " param(s), got " & $gotParams
   if not matchEffects(c, formalType, candidate.typ, candidate.kind):
     if candidate.kind in {skTemplate, skMacro}:
