@@ -183,7 +183,8 @@ proc collectMissingFields(c: PContext, fieldsRecList: PNode,
       if constrCtx.needsFullInit or
         sfRequiresInit in r.sym.flags or
           r.sym.typ.requiresInit:
-        constrCtx.missingFields.add r.sym
+        if r.sym notin constrCtx.missingFields:
+          constrCtx.missingFields.add r.sym
       else:
         result.add r.sym
 
@@ -227,6 +228,28 @@ proc collectBranchFields(c: PContext, n: PNode, discriminatorVal: PNode,
                     "for a branch whose fields have default values.")
     discard collectMissingCaseFields(c, n[i], constrCtx, @[])
 
+proc branchHasInitField(c: PContext, n: PNode, initExpr: PNode): bool =
+  ## Read-only pre-check for whether any field (or nested discriminator) in a
+  ## case branch appears in `initExpr`, avoiding spurious default/requiresInit
+  ## checks on inactive branches.
+  case n.kind
+  of nkRecList:
+    for field in n:
+      if branchHasInitField(c, field, initExpr):
+        return true
+  of nkRecCase:
+    if locateFieldInInitExpr(c, n[0].sym, initExpr) != nil:
+      return true
+    for i in 1..<n.len:
+      if branchHasInitField(c, n[i][^1], initExpr):
+        return true
+  of nkSym:
+    if locateFieldInInitExpr(c, n.sym, initExpr) != nil:
+      return true
+  else:
+    discard
+  result = false
+
 proc semConstructFields(c: PContext, n: PNode, constrCtx: var ObjConstrContext,
                         flags: TExprFlags): tuple[status: InitStatus, defaults: seq[PNode]] =
   result = (initUnknown, @[])
@@ -248,7 +271,9 @@ proc semConstructFields(c: PContext, n: PNode, constrCtx: var ObjConstrContext,
 
     for i in 1..<n.len:
       let innerRecords = n[i][^1]
-      let (status, _) = semConstructFields(c, innerRecords, constrCtx, flags) # todo
+      if not branchHasInitField(c, innerRecords, constrCtx.initExpr):
+        continue
+      let (status, _) = semConstructFields(c, innerRecords, constrCtx, flags + {efWantNoDefaults})
       if status notin {initNone, initUnknown}:
         result.status.mergeInitStatus status
         if selectedBranch != -1:
