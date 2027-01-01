@@ -29,15 +29,15 @@ prefix="$PWD/build/libffi"
 test -s "$prefix/lib/libffi.a"
 
 # Bundle the static FTLC C/C++ compiler so --cc:ftlc works out of the box.
-ftlc_version=0.5.6
+ftlc_version=0.6.2
 case $(uname -m) in
   x86_64)
     ftlc_asset=ftlc-x64-linux
-    ftlc_sha256=91c97fe194d2c23e0bd867b0983c1918a4f867c1cc067c904f2a988d5a6b2004
+    ftlc_sha256=67616cd9ab90d3e6ac9d6ac946d29fc38cf2ae6886465ee05f58a2b10b506d68
     ;;
   aarch64)
     ftlc_asset=ftlc-a64-linux
-    ftlc_sha256=9345ec767622d87376f493a3b3bdda6f092770faba1b37741231d622479720ea
+    ftlc_sha256=6d856ee44332223061b4c559b2f54d5510e0407d660e20d5649019a7e4adeed6
     ;;
   *)
     echo "Unsupported Linux architecture for FTLC" >&2

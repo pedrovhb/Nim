@@ -67,7 +67,7 @@ jobs:
           set -u
           tag="pedro-$GITHUB_SHA"
           archives=(nim-linux-x64.tar.xz nim-linux-arm64.tar.xz)
-          notes="Linux x86-64 and ARM64 toolchains from $GITHUB_SHA. [Installation and VM embedding]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/tools/pedro_release/README.md)"
+          notes="Linux x86-64 and ARM64 toolchains from $GITHUB_SHA (each archive bundles \`bin/nim\` and \`bin/ftlc\` 0.6.2 so \`nim c --cc:ftlc\` works out of the box). [Installation and VM embedding]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/tools/pedro_release/README.md)"
 
           # Create lightweight tags explicitly. A failed release request can
           # leave a tag behind, so check the exact ref before retrying.

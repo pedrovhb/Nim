@@ -38,6 +38,9 @@ EOF
 nim c --hints:off --skipUserCfg --skipParentCfg --cc:ftlc --noNimblePath check_ftlc.nim
 ./check_ftlc > ftlc_result
 diff -u <(echo 'ftlc-ok:42') ftlc_result
+nim c --hints:off --skipUserCfg --skipParentCfg --cc:ftlc -d:release --noNimblePath -o:check_ftlc_rel check_ftlc.nim
+./check_ftlc_rel > ftlc_rel_result
+diff -u <(echo 'ftlc-ok:42') ftlc_rel_result
 
 cat > check_ffi.nim <<'EOF'
 proc cAbs(x: cint): cint {.importc: "abs", cdecl.}
