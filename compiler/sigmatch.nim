@@ -1300,10 +1300,19 @@ proc enterConceptMatch(c: var TCandidate; f,a: PType, flags: TTypeRelFlags): TTy
     conceptFlags.incl mfBindGenericParam
   if trCheckGeneric in flags:
     conceptFlags.incl mfCheckGeneric
-  let mres = concepts.conceptMatch(c.c, concpt, a, c.bindings, container, flags = conceptFlags)
+  let collectDiagnostics = c.diagnosticsEnabled or
+    (concpt.sym != nil and sfExplain in concpt.sym.flags)
+  var conceptDiags: seq[string] = @[]
+  let mres = concepts.conceptMatch(c.c, concpt, a, c.bindings, container,
+    flags = conceptFlags,
+    diagnostics = (if collectDiagnostics: addr conceptDiags else: nil))
   if mres:
     isGeneric
   else:
+    if conceptDiags.len > 0:
+      for msg in conceptDiags:
+        c.diagnostics.add msg
+      c.diagnosticsEnabled = true
     isNone
 
 when false:

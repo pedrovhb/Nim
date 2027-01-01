@@ -259,6 +259,7 @@ type
     concpt: PType  ## current concept being evaluated
     invocation: PType ## current generic concept invocation/instantiation, if any
     flags: set[MatchFlags]
+    diagnostics: ptr seq[string] ## optional failure diagnostic collector
 
   MatchKind = enum
     mkNoMatch, mkSubset, mkSame
@@ -675,9 +676,12 @@ proc matchType(c: PContext; fo, ao: PType; m: var MatchCon): bool =
     if a.kind == tyNot:
       result = matchType(c, f.elementType, a.elementType, m)
     else:
+      let savedDiag = m.diagnostics
+      m.diagnostics = nil
       m.bindings = m.bindings.newTypeMapLayer()
       result = not matchType(c, f.elementType, a, m)
       m.bindings.setToPreviousLayer()
+      m.diagnostics = savedDiag
   of tyAnd:
     m.bindings = m.bindings.newTypeMapLayer()
     result = true
@@ -714,10 +718,14 @@ proc matchType(c: PContext; fo, ao: PType; m: var MatchCon): bool =
 
       result = covered >= a.kidsLen
     else:
+      let savedDiagLen = if m.diagnostics != nil: m.diagnostics[].len else: 0
       for ff in f.kids:
         m.bindings = m.bindings.newTypeMapLayer()
         result = matchType(c, ff, a, m)
-        if result: break # and remember the binding!
+        if result:
+          if m.diagnostics != nil:
+            m.diagnostics[].setLen(savedDiagLen)
+          break # and remember the binding!
         m.bindings.setToPreviousLayer()
   of tySet:
     result = false
@@ -815,6 +823,169 @@ proc matchSym(c: PContext; candidate: PSym, n: PNode; m: var MatchCon): bool =
 
   return true
 
+proc formatConceptType(t: PType; m: MatchCon): string =
+  if t == nil or t.kind == tyVoid:
+    return "void"
+  if t.isSelf:
+    return typeToString(m.potentialImplementation)
+  case t.kind
+  of tyVar: return "var " & formatConceptType(t.elementType, m)
+  of tySink: return "sink " & formatConceptType(t.elementType, m)
+  of tyLent: return "lent " & formatConceptType(t.elementType, m)
+  of tyOwned: return "owned " & formatConceptType(t.elementType, m)
+  of tyGenericParam:
+    let bound = m.bindings.lookup(t)
+    if bound != nil and bound != t:
+      return formatConceptType(bound, m)
+    return typeToString(t)
+  of tyAlias:
+    return formatConceptType(t.skipModifier, m)
+  else:
+    return typeToString(t)
+
+proc routineKindName(k: TNodeKind): string =
+  case k
+  of nkFuncDef: "func"
+  of nkIteratorDef: "iterator"
+  of nkTemplateDef: "template"
+  of nkMacroDef: "macro"
+  of nkMethodDef: "method"
+  of nkConverterDef: "converter"
+  else: "proc"
+
+proc symKindName(k: TSymKind): string =
+  case k
+  of skFunc: "func"
+  of skIterator: "iterator"
+  of skTemplate: "template"
+  of skMacro: "macro"
+  of skMethod: "method"
+  of skConverter: "converter"
+  else: "proc"
+
+proc formatConceptReq(n: PNode; m: MatchCon): string =
+  let sym = n[namePos].sym
+  let formalType = defSignatureType(n)
+  result = routineKindName(n.kind) & " " & sym.name.s & "("
+  if formalType != nil and formalType.n != nil:
+    for i in 1 ..< formalType.n.len:
+      if i > 1: result.add ", "
+      let p = formalType.n[i]
+      if p.kind == nkSym:
+        result.add p.sym.name.s & ": "
+      result.add formatConceptType(p.typ, m)
+  result.add ")"
+  if formalType != nil and not formalType.returnType.isEmptyType:
+    result.add ": " & formatConceptType(formalType.returnType, m)
+  if formalType != nil and tfNoSideEffect in formalType.flags and n.kind != nkFuncDef:
+    result.add " {.noSideEffect.}"
+
+proc formatCandidateSig(candidate: PSym): string =
+  result = symKindName(candidate.kind) & " " & candidate.name.s & "("
+  if candidate.typ != nil and candidate.typ.n != nil:
+    for i in 1 ..< candidate.typ.n.len:
+      if i > 1: result.add ", "
+      let p = candidate.typ.n[i]
+      if p.kind == nkSym:
+        result.add p.sym.name.s & ": "
+      result.add typeToString(p.typ)
+  result.add ")"
+  if candidate.typ != nil and not candidate.typ.returnType.isEmptyType:
+    result.add ": " & typeToString(candidate.typ.returnType)
+
+proc candidateRelevantToImpl(candidate: PSym; m: MatchCon): bool =
+  if candidate.typ == nil or candidate.typ.n == nil or m.potentialImplementation == nil:
+    return false
+  let impl = m.potentialImplementation.skipTypes(ignorableForArgType)
+  for i in 1 ..< candidate.typ.n.len:
+    let pt = candidate.typ.n[i].typ
+    if pt == nil: continue
+    let ps = pt.skipTypes(ignorableForArgType)
+    if sameType(ps, impl):
+      return true
+    if impl.kind == tyGenericInst and ps.kind in {tyGenericInst, tyGenericInvocation} and
+        sameType(ps.genericHead, impl.genericHead):
+      return true
+  let rt = candidate.typ.returnType
+  if rt != nil and not rt.isEmptyType:
+    if sameType(rt.skipTypes(ignorableForArgType), impl):
+      return true
+  result = false
+
+proc diagnoseCandidateFailure(c: PContext; candidate: PSym; n: PNode; m: var MatchCon): string =
+  let formalType = defSignatureType(n)
+  let can = candidate.typ.n
+  let con = formalType.n
+  let expectedParams = con.len - 1
+  let gotParams = can.len - 1
+  if can.len < con.len:
+    return "expected " & $expectedParams & " param(s), got " & $gotParams
+  if can.len > con.len:
+    for i in con.len ..< can.len:
+      if can[i].sym.ast == nil:
+        return "expected " & $expectedParams & " param(s), got " & $gotParams
+  if not matchEffects(c, formalType, candidate.typ, candidate.kind):
+    if candidate.kind in {skTemplate, skMacro}:
+      return "template/macro cannot satisfy effect requirement"
+    elif tfNoSideEffect in formalType.flags and tfNoSideEffect notin candidate.typ.flags:
+      return "missing '{.noSideEffect.}'"
+    elif tfThread in formalType.flags and optThreadAnalysis in c.config.globalOptions and
+        candidate.typ.flags * {tfThread, tfNoSideEffect} == {}:
+      return "missing '{.gcsafe.}'"
+    else:
+      return "incompatible effects"
+
+  let savedBindings = m.bindings
+  let savedDiag = m.diagnostics
+  m.bindings = m.bindings.newTypeMapLayer()
+  m.diagnostics = nil
+  defer:
+    m.bindings = savedBindings
+    m.diagnostics = savedDiag
+
+  let common = min(can.len, con.len)
+  for i in 1 ..< common:
+    if not checkConstraint(c, con[i].typ, can[i].typ, m):
+      let pname = if con[i].kind == nkSym: " ('" & con[i].sym.name.s & "')" else: ""
+      return "param " & $i & pname & ": expected '" &
+        formatConceptType(con[i].typ, m) & "', got '" & typeToString(can[i].typ) & "'"
+
+  if not matchReturnType(c, formalType.returnType, candidate.typ.returnType, m):
+    let expRet = formatConceptType(formalType.returnType, m)
+    let gotRet = if candidate.typ.returnType.isEmptyType: "void" else: typeToString(candidate.typ.returnType)
+    return "return type: expected '" & expRet & "', got '" & gotRet & "'"
+
+  result = "signature mismatch"
+
+proc reportConceptMismatch(c: PContext; n: PNode; candidates: seq[PSym]; m: var MatchCon) =
+  let conceptName =
+    if m.invocation != nil: typeToString(m.invocation)
+    elif m.concpt != nil and m.concpt.sym != nil: m.concpt.sym.name.s
+    else: typeToString(m.concpt)
+  let implName = typeToString(m.potentialImplementation)
+  let reqSig = formatConceptReq(n, m)
+
+  var relevant: seq[PSym] = @[]
+  for cand in candidates:
+    if candidateRelevantToImpl(cand, m):
+      relevant.add cand
+
+  if relevant.len == 0:
+    m.diagnostics[].add "  concept '" & conceptName & "' failed for '" & implName &
+      "': no matching '" & reqSig & "'"
+  else:
+    m.diagnostics[].add "  concept '" & conceptName & "' failed for '" & implName &
+      "': unsatisfied requirement '" & reqSig & "'"
+    const maxShown = 3
+    let limit = min(relevant.len, maxShown)
+    for i in 0 ..< limit:
+      let cand = relevant[i]
+      m.magic = cand.magic
+      let reason = diagnoseCandidateFailure(c, cand, n, m)
+      m.diagnostics[].add "    candidate '" & formatCandidateSig(cand) & "' failed: " & reason
+    if relevant.len > maxShown:
+      m.diagnostics[].add "    ... (" & $(relevant.len - maxShown) & " more candidate(s) omitted)"
+
 proc matchSyms(c: PContext, n: PNode; kinds: set[TSymKind]; m: var MatchCon): bool =
   ## Walk the current scope, extract candidates which the same name as 'n[namePos]',
   ## 'n' is the nkProcDef or similar from the concept that we try to match.
@@ -851,6 +1022,8 @@ proc matchSyms(c: PContext, n: PNode; kinds: set[TSymKind]; m: var MatchCon): bo
     if matchSym(c, candidate, n, m):
       result = true
       break
+  if not result and m.diagnostics != nil:
+    reportConceptMismatch(c, n, candidates, m)
 
 proc conceptMatchNode(c: PContext; n: PNode; m: var MatchCon): bool =
   ## Traverse the concept's AST ('n') and see if every declaration inside 'n'
@@ -955,7 +1128,9 @@ proc processConcept(c: PContext; concpt, invocation: PType, bindings: var Layere
       fixConstraintBindings(c, bindings, invocation, m)
   m.invocation = prevInvocation
 
-proc conceptMatch*(c: PContext; concpt, arg: PType; bindings: var LayeredIdTable; invocation: PType, flags: set[MatchFlags] = {}): bool =
+proc conceptMatch*(c: PContext; concpt, arg: PType; bindings: var LayeredIdTable;
+                   invocation: PType, flags: set[MatchFlags] = {};
+                   diagnostics: ptr seq[string] = nil): bool =
   ## Entry point from sigmatch. 'concpt' is the concept we try to match (here still a PType but
   ## we extract its AST via 'concpt.n.lastSon'). 'arg' is the type that might fulfill the
   ## concept's requirements. If so, we return true and fill the 'bindings' with pairs of
@@ -964,7 +1139,9 @@ proc conceptMatch*(c: PContext; concpt, arg: PType; bindings: var LayeredIdTable
   ## `C[S, T]` parent type that we look for. We need this because we need to store bindings
   ## for 'S' and 'T' inside 'bindings' on a successful match. It is very important that
   ## we do not add any bindings at all on an unsuccessful match!
-  var m = MatchCon(bindings: bindings, potentialImplementation: arg, concpt: concpt, flags: flags, marker: initHashSet[ConceptTypePair]())
+  var m = MatchCon(bindings: bindings, potentialImplementation: arg, concpt: concpt,
+                   flags: flags, marker: initHashSet[ConceptTypePair](),
+                   diagnostics: diagnostics)
   if arg.isConcept:
     let argSkipped = arg.skipTypes(ignorableForArgType)
     let aInv = if argSkipped.kind in {tyGenericInvocation, tyGenericInst}: argSkipped else: nil
