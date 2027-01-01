@@ -172,9 +172,14 @@ doAssert rtOut == "metric:parse*8;flag#3*60|sum=34"
   avoids an extra caller copy, but Nim closures still lift `captured` into a
   closure environment and reject linear (`=copy {.error.}`) types. Use this
   pattern for immutable or value-copied snapshots, not linear obligations.
-- **Default-initialized `AnyItem` has `nil` closure slots.** If `AnyItem` can be
-  stored uninitialized in structs, attach `{.requiresInit.}` to `AnyItem` or
-  guard `tag(it)` against `it.tagFn.isNil`.
+- **Default-initialized `AnyItem` has `nil` closure slots—avoid `{.requiresInit.}`
+  on `seq`-stored vtables.** Attaching `{.requiresInit.}` to a vtable wrapper
+  stored in `seq[AnyItem]` triggers `[UnsafeSetLen]` and `[UnsafeDefault]`
+  warnings inside `lib/system/seqs_v2.nim` (`setLen`/`shrink`/`reset`). For
+  `seq`-stored vtables, omit `{.requiresInit.}` on `AnyItem` and guard the
+  dispatch entry points with explicit `isNil` checks (e.g.,
+  `doAssert not it.tagFn.isNil`) instead; reserve `{.requiresInit.}` for
+  non-`seq` stack/field-only wrappers.
 - **Two-axis dynamic dispatch is out of reach.** A closure vtable erases *one*
   unknown type `T` behind a *known* operation signature set (`tagFn`,
   `weightFn`). If both `Context` and `Item` must be erased into runtime values

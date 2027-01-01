@@ -78,9 +78,26 @@ when not defined(js):
     "Unexpected heap growth: " & $beforeMem & " -> " & $afterMem
 ```
 
-Run the same file across the backend matrix with warning gates enabled:
+### Two-Speed Workflow for Agent Iteration Velocity
+
+Do **not** pay for the full 4-config matrix on every edit during active
+development:
+
+1. **Fast inner loop (active development):** Use `nim check` (which runs full
+   semantic and destructor checking on all concrete project routines without C
+   codegen) and single-target `nim r --cc:ftlc` (or `nim c -r --cc:ftlc`) so
+   edit-compile-test turns stay around ~1 second.
+2. **Lockdown matrix (before finalizing / committing):** Run the full 4-config
+   cross-target matrix (C `--mm:arc`, C `--mm:orc`, `-d:release`, `nim js`,
+   plus the `const` VM oracle and diagnostic-pinned negative tests) with warning
+   gates enabled:
 
 ```sh
+# Fast inner loop while editing
+nim check t_oracle.nim
+nim c -r --cc:ftlc --mm:arc t_oracle.nim
+
+# Full lockdown matrix before committing
 nim c  -r --mm:arc --warningAsError:UnusedImport --warningAsError:UnreachableCode t_oracle.nim
 nim c  -r --mm:orc --warningAsError:UnusedImport --warningAsError:UnreachableCode t_oracle.nim
 nim c  -r --mm:arc -d:release t_oracle.nim
@@ -90,10 +107,23 @@ nim js -r t_oracle.nim
 ### 2. Diagnostic-Pinned Negative Compile-Time Tests
 
 Pin every negative compile-time test to an **exact expected diagnostic
-substring** across `--mm:arc`, `--mm:orc`, and `nim js`. On this fork,
-`nim check` runs destructor injection for fast semantic feedback, while full
-`nim c` / `nim js` compilation is still required to catch backend codegen bugs
-(such as `sfAddrTaken` JS boxing) and `when defined(js):` branches:
+substring** across `--mm:arc`, `--mm:orc`, and `nim js`. Understand the exact
+dead-code elimination (DCE) contract across commands:
+
+- **`nim c` (including `--app:lib`) and `nim js` are demand-driven:** An
+  uncalled proc—even an exported `proc bad*(tok: sink LinearTok)`—is skipped by
+  DCE and never lowered through destructor injection unless it is reachable from
+  module top-level code or exported at the C/ABI boundary (`{.exportc.}` /
+  `{.dynlib.}`). Always **call** the leaking proc from top-level code (or mark
+  it `{.exportc.}`) in negative `nim c` / `nim js` fixtures, otherwise the
+  compiler exits `0` cleanly.
+- **`nim check` checks every concrete project routine:** On this fork,
+  `nim check` invokes `runCheckDestructors` on all concrete routines (called or
+  uncalled, exported or private) in the main module and project package modules,
+  catching uncalled linear leaks without a call site (generic routines still
+  need an instantiation). Use `nim check` for fast library-wide leak audits and
+  full `nim c` / `nim js` to also verify backend codegen (such as `sfAddrTaken`
+  JS boxing) and `when defined(js):` branches:
 
 ```nim
 # neg_runner.nim (native host test runner; uses std/osproc)

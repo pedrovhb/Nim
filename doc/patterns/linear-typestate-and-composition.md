@@ -190,6 +190,91 @@ proc leaky(rawPort: string): Receipt =
 discard leaky("bad")
 ```
 
+### Composing Linear Types: Tuple Destructuring, Generic `Result`/`Option`, and `nmatch`
+
+On this fork, three common composition ergonomics work directly with `{.requiresInit.}` linear types:
+
+1. **Exhaustive linear tuple destructuring (`var (a, b) = ...`):** Returning a
+   tuple containing one or more linear values (e.g., `(Signed, string)` or
+   `(Draft, Signed)`) and unpacking every slot with `var (s, tag) = ...`
+   discharges the compiler-generated tuple temporary automatically across C
+   (`--mm:arc`, `--mm:orc`, zero heap leaks) and `nim js`. Discarding a linear
+   slot (`var (_, tag) = ...`) is still rejected at compile time (see
+   [`../../pedro_notes/defects/linear-tuple-unpack.md`](../../pedro_notes/defects/linear-tuple-unpack.md)).
+
+   ```nim
+   proc signWithTag(d: sink Draft; key: string): (Signed, string) {.raises: [].} =
+     var s = sign(ensureMove(d), key)
+     let t = s.sig
+     (ensureMove(s), t)
+
+   proc runTuple(): string {.raises: [].} =
+     var (s, tag) = signWithTag(newDraft("m3", "body"), "k2")
+     let r = send(ensureMove(s), tag)
+     r.id & "=" & r.status
+   ```
+
+2. **Generic `Result[LinearT, E]` / `Option[LinearT]` over `{.requiresInit.}`:**
+   Constructing an inactive branch of a `case` object—such as
+   `Res[Signed, string](ok: false, err: "rejected")` or
+   `Opt[Signed](hasVal: false)`—skips `{.requiresInit.}` checks on the inactive
+   branch while keeping active branches and non-variant fields strictly enforced
+   (see [`../../pedro_notes/defects/requiresinit-inactive-case-branch.md`](../../pedro_notes/defects/requiresinit-inactive-case-branch.md)).
+
+   ```nim
+   type
+     Res[T, E] = object
+       case ok: bool
+       of true: val: T
+       of false: err: E
+
+   proc trySign(d: sink Draft; key: string): Res[Signed, string] {.raises: [].} =
+     if key.len == 0:
+       discard abort(ensureMove(d), "empty-key")
+       Res[Signed, string](ok: false, err: "empty-key")
+     else:
+       Res[Signed, string](ok: true, val: sign(ensureMove(d), key))
+   ```
+
+3. **Consuming linear `case` objects with [`pedrovhb/nmatch`](https://github.com/pedrovhb/nmatch):**
+   Define a **native sum type** (`case` with unnamed discriminator), move the
+   `sink` parameter into a mutable local (`var r = ensureMove(rIn)` so `nmatch`
+   unwraps the concrete sum type and preserves writable views), and **move the
+   linear payload out before calling `wasMoved(r)`** in every exhaustive arm:
+
+   ```nim
+   import nmatch
+
+   type
+     SumRes[T, E] = object
+       case
+       of Ok: val: T
+       of Err: err: E
+
+   proc finishSum(rIn: sink SumRes[Signed, string]): string {.raises: [].} =
+     var r = ensureMove(rIn)
+     match:
+       case r
+       of Ok(val: v):
+         var s = move v   # transfer linear obligation BEFORE wasMoved(r)
+         wasMoved(r)      # discharges wrapper on this arm
+         let rec = send(ensureMove(s), "primary")
+         result = rec.status
+       of Err(err: e):
+         let msg = move e
+         wasMoved(r)
+         result = "err:" & msg
+   ```
+
+   Because `nmatch` lowers exhaustive native sum types directly to Nim's native
+   `case` statement (with no fallback `else` branch), `wasMoved(r)` discharges
+   `r` on every path while `var s = move v` keeps the linear obligation live on
+   `s` (forgetting to consume `s` still fails at compile time). Note that
+   classic `case kind: Enum` object variants currently fall off `nmatch`'s
+   native-sum fast path onto `if`/`elif`/`else` lowering; unpack classic enum
+   variants with a plain `case r.kind` and the same `var s = move r.val; wasMoved(r)`
+   order.
+
 ## Why It Works & Key Invariants
 
 - **Phase types enforce ordering in `sem`.** Because `Draft` and `Signed` are

@@ -45,7 +45,11 @@ four gates:
 3. **Uniform five-section structure** (~120–235 lines):
    *When to Reach for This*, *The Naive Trap*, *The Pattern*,
    *Why It Works & Key Invariants*, and *Pitfalls & When Not to Use It*.
-4. **Verified code.** Every portable positive snippet compiles and runs with
-   zero warnings across C (`--mm:arc`, `--mm:orc`), Nim VM (`const`), and
-   `nim js` (native-only host harnesses are labeled explicitly and checked on
-   C ARC/ORC); every negative snippet fails with the exact documented diagnostic.
+4. **Verified code (fast iterate, full lockdown).** During active drafting,
+   iterate rapidly on a single target (`nim check` + `nim r --cc:ftlc`). Before
+   committing a pattern or library change, verify every portable positive
+   snippet with zero warnings across the full 4-config lockdown matrix (C
+   `--mm:arc`, C `--mm:orc`, `-d:release`, `nim js`, and Nim VM `const` oracle;
+   native-only host harnesses are labeled explicitly and checked on C ARC/ORC)
+   and confirm every negative snippet fails with the exact documented diagnostic
+   (see [Cross-Target Verification](cross-target-verification.md)).

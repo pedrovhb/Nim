@@ -65,6 +65,10 @@ and focused regression. Original November 10 investigation records remain under
 | Declaration concepts ignore `of A, B` inheritance and crash on doc comments | [Declaration concept inheritance & docs](concept-decl-inherit-doc.md) (`262ba67`) | Concept composition & `doc` comment audit |
 | Compiler/VM embedding builds fail on `--os:wasi` and `-d:nimNoVmProcesses` (`ProveInit`, `flock`, `threads:on`) | [WASI compiler builds](wasi-compiler-builds.md) (`67761ffb3`) | Native WASI / `nimrepl.nim` WASI build verification |
 | `.forbids` effect check accepts unknown tags when `raises` is set | [Forbids unknown tags](forbids-unknown-tags.md) (`69f7f1e01`) | `nim-component` `SyncWitExport` vs `AsyncWitExport` concept contracts |
+| Exhaustive `nkVarTuple` unpacking of linear tuples triggers `=destroy` on the hidden tuple temp | [Linear tuple unpacking](linear-tuple-unpack.md) (`3cf5d9a`) | Linear composition & `unwrap` ergonomics |
+| `{.requiresInit.}` checks inactive branches of `case` objects and generic `Result`/`Option` wrappers | [Inactive-branch `requiresInit`](requiresinit-inactive-case-branch.md) (`bed456a`) | Generic `Res[LinearT, E]` / `Opt[LinearT]` construction |
+| Declaration `concept` mismatches emit bare `type mismatch` without the failing requirement | [Declaration concept diagnostics](concept-decl-diagnostics.md) (`954d28b`) | Declaration concept usability & contract diagnostics |
+| Uncalled exported procs are skipped by demand-driven DCE in `nim c`/`nim js` while `nim check` checks all concrete project routines | `tests/destructor/tnimcheck_linear_uncalled.nim` (`df87cf4`) | Documented DCE boundary & `nim check` regression |
 
 Use `git log --oneline -- pedro_notes/defects/<name>.md` to find the exact local
 fix and subsequent validation updates. Changes that only record validation or

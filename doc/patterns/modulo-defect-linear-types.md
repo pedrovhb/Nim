@@ -199,6 +199,15 @@ echo leakyCatch(true)
   `{.error.}` on `=destroy` prevents *accidental* drops, not adversarial
   bypasses. Expose typed discharging sinks (`commit`, `reject`) so normal
   callers never write `wasMoved`.
+- **Rule of thumb — Linear vs. Affine:**
+  - Use **linear types** (`=destroy {.error.}`) only for **external or protocol
+    obligations**—commits, rollbacks, acknowledgments, leases, or FFI/network
+    handshakes where silently dropping the value violates an external contract.
+  - Use **affine types** (`=copy` / `=dup {.error.}` with a normal `=destroy`
+    hook, see [Freeze-on-Move Builders](freeze-on-move-builders.md)) for
+    **uncommitted in-memory drafts or builders** that must not be aliased or
+    used after `freeze`, but can safely reclaim their memory if abandoned on an
+    early return or error path.
 - **When not to use it:** If a resource simply needs deterministic automatic
   cleanup on scope exit (file handles, mutex locks, buffers), write a regular
   `=destroy` hook (see [`../destructors.md`](../destructors.md)) instead of
