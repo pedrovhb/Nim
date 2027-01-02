@@ -76,8 +76,11 @@ proc runCheckDestructors(graph: ModuleGraph; entries: seq[CheckModuleEntry]) =
   let oldProcGlobalsLen = graph.procGlobals.len
   var visited = initIntSet()
   var queue: seq[PSym] = @[]
+  var moduleIdgens = initTable[int32, IdGenerator]()
   try:
     for entry in entries:
+      if entry.module != nil and entry.idgen != nil:
+        moduleIdgens[entry.module.itemId.module] = entry.idgen
       if entry.stmts == nil or entry.stmts.kind == nkEmpty:
         continue
       collectCheckRoutines(graph, entry.stmts, visited, queue)
@@ -97,7 +100,12 @@ proc runCheckDestructors(graph: ModuleGraph; entries: seq[CheckModuleEntry]) =
       let hasNested = queue.len > prevLen
       if sfInjectDestructors in prc.flags or hasNested:
         let m = prc.getModule
-        let idgen = if m != nil: idGeneratorFromModule(m) else: entries[0].idgen
+        var idgen = entries[0].idgen
+        if m != nil and m.itemId.module >= 0:
+          idgen = moduleIdgens.getOrDefault(m.itemId.module)
+          if idgen == nil:
+            idgen = idGeneratorForBackend(m)
+            moduleIdgens[m.itemId.module] = idgen
         try:
           let tb = transformBody(graph, idgen, prc, {useCache})
           if sfInjectDestructors in prc.flags:
