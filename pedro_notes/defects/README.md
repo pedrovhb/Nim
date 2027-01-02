@@ -69,6 +69,7 @@ and focused regression. Original November 10 investigation records remain under
 | `{.requiresInit.}` checks inactive branches of `case` objects and generic `Result`/`Option` wrappers | [Inactive-branch `requiresInit`](requiresinit-inactive-case-branch.md) (`bed456a`) | Generic `Res[LinearT, E]` / `Opt[LinearT]` construction |
 | Declaration `concept` mismatches emit bare `type mismatch` without the failing requirement | [Declaration concept diagnostics](concept-decl-diagnostics.md) (`954d28b`) | Declaration concept usability & contract diagnostics |
 | Uncalled exported procs are skipped by demand-driven DCE in `nim c`/`nim js` while `nim check` checks all concrete project routines | `tests/destructor/tnimcheck_linear_uncalled.nim` (`df87cf4`) | Documented DCE boundary & `nim check` regression |
+| `nim check` fails with `not part of closure object type` or `v.kind != skField` on nested closure iterators | [Check closure-iterator `itemId` collision](check-closure-iter-idgen.md) (`2fe4a61`) | `nim_infer_turns` / `nim_turns` `{.task.}` `nim check` regression |
 
 Use `git log --oneline -- pedro_notes/defects/<name>.md` to find the exact local
 fix and subsequent validation updates. Changes that only record validation or
@@ -97,6 +98,7 @@ the tested baseline and distinguish a defect from a language-policy question.
 | Named constrained generic parameter `proc named[Item; Input: Reader[Item]](input: var Input): Item` loses expression-concept context | [Expression binding #3](../concepts/expression-binding.md#3-a-named-constrained-type-loses-the-associated-invocation-context); workaround: direct `Reader[Item]` parameter or fixed `Reader[int]` |
 | Remaining concept design/policy boundaries and static-argument range/identity questions | [Concept status & boundaries](../concepts/README.md) (`semantics-and-docs.md`: bind-once persistence, expression refinement dispatch, inline `genericHead(...)[...]`, witness freezing, backtracking) and [static arguments](../runtime_generics/static-arguments.md) |
 | Base64 leading whitespace and URI IPv6 bracket handling | Earlier Hegel reproducers in `/bprojs/hegel_nim/scratch/real_projects/stdlib_formats/`; no prepared Nim fix commit was found |
+| `ensureMove(local)` inside closure iterators fails on locals lifted into `:envP` (`cannot move ':envP.<local>'`) | [Closure-iterator `:envP` `ensureMove` boundary](closure-iter-ensuremove.md) (`e55710c`); naive `isAnalysableFieldAccess` override is unsound across `yield` without a state-machine-aware DFA; use a narrow `block:` before `yield` or explicit `move(local)` |
 
 The prepared Nimble offline-registry fix is a different repository's change and
 remains outside this compiler patch series.

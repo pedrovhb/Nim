@@ -33,6 +33,7 @@ Head-to-head benchmarks on Linux x86-64 ([`pedro_notes/ftlc_backend_benchmarks.m
 **When to switch to `--cc:gcc` or `--cc:clang`:**
 - Shipping long-lived release binaries where peak throughput matters (`bin/nim` built with GCC/Clang `-O3` runs **15%–38% faster** than FTLC `-O3`).
 - Peak production Wasm compute (Clang WASI runs ~1.35x faster under Wasmtime).
+- **Prebuilt native libraries (`-l<lib>` / `{.passL: "-l...".}`):** FTLC builds a program and its dependencies from source and rejects `-l<prebuilt_lib>` flags (e.g. `ftlc: error: -lcares: FTLC does not link prebuilt libraries ...`). Use `--cc:gcc` or `--cc:clang` when a module links prebuilt libraries via `{.passL: "-l<lib>".}` (runtime `dynlib:` loading still works with `--cc:ftlc`).
 - Shared libraries (`.so` / `dlopen`), zero-import `--os:wasm_browser`, `nim cpp --threads:on`, full Linux DNS resolution, linking external static archives like the `libffi` VM host, or platforms without a bundled `ftlc` binary.
 
 ## Prebuilt Binaries (`nim` + `ftlc`)

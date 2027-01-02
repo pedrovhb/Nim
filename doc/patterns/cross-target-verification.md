@@ -87,6 +87,11 @@ development:
    semantic and destructor checking on all concrete project routines without C
    codegen) and single-target `nim r --cc:ftlc` (or `nim c -r --cc:ftlc`) so
    edit-compile-test turns stay around ~1 second.
+   When a module links prebuilt native libraries via `{.passL: "-l<lib>".}`
+   (for example `-lcares`), FTLC rejects the `-l<lib>` flag because it builds
+   dependencies from source; switch the C backend to `--cc:gcc` or `--cc:clang`
+   for those targets (runtime `dynlib:` loading continues to work with
+   `--cc:ftlc`).
 2. **Lockdown matrix (before finalizing / committing):** Run the full 4-config
    cross-target matrix (C `--mm:arc`, C `--mm:orc`, `-d:release`, `nim js`,
    plus the `const` VM oracle and diagnostic-pinned negative tests) with warning

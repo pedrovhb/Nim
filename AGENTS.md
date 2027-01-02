@@ -21,6 +21,7 @@ See [local builds](FORK.md#local-checkout) for prerequisites and scope.
 
 **Use `--cc:ftlc` as the default C/WASI compile-and-run backend during active agent iteration** (bundled as `bin/ftlc` alongside `bin/nim` in the Linux x64/arm64 release tarballs; standalone WASI/other-OS binaries come from [FTLC releases](https://github.com/rysana-os/ftlc/releases)).
 Reserve the full cross-target matrix (`--mm:arc`, `--mm:orc`, `-d:release`, `nim js`, `const` VM oracle, and `--cc:gcc`/`--cc:clang` where required) for finalizing and committing changes—see [`readme.md`](readme.md), [`FORK.md`](FORK.md#faster-local-iteration), [`doc/patterns/cross-target-verification.md`](doc/patterns/cross-target-verification.md), and [`pedro_notes/ftlc_backend_benchmarks.md`](pedro_notes/ftlc_backend_benchmarks.md) for commands, benchmarks, and caveats.
+Fall back to `--cc:gcc` or `--cc:clang` whenever a module links prebuilt native libraries via `{.passL: "-l<lib>".}` (FTLC builds from source and rejects `-l<prebuilt_lib>`, e.g. `-lcares`, whereas runtime `dynlib:` loading works with `--cc:ftlc`).
 
 Keep one defect fix per commit. Include the implementation, focused regression,
 and a document under `pedro_notes/defects/` in that commit. Record the symptom,
